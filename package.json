@@ -10,8 +10,8 @@
     "node": ">=24.14.1 <25"
   },
   "scripts": {
-    "ai:sync": "node scripts/ai/sync-skills.mjs",
-    "ai:check": "node scripts/ai/sync-skills.mjs --check",
+    "ai:link": "node scripts/ai/link-skills.mjs",
+    "ai:check": "node scripts/ai/link-skills.mjs --check",
     "check": "pnpm ai:check && pnpm lint && pnpm typecheck",
     "release:plan": "node scripts/release/plan.mjs",
     "format": "prettier --write .",

@@ -3,8 +3,6 @@ name: xauatmc-plan-task
 description: 为 xauat_mcl 澄清开发任务、对应 US/FR 需求编号、更新项目 PRD 或梳理实施边界时使用。
 ---
 
-<!-- Source: .ai/skills/xauatmc-plan-task/SKILL.md; edit source, then pnpm ai:sync. -->
-
 # 需求与任务
 
 从仓库根读取 `AGENTS.md`、`docs/development/workflow.md`，业务需求再读取 `docs/PRD.zh-Hans.md` 对应章节。

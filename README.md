@@ -14,16 +14,16 @@ pnpm dev
 ## AI 研发框架
 
 - [AGENTS.md](AGENTS.md)：共享项目事实、模块边界、命令与 skills 入口。
-- [框架维护](docs/development/ai-framework.md)：四工具接入、技能源、自动生成与借鉴经验。
+- [框架维护](docs/development/ai-framework.md)：四工具接入、共享技能、符号链接与借鉴经验。
 - [贡献指南](CONTRIBUTING.md)：任务分支、提交、PR 和维护者职责。
 - [需求与开发流程](docs/development/workflow.md)：从任务到交接。
 - [检查与验证](docs/development/verification.md)：命令和实际能力的区别。
 - [发布框架](docs/release/README.md)：标签、桌面产物、GitHub 与 Downloader 接入点。
 
 ```bash
-pnpm ai:sync     # 修改 .ai/skills 后生成四工具目录
-pnpm ai:check    # 检查生成文件是否同步，不修改文件
-pnpm check       # skills、lint 与类型检查
+pnpm ai:link     # 按需建立 .claude/skills 与 .qoder/skills 相对链接
+pnpm ai:check    # 检查共享目录与链接，不修改文件
+pnpm check       # skills 链接、lint 与类型检查
 pnpm build       # 应用编译
 ```
 

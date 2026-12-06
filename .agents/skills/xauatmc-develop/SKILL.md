@@ -3,8 +3,6 @@ name: xauatmc-develop
 description: 在 xauat_mcl 的 Electron、preload 或 React 渲染层实现功能和修复问题时使用。
 ---
 
-<!-- Source: .ai/skills/xauatmc-develop/SKILL.md; edit source, then pnpm ai:sync. -->
-
 # 开发与预览
 
 读取仓库根 `AGENTS.md`、`docs/development/workflow.md` 和 `docs/development/verification.md`，再查目标模块现有实现。

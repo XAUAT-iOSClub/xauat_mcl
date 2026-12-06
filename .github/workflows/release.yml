@@ -1,0 +1,133 @@
+name: Release framework
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  inactive:
+    if: ${{ vars.XAUATMC_RELEASE_ENABLED != 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Explain framework status
+        run: echo 'Release framework is inactive. Follow docs/release/README.md before enabling it.'
+
+  prepare:
+    if: ${{ vars.XAUATMC_RELEASE_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.14.1'
+          package-manager-cache: false
+      - name: Resolve version and public configuration
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: node scripts/release/plan.mjs --tag "$RELEASE_TAG" --config scripts/release/config.json --output .release/plan.json
+      - name: Require integrated publication adapters
+        # Intentionally fails until the release integration is implemented.
+        # Flipping the repository variable alone cannot activate uploads.
+        run: node scripts/release/publish.mjs --check-ready
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-plan
+          path: .release/plan.json
+          include-hidden-files: true
+          if-no-files-found: error
+
+  build:
+    needs: prepare
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+            arch: x64
+            packages: nsis
+          - os: macos-latest
+            platform: mac
+            arch: arm64
+            packages: dmg zip
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+            packages: AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.14.1'
+          package-manager-cache: false
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm exec electron-vite build
+      - name: Package desktop artifacts
+        # Framework only: signing/notarization and identity overrides must be added
+        # before prepare's readiness guard is replaced. Never auto-publish here.
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+          TARGET_PACKAGES: ${{ matrix.packages }}
+        run: |
+          read -r -a packages <<< "$TARGET_PACKAGES"
+          pnpm exec electron-builder "--$TARGET_PLATFORM" "${packages[@]}" "--$TARGET_ARCH" --publish never
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.blockmap
+            dist/latest*.yml
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.14.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-plan
+          path: .release
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: .release/artifacts
+          # Keep platforms separate until a verified artifact manifest is built.
+          merge-multiple: false
+      - name: Register and upload to Downloader
+        env:
+          RELEASE_SERVER_API_KEY: ${{ secrets.RELEASE_SERVER_API_KEY }}
+        run: node scripts/release/publish.mjs --channel downloader --plan .release/plan.json
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/publish.mjs --channel github --plan .release/plan.json

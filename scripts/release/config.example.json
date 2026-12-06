@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "applicationId": "",
+  "downloader": {
+    "apiRoot": "",
+    "appId": "",
+    "stableChannelId": "",
+    "prereleaseChannelId": ""
+  },
+  "targets": [
+    { "platform": "win", "arch": "x64", "packages": ["nsis"], "signingRequired": true },
+    { "platform": "mac", "arch": "arm64", "packages": ["dmg", "zip"], "signingRequired": true },
+    { "platform": "linux", "arch": "x64", "packages": ["AppImage"], "signingRequired": false }
+  ]
+}

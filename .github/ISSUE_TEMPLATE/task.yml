@@ -1,0 +1,27 @@
+name: 开发任务
+description: 功能、缺陷或研发工程任务
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 问题与目标
+      description: 谁在什么场景遇到什么问题？希望得到什么结果？
+    validations:
+      required: true
+  - type: input
+    id: requirement
+    attributes:
+      label: 需求依据
+      placeholder: US-xxx / FR-xx，或“工程维护”
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与约束
+      description: 涉及模块、保留的行为、外部依赖与尚未确定的事项。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 完成证据
+      description: 如何判断工作完成？列适用的检查或实际操作；暂不验收时明确说明。

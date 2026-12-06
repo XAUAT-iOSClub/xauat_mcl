@@ -1,0 +1,6 @@
+# Keep dependency installation explicit; running a documentation/AI script must not reinstall Electron.
+verifyDepsBeforeRun: false
+
+# This installer selects the bundled 7-Zip binary for the current Windows architecture.
+allowBuilds:
+  electron-winstaller: true

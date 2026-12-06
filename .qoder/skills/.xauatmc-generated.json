@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "source": ".ai/skills",
+  "files": [
+    "xauatmc-commit/SKILL.md",
+    "xauatmc-develop/SKILL.md",
+    "xauatmc-plan-task/SKILL.md",
+    "xauatmc-pr/SKILL.md",
+    "xauatmc-release/SKILL.md",
+    "xauatmc-verify/SKILL.md"
+  ]
+}

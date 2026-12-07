@@ -66,6 +66,7 @@ const api: LauncherApi = {
     get: (taskId) => invoke(IPC.tasksGet, taskId),
     cancel: (taskId) => invoke(IPC.tasksCancel, taskId),
     retry: (taskId) => invoke(IPC.tasksRetry, taskId),
+    remove: (taskId) => invoke(IPC.tasksRemove, taskId),
     subscribe: (listener) => subscribe(IPC_EVENTS.taskUpdated, listener)
   },
   onboarding: {

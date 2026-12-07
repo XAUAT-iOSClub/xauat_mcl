@@ -56,6 +56,7 @@ export const IPC = {
   tasksGet: 'tasks:get',
   tasksCancel: 'tasks:cancel',
   tasksRetry: 'tasks:retry',
+  tasksRemove: 'tasks:remove',
   onboardingGetStatus: 'onboarding:get-status',
   onboardingConfirmManualStep: 'onboarding:confirm-manual-step',
   diagnosticsExport: 'diagnostics:export',
@@ -139,6 +140,7 @@ export interface LauncherApi {
     get(taskId: string): Promise<IpcResult<TaskSnapshot>>
     cancel(taskId: string): Promise<IpcResult<TaskSnapshot>>
     retry(taskId: string): Promise<IpcResult<TaskSnapshot>>
+    remove(taskId: string): Promise<IpcResult<void>>
     subscribe(listener: (task: TaskSnapshot) => void): () => void
   }
   game: {

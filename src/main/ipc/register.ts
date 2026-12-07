@@ -390,6 +390,7 @@ export function registerIpc(context: IpcContext): IpcRegistration {
   handle(IPC.tasksGet, (_event, [taskId]) => service.getTask(requireTaskId(taskId, 'taskId')))
   handle(IPC.tasksCancel, (_event, [taskId]) => service.cancelTask(requireTaskId(taskId, 'taskId')))
   handle(IPC.tasksRetry, (_event, [taskId]) => service.retryTask(requireTaskId(taskId, 'taskId')))
+  handle(IPC.tasksRemove, (_event, [taskId]) => service.removeTask(requireTaskId(taskId, 'taskId')))
   handle(IPC.onboardingGetStatus, () => service.getOnboarding())
   handle(IPC.onboardingConfirmManualStep, (_event, [step]) =>
     service.confirmManualStep(requireManualStep(step))

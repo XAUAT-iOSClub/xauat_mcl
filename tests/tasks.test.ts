@@ -330,6 +330,44 @@ describe('TaskManager.retry', () => {
   })
 })
 
+describe('TaskManager.remove', () => {
+  it('removes finished tasks from memory and disk, and rejects active or unknown tasks', async () => {
+    const failed = await manager.create(
+      makeDefinition(async () => {
+        throw businessError('DOWNLOAD_FAILED')
+      })
+    )
+    await waitForStatus(manager, failed.snapshot.id, 'failed')
+
+    const gate = deferred()
+    const active = await manager.create(
+      makeDefinition(async () => {
+        await gate.promise
+      })
+    )
+    await waitForStatus(manager, active.snapshot.id, 'running')
+
+    const activeConflict = await captureAsyncBusinessError(manager.remove(active.snapshot.id))
+    expect(activeConflict.code).toBe('TASK_CONFLICT')
+
+    const missing = await captureAsyncBusinessError(manager.remove(randomUUID()))
+    expect(missing.code).toBe('TASK_NOT_FOUND')
+
+    await manager.remove(failed.snapshot.id)
+    expect(manager.get(failed.snapshot.id)).toBeUndefined()
+    expect(manager.list().some((task) => task.id === failed.snapshot.id)).toBe(false)
+
+    gate.resolve()
+    await waitForStatus(manager, active.snapshot.id, 'succeeded')
+    await manager.shutdown()
+
+    manager = new TaskManager(paths)
+    await manager.init()
+    expect(manager.get(failed.snapshot.id)).toBeUndefined()
+    expect(manager.get(active.snapshot.id)?.status).toBe('succeeded')
+  })
+})
+
 describe('TaskManager.init recovery', () => {
   it('recovers interrupted tasks and ignores malformed persisted files', async () => {
     await mkdir(paths.tasksDir, { recursive: true })

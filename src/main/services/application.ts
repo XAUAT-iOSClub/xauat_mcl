@@ -772,6 +772,10 @@ export class ApplicationService {
     return this.tasks.cancel(taskId)
   }
 
+  async removeTask(taskId: string): Promise<void> {
+    return this.tasks.remove(taskId)
+  }
+
   async launch(instanceId: string): Promise<GameRunSummary> {
     const instance = await this.getInstance(instanceId)
     const javaPath = await this.resolveLaunchJava(instance)

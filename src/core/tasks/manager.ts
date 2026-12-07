@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import type {
   TaskProgress,
   TaskSnapshot,
@@ -374,6 +374,19 @@ export class TaskManager {
       runner,
       retryOf: taskId
     })
+  }
+
+  async remove(taskId: string): Promise<void> {
+    const task = this.tasks.get(taskId)
+    if (!task) throw businessError('TASK_NOT_FOUND')
+    if (!isTerminal(task.snapshot.status)) {
+      throw businessError('TASK_CONFLICT', { message: '进行中的任务无法删除，请先取消。' })
+    }
+    const pending = this.writeChains.get(taskId)
+    if (pending) await pending
+    this.tasks.delete(taskId)
+    this.writeChains.delete(taskId)
+    await rm(taskFilePath(this.paths, taskId), { force: true })
   }
 
   async shutdown(): Promise<void> {

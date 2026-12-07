@@ -126,7 +126,7 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
                 <StaticLucideIcon
                   icon={LoaderCircle}
                   size={14}
-                  className="animate-spin text-accent"
+                  className="animate-spin text-primary"
                 />
               ) : (
                 <StaticLucideIcon icon={Activity} size={14} className="text-error" />

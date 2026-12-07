@@ -16,7 +16,7 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
     <div
       role="dialog"
       aria-label="快速切换启动实例"
-      className="glass-popover fixed bottom-[88px] right-6 z-40 w-[320px] max-w-[calc(100vw-48px)] p-4 text-base-content"
+      className="glass-popover fixed bottom-[88px] left-1/2 z-40 w-[320px] max-w-[calc(100vw-48px)] -translate-x-1/2 p-4 text-base-content"
     >
       <div className="flex items-center justify-between pb-3 border-b divider-warm">
         <h2 className="text-[15px] font-semibold">切换启动实例</h2>

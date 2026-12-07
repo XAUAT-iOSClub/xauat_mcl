@@ -59,14 +59,18 @@ export function SegmentedControl<T extends string>({
     return () => observer.disconnect()
   }, [measure, options])
 
-  const heightClass = size === 'sm' ? 'h-8 px-2.5 text-[13px]' : 'h-9 px-3.5 text-[14px]'
+  const heightClass = size === 'sm' ? 'h-8 px-3.5 text-[13px]' : 'h-9 px-4 text-[14px]'
 
   return (
     <div
       ref={containerRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`relative inline-flex items-center rounded-full p-1 surface-tint border border-[var(--xauat-border-subtle)] ${className}`}
+      className={`relative inline-flex items-center rounded-full border p-1 ${className}`}
+      style={{
+        backgroundColor: 'var(--xauat-segmented-track)',
+        borderColor: 'var(--xauat-segmented-track-border)'
+      }}
     >
       {indicator && indicator.width > 0 ? (
         <span
@@ -75,8 +79,9 @@ export function SegmentedControl<T extends string>({
           style={{
             width: `${indicator.width}px`,
             transform: `translateX(${indicator.left}px)`,
-            backgroundColor: 'var(--xauat-pill-bg)',
-            borderColor: 'var(--xauat-pill-border)'
+            backgroundColor: 'var(--xauat-segmented-thumb)',
+            borderColor: 'var(--xauat-segmented-thumb-border)',
+            boxShadow: 'var(--xauat-segmented-thumb-shadow)'
           }}
         />
       ) : null}
@@ -98,11 +103,15 @@ export function SegmentedControl<T extends string>({
               if (!itemDisabled && option.value !== value) onChange(option.value)
             }}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-[color,opacity] duration-150 ${heightClass} ${
-              selected ? 'text-base-content' : 'text-secondary-warm hover:text-base-content'
+              selected ? 'text-base-content' : 'text-secondary-warm/80 hover:text-base-content'
             } ${itemDisabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'}`}
           >
             {option.icon ? (
-              <StaticLucideIcon icon={option.icon} size={size === 'sm' ? 14 : 16} />
+              <StaticLucideIcon
+                icon={option.icon}
+                size={size === 'sm' ? 14 : 16}
+                className={selected ? 'text-primary' : undefined}
+              />
             ) : null}
             <span>{option.label}</span>
           </button>

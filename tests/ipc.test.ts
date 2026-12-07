@@ -90,6 +90,7 @@ describe('ipc registration', () => {
     expectInvalid(await harness.invoke(IPC.instancesGet, '../etc/passwd'))
     expectInvalid(await harness.invoke(IPC.instancesLaunch, 'not-a-uuid'))
     expectInvalid(await harness.invoke(IPC.tasksCancel, {}))
+    expectInvalid(await harness.invoke(IPC.tasksRemove, 'not-a-uuid'))
     expectInvalid(await harness.invoke(IPC.authSelectProfile, 'short'))
     expectInvalid(await harness.invoke(IPC.appOpenLink, 'https://evil.example'))
     expectInvalid(await harness.invoke(IPC.authLogin, { username: '', password: 'x' }))
@@ -243,6 +244,9 @@ describe('ipc registration', () => {
 
     await harness.invoke(IPC.tasksCancel, taskId)
     expect(harness.service.cancelTask).toHaveBeenCalledWith(taskId)
+
+    await harness.invoke(IPC.tasksRemove, taskId)
+    expect(harness.service.removeTask).toHaveBeenCalledWith(taskId)
 
     await harness.invoke(IPC.appOpenLink, 'skinSite')
     expect(harness.service.openLink).toHaveBeenCalledWith('skinSite')

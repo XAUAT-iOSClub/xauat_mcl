@@ -352,6 +352,11 @@ export function installDevPreviewMockIfNeeded(): boolean {
       get: () => ok(mockTasks[0]),
       cancel: () => ok(mockTasks[0]),
       retry: () => ok(mockTasks[0]),
+      remove: (taskId) => {
+        const index = mockTasks.findIndex((item) => item.id === taskId)
+        if (index >= 0) mockTasks.splice(index, 1)
+        return ok(undefined)
+      },
       subscribe: () => () => undefined
     },
     game: {

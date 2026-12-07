@@ -3,7 +3,8 @@ import { createElement } from 'react'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/renderer/src/App'
-import type { InstanceSummary, SessionSummary, Settings } from '../../src/shared/dto'
+import type { InstanceSummary, SessionSummary, Settings, TaskSnapshot } from '../../src/shared/dto'
+import { businessError } from '../../src/shared/errors'
 
 function ok<T>(value: T): Promise<{ ok: true; value: T }> {
   return Promise.resolve({ ok: true, value })
@@ -131,6 +132,7 @@ function setupMockApi(session: SessionSummary = LOGGED_IN_SESSION): {
         get: vi.fn(() => ok(null)),
         cancel: vi.fn(() => ok(null)),
         retry: vi.fn(() => ok(null)),
+        remove: vi.fn(() => ok(undefined)),
         subscribe: vi.fn(() => () => undefined)
       },
       game: {
@@ -305,5 +307,46 @@ describe('Launcher UI Shell & Pages', () => {
 
     fireEvent.click(view.getByText('AlexAlt'))
     await waitFor(() => expect(switchAccount).toHaveBeenCalledWith('a'.repeat(32)))
+  })
+
+  it('omits removed HomePage widgets and Dock indicator dots', async () => {
+    setupMockApi()
+    const view = render(createElement(App))
+
+    await waitFor(() => expect(view.getByText('XianjianBuilder')).toBeTruthy())
+    expect(view.queryByText('当前实例')).toBeNull()
+    expect(view.queryByText('社团服务器')).toBeNull()
+    expect(view.container.querySelector('[data-dock-indicator]')).toBeNull()
+  })
+
+  it('allows deleting finished tasks from TaskCenterPopover', async () => {
+    setupMockApi()
+    const failedTask: TaskSnapshot = {
+      id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      type: 'create-instance',
+      target: { instanceName: 'Fabric 26.3' },
+      status: 'failed',
+      stage: 'downloading',
+      progress: { completedBytes: 0, completedFiles: 0, percent: 35 },
+      source: 'mirror',
+      error: businessError('TASK_INTERRUPTED'),
+      revision: 2,
+      createdAt: '2026-12-07T10:00:00.000Z',
+      updatedAt: '2026-12-07T10:01:00.000Z'
+    }
+    const remove = vi.fn(() => ok(undefined))
+    const api = (window as unknown as { api: { tasks: Record<string, unknown> } }).api
+    api.tasks.list = vi.fn(() => ok([failedTask]))
+    api.tasks.remove = remove
+
+    const view = render(createElement(App))
+    const taskPill = await waitFor(() => view.getByRole('button', { name: /任务失败（1）/ }))
+    fireEvent.click(taskPill)
+
+    const dialog = await waitFor(() => view.getByRole('dialog', { name: '后台任务队列' }))
+    expect(dialog.textContent).toContain('Fabric 26.3')
+
+    fireEvent.click(view.getByRole('button', { name: '删除任务' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(failedTask.id))
   })
 })

@@ -1,6 +1,6 @@
 # 启动器业务层 · Spec
 
-状态：开发方案草案，尚未实施。日期：2026-12-06。
+状态：本地业务层已实施（2026-12-07），逐项证据与未完成项见 [Task](task.md)；真实物料、Electron 实机与进服验收尚未完成。
 
 阅读顺序：[Spec](spec.md) → [Design](design.md) → [Plan](plan.md) → [Task](task.md)。需求依据为 [PRD](../../docs/PRD.zh-Hans.md)，本方案同步 PRD 的无 CLI 范围，不勾选产品验收项。以下目录、类型和接口均为拟议设计。
 

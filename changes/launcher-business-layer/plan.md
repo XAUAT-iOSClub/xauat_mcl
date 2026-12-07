@@ -1,6 +1,6 @@
 # 启动器业务层 · Plan
 
-状态：待实施。功能边界见 [Spec](spec.md)，模块方案见 [Design](design.md)，逐项执行见 [Task](task.md)。本次仅交付方案文件。
+状态：本地实施完成并通过静态与行为测试；真实环境验收未完成。功能边界见 [Spec](spec.md)，模块方案见 [Design](design.md)，逐项证据见 [Task](task.md)。
 
 ## 1. 实施原则与顺序
 

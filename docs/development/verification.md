@@ -8,11 +8,12 @@
 | `pnpm lint`                      | 当前 ESLint 规则通过                     | 功能、接口或运行环境正确             |
 | `pnpm typecheck`                 | main／preload 与 renderer 的类型检查通过 | IPC 运行结果或外部服务可用           |
 | `pnpm check`                     | skills、lint 与类型检查组合通过          | 桌面安装、签名或用户验收             |
+| `pnpm test`                      | 核心业务行为测试通过（临时目录与本地 fixture） | 真实上游服务、Electron 界面或进服    |
 | `pnpm build`                     | 类型检查与 electron-vite 编译通过        | 应用启动、游戏进服或正式发行可用     |
 | `pnpm build:win/mac/linux`       | 当前配置在相应环境尝试打包               | 签名、更新和跨平台实机验收通过       |
 | `pnpm release:plan --tag v1.0.0` | 本地版本匹配并输出发布计划               | 已构建、上传、登记或公开发布         |
 
-发布计划示例的 tag 必须与实际 `package.json` 版本一致。当前没有产品 `test` 脚本或覆盖率门槛；有真实业务需求时再引入适用的测试工具。
+发布计划示例的 tag 必须与实际 `package.json` 版本一致。`pnpm test` 仅使用临时目录、本地 HTTP fixture 和合成凭据，不连接真实认证、下载或更新服务，也不代表 Electron 实机链路已验证。
 
 ## 按改动选择检查
 

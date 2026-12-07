@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  showOpenDialog: vi.fn(),
+  showSaveDialog: vi.fn(),
+  showMessageBox: vi.fn()
+}))
+
+vi.mock('electron', () => ({
+  dialog: {
+    showOpenDialog: mocks.showOpenDialog,
+    showSaveDialog: mocks.showSaveDialog,
+    showMessageBox: mocks.showMessageBox
+  }
+}))
+
+import {
+  confirmQuitWithRunningGame,
+  pickDiagnosticsPath,
+  pickPackFile
+} from '../src/main/adapters/dialogs'
+
+const window = {} as never
+
+beforeEach(() => {
+  mocks.showOpenDialog.mockReset()
+  mocks.showSaveDialog.mockReset()
+  mocks.showMessageBox.mockReset()
+})
+
+describe('pickPackFile', () => {
+  it('returns null when the dialog is cancelled or has no file', async () => {
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] })
+    expect(await pickPackFile()).toBeNull()
+
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [] })
+    expect(await pickPackFile(window)).toBeNull()
+  })
+
+  it('rejects non-mrpack selections and multiple files', async () => {
+    mocks.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['/tmp/pack.zip']
+    })
+    expect(await pickPackFile(window)).toBeNull()
+
+    mocks.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['/tmp/a.mrpack', '/tmp/b.mrpack']
+    })
+    expect(await pickPackFile(window)).toBeNull()
+  })
+
+  it('returns the selected path and file name for a single mrpack', async () => {
+    mocks.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['C:\\Packs\\XAUAT 8.1.0.MRPACK']
+    })
+    expect(await pickPackFile(window)).toEqual({
+      path: 'C:\\Packs\\XAUAT 8.1.0.MRPACK',
+      fileName: 'XAUAT 8.1.0.MRPACK'
+    })
+    expect(mocks.showOpenDialog).toHaveBeenCalledWith(
+      window,
+      expect.objectContaining({
+        filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack'] }]
+      })
+    )
+  })
+})
+
+describe('pickDiagnosticsPath', () => {
+  it('returns null when cancelled or without a path', async () => {
+    mocks.showSaveDialog.mockResolvedValueOnce({ canceled: true })
+    expect(await pickDiagnosticsPath()).toBeNull()
+
+    mocks.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: '' })
+    expect(await pickDiagnosticsPath(window)).toBeNull()
+  })
+
+  it('returns the chosen JSON path with a dated default name', async () => {
+    mocks.showSaveDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePath: '/tmp/diagnostics.json'
+    })
+    expect(await pickDiagnosticsPath(window)).toBe('/tmp/diagnostics.json')
+    expect(mocks.showSaveDialog).toHaveBeenCalledWith(
+      window,
+      expect.objectContaining({
+        defaultPath: expect.stringMatching(/^xauatmc-diagnostics-\d{4}-\d{2}-\d{2}\.json$/)
+      })
+    )
+  })
+})
+
+describe('confirmQuitWithRunningGame', () => {
+  it('confirms only the explicit quit response', async () => {
+    mocks.showMessageBox.mockResolvedValueOnce({ response: 0 })
+    expect(await confirmQuitWithRunningGame(window, 2)).toBe(true)
+
+    mocks.showMessageBox.mockResolvedValueOnce({ response: 1 })
+    expect(await confirmQuitWithRunningGame(undefined, 1)).toBe(false)
+    expect(mocks.showMessageBox).toHaveBeenLastCalledWith(
+      expect.objectContaining({ defaultId: 1, cancelId: 1, detail: '确定要退出启动器吗？' })
+    )
+  })
+})

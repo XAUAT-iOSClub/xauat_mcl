@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: xauatmcl
+appId: com.xauatmc.launcher
+productName: Xianjian Client
 directories:
   buildResources: build
 files:

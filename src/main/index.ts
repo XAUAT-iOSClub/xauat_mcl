@@ -1,74 +1,147 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { PUBLIC_CONFIG } from '../shared/config'
+import { ApplicationService } from './services/application'
+import { registerIpc, type IpcRegistration } from './ipc/register'
+import { confirmQuitWithRunningGame } from './adapters/dialogs'
+
+let mainWindow: BrowserWindow | null = null
+let application: ApplicationService | null = null
+let ipcRegistration: IpcRegistration | null = null
+let shutdownDone = false
+let quitting = false
+
+function broadcast(channel: string, payload: unknown): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(channel, payload)
+  }
+}
+
+function isAllowedNavigation(url: string): boolean {
+  const devUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+  if (devUrl) {
+    try {
+      return new URL(url).origin === new URL(devUrl).origin
+    } catch {
+      return false
+    }
+  }
+  const expected = pathToFileURL(join(__dirname, '../renderer/index.html')).href
+  return url.split(/[?#]/)[0] === expected
+}
 
 function createWindow(): void {
-  // Create the browser window.
-  const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+  const window = new BrowserWindow({
+    width: 960,
+    height: 720,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false
     }
   })
+  mainWindow = window
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
+  window.on('ready-to-show', () => window.show())
+  window.on('closed', () => {
+    if (mainWindow === window) mainWindow = null
   })
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
-    return { action: 'deny' }
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!isAllowedNavigation(url)) event.preventDefault()
   })
+  window.webContents.on('will-attach-webview', (event) => event.preventDefault())
 
-  // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    window.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    window.loadFile(join(__dirname, '../renderer/index.html'))
   }
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
-
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
+async function start(): Promise<void> {
+  application = await ApplicationService.create({
+    dataRoot: app.getPath('userData'),
+    broadcast
   })
-
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
-
+  ipcRegistration = registerIpc({ service: application, getWindow: () => mainWindow })
   createWindow()
+}
 
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
-})
-
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+function requestQuit(): void {
+  const service = application
+  const activeGames = service?.getActiveGameCount() ?? 0
+  void (async () => {
+    if (service && !shutdownDone && activeGames > 0) {
+      const proceed = mainWindow
+        ? await confirmQuitWithRunningGame(mainWindow, activeGames).catch(() => false)
+        : await confirmQuitWithRunningGame(undefined, activeGames).catch(() => false)
+      if (!proceed) return
+    }
+    if (service && !shutdownDone) {
+      shutdownDone = true
+      await service.shutdown().catch(() => undefined)
+    }
+    quitting = true
     app.quit()
-  }
-})
+  })()
+}
 
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.
+const hasSingleInstanceLock = app.requestSingleInstanceLock()
+
+if (!hasSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) {
+      createWindow()
+      return
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+  })
+
+  app.whenReady().then(async () => {
+    electronApp.setAppUserModelId(PUBLIC_CONFIG.app.appId)
+    app.on('browser-window-created', (_, window) => {
+      optimizer.watchWindowShortcuts(window)
+    })
+
+    try {
+      await start()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      dialog.showErrorBox('启动失败', `启动器初始化失败：${message}`)
+      quitting = true
+      app.quit()
+      return
+    }
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+
+  app.on('before-quit', (event) => {
+    if (quitting) return
+    event.preventDefault()
+    requestQuit()
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+
+  app.on('will-quit', () => {
+    ipcRegistration?.dispose()
+    ipcRegistration = null
+  })
+}

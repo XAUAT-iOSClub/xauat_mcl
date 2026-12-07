@@ -4,3 +4,6 @@ verifyDepsBeforeRun: false
 # This installer selects the bundled 7-Zip binary for the current Windows architecture.
 allowBuilds:
   electron-winstaller: true
+
+patchedDependencies:
+  '@xmcl/unzip@2.2.0': patches/@xmcl__unzip@2.2.0.patch

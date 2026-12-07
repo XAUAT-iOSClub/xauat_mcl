@@ -1,0 +1,131 @@
+import type { BusinessError } from './errors'
+import type {
+  AppInfo,
+  FixedLinkId,
+  GameRunSummary,
+  InstanceSummary,
+  JavaScanResult,
+  ManualOnboardingStep,
+  OnboardingStatus,
+  SessionSummary,
+  Settings,
+  SettingsPatch,
+  TaskSnapshot,
+  UpdateCheckResult
+} from './dto'
+
+export const IPC = {
+  appGetInfo: 'app:get-info',
+  appOpenLink: 'app:open-link',
+  settingsGet: 'settings:get',
+  settingsUpdate: 'settings:update',
+  javaScan: 'java:scan',
+  javaSelect: 'java:select',
+  javaInstall: 'java:install',
+  authGetSession: 'auth:get-session',
+  authLogin: 'auth:login',
+  authSelectProfile: 'auth:select-profile',
+  authRestore: 'auth:restore',
+  authLogout: 'auth:logout',
+  instancesList: 'instances:list',
+  instancesGet: 'instances:get',
+  instancesImportLocal: 'instances:import-local',
+  instancesInstallFeatured: 'instances:install-featured',
+  instancesLaunch: 'instances:launch',
+  gameGetRun: 'game:get-run',
+  tasksList: 'tasks:list',
+  tasksGet: 'tasks:get',
+  tasksCancel: 'tasks:cancel',
+  tasksRetry: 'tasks:retry',
+  onboardingGetStatus: 'onboarding:get-status',
+  onboardingConfirmManualStep: 'onboarding:confirm-manual-step',
+  diagnosticsExport: 'diagnostics:export',
+  updatesCheck: 'updates:check',
+  updatesDownload: 'updates:download',
+  updatesOpenDownload: 'updates:open-download'
+} as const
+
+export const IPC_EVENTS = {
+  taskUpdated: 'event:task-updated',
+  gameUpdated: 'event:game-updated'
+} as const
+
+export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: BusinessError }
+
+export interface LaunchSelection {
+  mode: 'auto' | 'manual' | 'managed'
+  path?: string
+  runtimeId?: string
+}
+
+export interface LoginInput {
+  username: string
+  password: string
+}
+
+export interface DiagnosticsExportResult {
+  path: string
+}
+
+export interface UpdateDownloadResult {
+  version: string
+  path: string
+}
+
+export interface LauncherApi {
+  app: {
+    getInfo(): Promise<IpcResult<AppInfo>>
+    openLink(linkId: FixedLinkId): Promise<IpcResult<void>>
+  }
+  settings: {
+    get(): Promise<IpcResult<Settings>>
+    update(patch: SettingsPatch): Promise<IpcResult<Settings>>
+  }
+  java: {
+    scan(): Promise<IpcResult<JavaScanResult>>
+    select(selection: LaunchSelection): Promise<IpcResult<Settings>>
+    install(): Promise<IpcResult<TaskSnapshot>>
+  }
+  auth: {
+    getSession(): Promise<IpcResult<SessionSummary>>
+    login(input: LoginInput): Promise<IpcResult<SessionSummary>>
+    selectProfile(profileId: string): Promise<IpcResult<SessionSummary>>
+    restore(): Promise<IpcResult<SessionSummary>>
+    logout(): Promise<IpcResult<SessionSummary>>
+  }
+  instances: {
+    list(): Promise<IpcResult<InstanceSummary[]>>
+    get(instanceId: string): Promise<IpcResult<InstanceSummary>>
+    importLocal(): Promise<IpcResult<TaskSnapshot | null>>
+    installFeatured(): Promise<IpcResult<TaskSnapshot>>
+    launch(instanceId: string): Promise<IpcResult<GameRunSummary>>
+  }
+  tasks: {
+    list(): Promise<IpcResult<TaskSnapshot[]>>
+    get(taskId: string): Promise<IpcResult<TaskSnapshot>>
+    cancel(taskId: string): Promise<IpcResult<TaskSnapshot>>
+    retry(taskId: string): Promise<IpcResult<TaskSnapshot>>
+    subscribe(listener: (task: TaskSnapshot) => void): () => void
+  }
+  game: {
+    getRun(): Promise<IpcResult<GameRunSummary | null>>
+    subscribe(listener: (run: GameRunSummary) => void): () => void
+  }
+  onboarding: {
+    getStatus(): Promise<IpcResult<OnboardingStatus>>
+    confirmManualStep(step: ManualOnboardingStep): Promise<IpcResult<OnboardingStatus>>
+  }
+  diagnostics: {
+    export(): Promise<IpcResult<DiagnosticsExportResult | null>>
+  }
+  updates: {
+    check(): Promise<IpcResult<UpdateCheckResult>>
+    download(): Promise<IpcResult<UpdateDownloadResult>>
+    openDownload(): Promise<IpcResult<void>>
+  }
+}
+
+export const TASK_ID_PATTERN = /^[0-9a-f-]{36}$/i
+export const INSTANCE_ID_PATTERN = /^[0-9a-f-]{36}$/i
+export const PROFILE_ID_PATTERN = /^[0-9a-f-]{32,36}$/i
+export const LINK_ID_PATTERN = /^[a-zA-Z]{3,20}$/

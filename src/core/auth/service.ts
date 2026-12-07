@@ -1,15 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import type { PlayerProfile, SessionSummary } from '../../shared/dto'
+import type { PlayerProfile, SavedAccountSummary, SessionSummary } from '../../shared/dto'
 import { businessError, type BusinessError } from '../../shared/errors'
 import type { YggdrasilProfile, YggdrasilSessionPayload } from './yggdrasil'
 import { YggdrasilClient, YggdrasilError } from './yggdrasil'
 
-export interface StoredAuthSession {
+export interface StoredAccountSession {
   schemaVersion: 1
   accessToken: string
   clientToken: string
   profiles: YggdrasilProfile[]
   selectedProfileId?: string
+}
+
+/** 当前账号会话；其他已登录账号以 savedAccounts 随同加密存储。 */
+export interface StoredAuthSession extends StoredAccountSession {
+  savedAccounts?: StoredAccountSession[]
 }
 
 export interface CredentialStore {
@@ -40,7 +45,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function parseStoredSession(value: unknown): StoredAuthSession | undefined {
+function parseAccountSession(value: unknown): StoredAccountSession | undefined {
   if (!isRecord(value) || value.schemaVersion !== 1) return undefined
   if (typeof value.accessToken !== 'string' || value.accessToken.length === 0) return undefined
   if (typeof value.clientToken !== 'string' || value.clientToken.length === 0) return undefined
@@ -62,6 +67,44 @@ function parseStoredSession(value: unknown): StoredAuthSession | undefined {
   }
 }
 
+function parseStoredSession(value: unknown): StoredAuthSession | undefined {
+  const active = parseAccountSession(value)
+  if (!active || !isRecord(value)) return undefined
+  const rawSaved = value.savedAccounts
+  if (rawSaved === undefined) return active
+  if (!Array.isArray(rawSaved)) return undefined
+  const savedAccounts: StoredAccountSession[] = []
+  for (const item of rawSaved) {
+    const parsed = parseAccountSession(item)
+    if (!parsed) return undefined
+    savedAccounts.push(parsed)
+  }
+  return savedAccounts.length > 0 ? { ...active, savedAccounts } : active
+}
+
+/** 同一账号重复登录时 key 保持稳定：取角色 ID 排序后的第一个。 */
+function accountKey(account: StoredAccountSession): string {
+  const ids = account.profiles.map((profile) => profile.id).sort()
+  return ids[0] ?? `token-${account.clientToken.slice(0, 8)}`
+}
+
+function accountLabel(account: StoredAccountSession): string {
+  const selected = account.selectedProfileId
+    ? account.profiles.find((profile) => profile.id === account.selectedProfileId)
+    : undefined
+  return (selected ?? account.profiles[0])?.name ?? '未命名账号'
+}
+
+function toAccountSession(session: StoredAuthSession): StoredAccountSession {
+  return {
+    schemaVersion: 1,
+    accessToken: session.accessToken,
+    clientToken: session.clientToken,
+    profiles: [...session.profiles],
+    ...(session.selectedProfileId ? { selectedProfileId: session.selectedProfileId } : {})
+  }
+}
+
 function toPlayerProfiles(profiles: YggdrasilProfile[]): PlayerProfile[] {
   return profiles.map((profile) => ({ id: profile.id, name: profile.name }))
 }
@@ -70,6 +113,7 @@ export class AuthService {
   private readonly client: YggdrasilClient
   private readonly store: CredentialStore | null
   private session: StoredAuthSession | undefined
+  private saved: StoredAccountSession[] = []
   private storeHealthy: boolean
 
   constructor(options: AuthServiceOptions) {
@@ -90,12 +134,18 @@ export class AuthService {
     const selected = session.selectedProfileId
       ? session.profiles.find((profile) => profile.id === session.selectedProfileId)
       : undefined
+    const savedAccounts: SavedAccountSummary[] = this.saved.map((account) => ({
+      key: accountKey(account),
+      name: accountLabel(account),
+      profileCount: account.profiles.length
+    }))
     return {
       ...(selected ? { accountId: selected.id, accountName: selected.name } : {}),
       profiles: toPlayerProfiles(session.profiles),
       ...(selected ? { selectedProfileId: selected.id } : {}),
       valid: true,
-      persistence: this.persistence()
+      persistence: this.persistence(),
+      ...(savedAccounts.length > 0 ? { savedAccounts } : {})
     }
   }
 
@@ -114,6 +164,7 @@ export class AuthService {
     } catch (error) {
       throw this.mapError(error, 'login')
     }
+    const previous = this.session
     this.session = {
       schemaVersion: 1,
       accessToken: payload.accessToken,
@@ -122,6 +173,7 @@ export class AuthService {
     }
     const selection = this.resolveInitialSelection(payload)
     if (selection) this.session.selectedProfileId = selection
+    this.stashPreviousAccount(previous, accountKey(this.session))
     await this.persist()
     if (payload.profiles.length === 0) {
       throw businessError('AUTH_PROFILE_REQUIRED', {
@@ -170,13 +222,56 @@ export class AuthService {
       await this.clearStore()
       return this.getSummary()
     }
-    this.session = parsed
+    this.saved = parsed.savedAccounts ?? []
+    this.session = toAccountSession(parsed)
     return this.refreshIfNeeded()
+  }
+
+  /** 切换到已保存的其他账号；目标会话失效时回到原账号并抛出错误。 */
+  async switchAccount(key: string): Promise<SessionSummary> {
+    const index = this.saved.findIndex((account) => accountKey(account) === key)
+    const previous = this.session
+    if (index < 0 || !previous) {
+      throw businessError('AUTH_PROFILE_INVALID', { message: '未找到该账号，请重新登录。' })
+    }
+    const savedBefore = this.saved
+    const target = savedBefore[index]
+    this.session = { ...target, profiles: [...target.profiles] }
+    this.saved = [toAccountSession(previous), ...savedBefore.filter((_, i) => i !== index)]
+    try {
+      await this.refreshIfNeeded()
+    } catch (error) {
+      const expired =
+        error instanceof Object && 'code' in error && error.code === 'AUTH_SESSION_EXPIRED'
+      if (!expired) {
+        // 网络等临时错误：回滚到切换前的状态，避免账号列表错乱。
+        this.session = previous
+        this.saved = savedBefore
+      }
+      throw error
+    }
+    await this.persist()
+    return this.getSummary()
+  }
+
+  /** 移除已保存的非当前账号。 */
+  async removeAccount(key: string): Promise<SessionSummary> {
+    const index = this.saved.findIndex((account) => accountKey(account) === key)
+    if (index < 0) {
+      throw businessError('AUTH_PROFILE_INVALID', { message: '未找到该账号。' })
+    }
+    const [removed] = this.saved.splice(index, 1)
+    try {
+      await this.client.invalidate(removed.accessToken, removed.clientToken)
+    } catch {
+      // 本地移除不依赖认证服务器可达。
+    }
+    await this.persist()
+    return this.getSummary()
   }
 
   async logout(): Promise<SessionSummary> {
     const session = this.session
-    this.session = undefined
     if (session) {
       try {
         await this.client.invalidate(session.accessToken, session.clientToken)
@@ -184,7 +279,7 @@ export class AuthService {
         // Local sign-out must not depend on the auth server being reachable.
       }
     }
-    await this.clearStore()
+    await this.dropActive()
     return this.getSummary()
   }
 
@@ -235,8 +330,7 @@ export class AuthService {
     } catch (error) {
       const mapped = this.mapError(error, 'session')
       if (mapped.code === 'AUTH_SESSION_EXPIRED') {
-        this.session = undefined
-        await this.clearStore()
+        await this.dropActive()
       }
       throw mapped
     }
@@ -254,6 +348,28 @@ export class AuthService {
     }
     if (selection) this.session.selectedProfileId = selection
     await this.persist()
+  }
+
+  /** 丢弃当前账号；若还有其他已保存账号，则提升第一个为当前账号。 */
+  private async dropActive(): Promise<void> {
+    const next = this.saved.shift()
+    if (next) {
+      this.session = { ...next, profiles: [...next.profiles] }
+      await this.persist()
+      return
+    }
+    this.session = undefined
+    await this.clearStore()
+  }
+
+  private stashPreviousAccount(previous: StoredAuthSession | undefined, nextKey: string): void {
+    this.saved = this.saved.filter((account) => accountKey(account) !== nextKey)
+    if (!previous) return
+    if (accountKey(previous) === nextKey) {
+      void this.client.invalidate(previous.accessToken, previous.clientToken).catch(() => undefined)
+      return
+    }
+    this.saved = [toAccountSession(previous), ...this.saved]
   }
 
   private resolveInitialSelection(payload: YggdrasilSessionPayload): string | undefined {
@@ -297,7 +413,17 @@ export class AuthService {
     const session = this.session
     if (!store?.secure || !this.storeHealthy || !session) return
     try {
-      await store.save({ ...session, profiles: [...session.profiles] })
+      await store.save({
+        ...toAccountSession(session),
+        ...(this.saved.length > 0
+          ? {
+              savedAccounts: this.saved.map((account) => ({
+                ...account,
+                profiles: [...account.profiles]
+              }))
+            }
+          : {})
+      })
     } catch {
       this.markStoreUnavailable()
     }

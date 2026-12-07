@@ -10,6 +10,7 @@ import { ToastBanner } from '../ui/ToastBanner'
 import { AccountPopover } from './AccountPopover'
 import { BottomDock } from './BottomDock'
 import { GameRunDialog } from './GameRunDialog'
+import { GuidedTour } from './GuidedTour'
 import { InstanceQuickSwitch } from './InstanceQuickSwitch'
 import { TaskCenterPopover } from './TaskCenterPopover'
 import { getTaskStageLabel } from './taskLabels'
@@ -160,10 +161,11 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
         <div aria-hidden="true" className="fixed inset-0 z-30" onClick={closeOverlay} />
       ) : null}
 
-      <AccountPopover />
+      <AccountPopover avatarDataUrl={avatarDataUrl} />
       <InstanceQuickSwitch />
       <TaskCenterPopover />
       <GameRunDialog />
+      <GuidedTour />
 
       {/* Bottom Floating Dock */}
       <BottomDock avatarDataUrl={avatarDataUrl} />

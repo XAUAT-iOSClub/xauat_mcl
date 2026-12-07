@@ -33,7 +33,9 @@ const api: LauncherApi = {
     login: (input) => invoke(IPC.authLogin, input),
     selectProfile: (profileId) => invoke(IPC.authSelectProfile, profileId),
     restore: () => invoke(IPC.authRestore),
-    logout: () => invoke(IPC.authLogout)
+    logout: () => invoke(IPC.authLogout),
+    switchAccount: (accountKey) => invoke(IPC.authSwitchAccount, accountKey),
+    removeAccount: (accountKey) => invoke(IPC.authRemoveAccount, accountKey)
   },
   authlibInjector: {
     getStatus: () => invoke(IPC.authlibInjectorGetStatus),

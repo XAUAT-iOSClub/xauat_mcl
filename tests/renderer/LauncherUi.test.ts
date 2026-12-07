@@ -173,6 +173,7 @@ function setupMockApi(session: SessionSummary = LOGGED_IN_SESSION): {
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.localStorage.setItem('xauat.ui.tourSeen', '1')
 })
 
 afterEach(() => {
@@ -254,15 +255,55 @@ describe('Launcher UI Shell & Pages', () => {
     )
   })
 
-  it('toggles optional Home widgets via customizer', async () => {
+  it('shows the guided tour on first launch, walks through steps and can be skipped', async () => {
     setupMockApi()
+    window.localStorage.removeItem('xauat.ui.tourSeen')
     const view = render(createElement(App))
 
-    await waitFor(() => expect(view.getByText('社团服务器')).toBeTruthy())
-    fireEvent.click(view.getByRole('button', { name: '自定义小组件' }))
-    const toggle = view.getByLabelText('社团服务器与动态') as HTMLInputElement
-    fireEvent.click(toggle)
+    await waitFor(() => expect(view.getByRole('dialog', { name: '新手引导' })).toBeTruthy())
+    expect(view.getByText('欢迎来到仙建世界')).toBeTruthy()
 
-    await waitFor(() => expect(view.queryByText('社团服务器')).toBeNull())
+    fireEvent.click(view.getByRole('button', { name: '开始引导' }))
+    expect(view.getByText('登录你的社团账号')).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: '上一步' }))
+    expect(view.getByText('欢迎来到仙建世界')).toBeTruthy()
+
+    fireEvent.click(view.getByRole('button', { name: '跳过' }))
+    expect(view.queryByRole('dialog', { name: '新手引导' })).toBeNull()
+    expect(window.localStorage.getItem('xauat.ui.tourSeen')).toBe('1')
+  })
+
+  it('reopens the guided tour from Settings', async () => {
+    setupMockApi()
+    const view = render(createElement(App))
+    expect(view.queryByRole('dialog', { name: '新手引导' })).toBeNull()
+
+    fireEvent.click(view.getByRole('tab', { name: '设置' }))
+    fireEvent.click(view.getByRole('button', { name: '诊断与更新' }))
+    fireEvent.click(await waitFor(() => view.getByRole('button', { name: '重新打开引导' })))
+
+    await waitFor(() => expect(view.getByRole('dialog', { name: '新手引导' })).toBeTruthy())
+    expect(view.getByRole('tab', { name: '首页' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('lists saved accounts and switches between them from the account popover', async () => {
+    const switchAccount = vi.fn()
+    setupMockApi({
+      ...LOGGED_IN_SESSION,
+      savedAccounts: [{ key: 'a'.repeat(32), name: 'AlexAlt', profileCount: 1 }]
+    })
+    const api = (window as unknown as { api: { auth: Record<string, unknown> } }).api
+    api.auth.switchAccount = switchAccount.mockImplementation(() => ok(LOGGED_IN_SESSION))
+    const view = render(createElement(App))
+
+    fireEvent.click(
+      await waitFor(() => view.getByRole('button', { name: /当前角色：XianjianBuilder/ }))
+    )
+    const dialog = await waitFor(() => view.getByRole('dialog', { name: '账号与角色管理' }))
+    expect(dialog.textContent).toContain('AlexAlt')
+    expect(view.getByRole('button', { name: '添加其他账号' })).toBeTruthy()
+
+    fireEvent.click(view.getByText('AlexAlt'))
+    await waitFor(() => expect(switchAccount).toHaveBeenCalledWith('a'.repeat(32)))
   })
 })

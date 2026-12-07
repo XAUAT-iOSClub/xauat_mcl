@@ -66,12 +66,12 @@ export function SegmentedControl<T extends string>({
       ref={containerRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`relative inline-flex items-center rounded-[14px] p-1 surface-tint border border-[var(--xauat-border-subtle)] ${className}`}
+      className={`relative inline-flex items-center rounded-full p-1 surface-tint border border-[var(--xauat-border-subtle)] ${className}`}
     >
       {indicator && indicator.width > 0 ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-[10px] border transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full border transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
             width: `${indicator.width}px`,
             transform: `translateX(${indicator.left}px)`,
@@ -97,7 +97,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => {
               if (!itemDisabled && option.value !== value) onChange(option.value)
             }}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap transition-[color,opacity] duration-150 ${heightClass} ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-[color,opacity] duration-150 ${heightClass} ${
               selected ? 'text-base-content' : 'text-secondary-warm hover:text-base-content'
             } ${itemDisabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'}`}
           >

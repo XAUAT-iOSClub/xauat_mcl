@@ -318,35 +318,38 @@ export function InstancesPage(): React.JSX.Element {
 
       {/* Sub-view B: Create MC Version */}
       {instancesTab === 'create' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto warm-scroll p-6">
-          <InstanceCreateForm
-            autoLoad
-            disabled={action.pending}
-            onCreated={() => {
-              tasks.reload()
-              instances.reload()
-              setInstancesTab('installed')
-            }}
-          />
+        <div className="flex-1 min-h-0 overflow-y-auto warm-scroll px-6 py-8">
+          <div className="mx-auto w-full max-w-[720px]">
+            <InstanceCreateForm
+              autoLoad
+              disabled={action.pending}
+              onCreated={() => {
+                tasks.reload()
+                instances.reload()
+                setInstancesTab('installed')
+              }}
+            />
+          </div>
         </div>
       ) : null}
 
       {/* Sub-view C: Modpacks & Featured Pack */}
       {instancesTab === 'modpacks' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto warm-scroll p-6 space-y-6 max-w-[720px]">
-          <section className="space-y-3">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-[16px] font-semibold flex items-center gap-2">
-                  <StaticLucideIcon icon={Sparkles} size={16} className="text-primary" />
-                  <span>社团推荐整合包 · {PUBLIC_CONFIG.featuredPack.name}</span>
-                </h2>
-                <p className="mt-1 text-[13px] text-secondary-warm">
-                  {featuredReady
-                    ? '一键下载、校验并安装仙建世界官方预配置整合包。'
-                    : '远端下载地址尚未发布，当前请使用下方「导入本地 .mrpack 整合包」完成安装。'}
-                </p>
+        <div className="flex-1 min-h-0 overflow-y-auto warm-scroll px-6 py-10">
+          <div className="mx-auto flex w-full max-w-[640px] flex-col items-center text-center">
+            <section className="flex flex-col items-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/14 text-primary">
+                <StaticLucideIcon icon={Sparkles} size={26} />
               </div>
+              <p className="mt-5 text-[13px] font-semibold text-secondary-warm">社团推荐整合包</p>
+              <h2 className="mt-1 text-[34px] font-semibold leading-[1.1] tracking-[-0.374px]">
+                {PUBLIC_CONFIG.featuredPack.name}
+              </h2>
+              <p className="mt-3 max-w-[460px] text-[15px] leading-[1.5] text-secondary-warm">
+                {featuredReady
+                  ? '一键下载、校验并安装仙建世界官方预配置整合包。'
+                  : '远端下载地址尚未发布，当前请使用下方「导入本地 .mrpack 整合包」完成安装。'}
+              </p>
               <button
                 type="button"
                 disabled={action.pending || !featuredReady}
@@ -357,49 +360,54 @@ export function InstancesPage(): React.JSX.Element {
                     () => tasks.reload()
                   )
                 }
-                className="btn btn-primary btn-sm h-9 rounded-[11px] px-4 text-[13px] font-medium shrink-0"
+                className="btn btn-primary mt-6 h-11 min-h-0 rounded-full px-7 text-[15px] font-medium"
               >
                 {featuredReady ? '下载并安装' : '暂未发布'}
               </button>
-            </div>
-          </section>
+            </section>
 
-          <section className="pt-5 border-t divider-warm space-y-3">
-            <h2 className="text-[16px] font-semibold">导入本地整合包</h2>
-            <button
-              type="button"
-              disabled={action.pending}
-              onClick={() =>
-                void execute(
-                  '本地整合包导入任务已创建',
-                  () => window.api.instances.importLocal(),
-                  () => {
-                    tasks.reload()
-                    instances.reload()
-                  }
-                )
-              }
-              className="w-full rounded-[20px] border-2 border-dashed border-[var(--xauat-pill-border)] surface-tint surface-tint-hover px-6 py-10 text-center transition-[background-color,border-color] duration-150 cursor-pointer disabled:opacity-60"
-            >
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[18px] bg-primary/14 text-primary mb-3">
-                <StaticLucideIcon icon={FolderUp} size={22} />
-              </div>
-              <div className="text-[15px] font-semibold text-base-content">
-                选择本地 .mrpack 整合包文件
-              </div>
-              <p className="mt-1 text-[13px] text-secondary-warm">
-                支持标准 Modrinth .mrpack 格式，自动校验文件哈希、安装加载器与预置服务器列表。
+            <section className="mt-12 w-full border-t divider-warm pt-10">
+              <h3 className="text-[21px] font-semibold tracking-tight">导入本地整合包</h3>
+              <p className="mt-1.5 text-[14px] text-secondary-warm">
+                已有 .mrpack 文件？选择后将自动完成校验与安装。
               </p>
-            </button>
-          </section>
+              <button
+                type="button"
+                disabled={action.pending}
+                onClick={() =>
+                  void execute(
+                    '本地整合包导入任务已创建',
+                    () => window.api.instances.importLocal(),
+                    () => {
+                      tasks.reload()
+                      instances.reload()
+                    }
+                  )
+                }
+                className="surface-tint surface-tint-hover mt-5 w-full cursor-pointer rounded-[18px] border border-[var(--xauat-border-subtle)] px-6 py-10 text-center transition-[background-color] duration-150 disabled:opacity-60"
+              >
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/14 text-primary">
+                  <StaticLucideIcon icon={FolderUp} size={22} />
+                </div>
+                <div className="text-[17px] font-semibold text-base-content">
+                  选择本地 .mrpack 整合包文件
+                </div>
+                <p className="mx-auto mt-1.5 max-w-[420px] text-[13px] leading-[1.5] text-secondary-warm">
+                  支持标准 Modrinth .mrpack 格式，自动校验文件哈希、安装加载器与预置服务器列表。
+                </p>
+              </button>
+            </section>
 
-          <section className="pt-5 border-t divider-warm">
-            <h2 className="text-[16px] font-semibold text-secondary-warm">云整合包目录</h2>
-            <p className="mt-1 text-[13px] text-secondary-warm">
-              社团云端整合包目录与一键更新检测将在 S2
-              服务端接口就绪后开放，届时无需手动下载文件即可同步最新整合包。
-            </p>
-          </section>
+            <section className="mt-12 w-full border-t divider-warm pt-10">
+              <h3 className="text-[21px] font-semibold tracking-tight text-secondary-warm">
+                云整合包目录
+              </h3>
+              <p className="mx-auto mt-1.5 max-w-[460px] text-[14px] leading-[1.5] text-secondary-warm">
+                社团云端整合包目录与一键更新检测将在 S2
+                服务端接口就绪后开放，届时无需手动下载文件即可同步最新整合包。
+              </p>
+            </section>
+          </div>
         </div>
       ) : null}
     </GlassSheet>

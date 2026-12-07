@@ -34,6 +34,8 @@ export const IPC = {
   authSelectProfile: 'auth:select-profile',
   authRestore: 'auth:restore',
   authLogout: 'auth:logout',
+  authSwitchAccount: 'auth:switch-account',
+  authRemoveAccount: 'auth:remove-account',
   authlibInjectorGetStatus: 'authlib-injector:get-status',
   authlibInjectorCheckMetadata: 'authlib-injector:check-metadata',
   authlibInjectorRepair: 'authlib-injector:repair',
@@ -110,6 +112,8 @@ export interface LauncherApi {
     selectProfile(profileId: string): Promise<IpcResult<SessionSummary>>
     restore(): Promise<IpcResult<SessionSummary>>
     logout(): Promise<IpcResult<SessionSummary>>
+    switchAccount(accountKey: string): Promise<IpcResult<SessionSummary>>
+    removeAccount(accountKey: string): Promise<IpcResult<SessionSummary>>
   }
   authlibInjector: {
     getStatus(): Promise<IpcResult<AuthlibInjectorStatus>>
@@ -158,4 +162,5 @@ export interface LauncherApi {
 export const TASK_ID_PATTERN = /^[0-9a-f-]{36}$/i
 export const INSTANCE_ID_PATTERN = /^[0-9a-f-]{36}$/i
 export const PROFILE_ID_PATTERN = /^[0-9a-f-]{32,36}$/i
+export const ACCOUNT_KEY_PATTERN = /^(?:[0-9a-f-]{32,36}|token-[0-9a-f-]{8})$/i
 export const LINK_ID_PATTERN = /^[a-zA-Z]{3,20}$/

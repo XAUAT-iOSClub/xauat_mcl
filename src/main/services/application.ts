@@ -910,6 +910,18 @@ export class ApplicationService {
     return summary
   }
 
+  async switchAccount(accountKey: string): Promise<SessionSummary> {
+    const summary = await this.auth.switchAccount(accountKey)
+    void this.logger.info('auth.switchAccount', { accountId: summary.accountId ?? null })
+    return summary
+  }
+
+  async removeAccount(accountKey: string): Promise<SessionSummary> {
+    const summary = await this.auth.removeAccount(accountKey)
+    void this.logger.info('auth.removeAccount')
+    return summary
+  }
+
   async getOnboarding(): Promise<OnboardingStatus> {
     let javaCompatible = false
     try {

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Check, ExternalLink, Eye, EyeOff, LogOut, RefreshCw, ShieldCheck, UserRound } from 'lucide'
+import { Check, ExternalLink, Eye, EyeOff, LogOut, Plus, RefreshCw, UserRound, X } from 'lucide'
 import { PUBLIC_CONFIG } from '../../../../shared/config'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
@@ -11,17 +11,60 @@ const PERSISTENCE_LABELS: Record<'secure' | 'memory' | 'none', string> = {
   none: '未保存'
 }
 
-export function AccountPopover(): React.JSX.Element | null {
+const INPUT_CLASS =
+  'input input-bordered w-full h-11 rounded-full bg-base-100/80 px-5 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none'
+
+interface AccountAvatarProps {
+  name: string
+  src?: string | null
+  size: number
+}
+
+function AccountAvatar({ name, src, size }: AccountAvatarProps): React.JSX.Element {
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        style={{ width: size, height: size, imageRendering: 'pixelated' }}
+        className="shrink-0 rounded-full object-cover"
+      />
+    )
+  }
+  return (
+    <span
+      aria-hidden="true"
+      style={{ width: size, height: size, fontSize: size * 0.4 }}
+      className="flex shrink-0 items-center justify-center rounded-full bg-primary/18 font-semibold text-primary"
+    >
+      {name ? (
+        name.slice(0, 1).toUpperCase()
+      ) : (
+        <StaticLucideIcon icon={UserRound} size={size * 0.46} />
+      )}
+    </span>
+  )
+}
+
+export interface AccountPopoverProps {
+  avatarDataUrl?: string | null
+}
+
+export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JSX.Element | null {
   const { activeOverlay, closeOverlay } = useUiPreferences()
   const { session, action, execute, refreshAll } = useLauncherData()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   if (activeOverlay !== 'account') return null
 
   const currentSession = session.value
   const isLoggedIn = Boolean(currentSession?.valid && currentSession.accountName)
+  const savedAccounts = currentSession?.savedAccounts ?? []
+  const activeName = currentSession?.accountName ?? ''
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -34,48 +77,124 @@ export function AccountPopover(): React.JSX.Element | null {
       refreshAll
     )
     if (result && result.selectedProfileId) {
+      setUsername('')
+      setAdding(false)
       closeOverlay()
+      return
     }
+    // 多角色账号需继续选择角色：账号已登录，刷新后即可在列表中选择。
+    refreshAll()
   }
+
+  const loginForm = (
+    <form onSubmit={(event) => void handleLogin(event)} className="space-y-3">
+      {currentSession?.accountName && !currentSession.valid ? (
+        <div className="flex items-center justify-between gap-2 rounded-[11px] bg-warning/12 px-4 py-2.5 text-[13px] text-base-content">
+          <span>上次会话已过期，可尝试恢复或重新登录。</span>
+          <button
+            type="button"
+            disabled={action.pending}
+            onClick={() => void execute('会话已恢复', () => window.api.auth.restore(), refreshAll)}
+            className="shrink-0 cursor-pointer font-semibold text-primary hover:underline"
+          >
+            恢复
+          </button>
+        </div>
+      ) : null}
+
+      <input
+        type="text"
+        value={username}
+        onChange={(event) => setUsername(event.target.value)}
+        autoComplete="username"
+        aria-label="邮箱或用户名"
+        placeholder="皮肤站邮箱或用户名"
+        disabled={action.pending}
+        className={INPUT_CLASS}
+      />
+
+      <div className="relative">
+        <input
+          type={showPassword ? 'text' : 'password'}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          aria-label="密码"
+          placeholder="账号密码"
+          disabled={action.pending}
+          className={`${INPUT_CLASS} pr-12`}
+        />
+        <button
+          type="button"
+          aria-label={showPassword ? '隐藏密码' : '显示密码'}
+          onClick={() => setShowPassword((value) => !value)}
+          className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-secondary-warm hover:text-base-content"
+        >
+          <AppMorphIcon icon={showPassword ? EyeOff : Eye} size={16} />
+        </button>
+      </div>
+
+      <button
+        type="submit"
+        disabled={action.pending || username.trim().length === 0 || password.length === 0}
+        className="btn btn-primary h-11 min-h-0 w-full rounded-full text-[15px] font-medium"
+      >
+        {action.pending ? '登录中…' : adding ? '添加并切换' : '登录'}
+      </button>
+
+      <div className="flex items-center justify-between text-[13px]">
+        <span className="text-secondary-warm">还没有社团账号？</span>
+        <button
+          type="button"
+          disabled={action.pending}
+          onClick={() =>
+            void execute('已打开皮肤站注册页', () => window.api.app.openLink('skinSite'))
+          }
+          className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline"
+        >
+          <span>前往皮肤站注册</span>
+          <StaticLucideIcon icon={ExternalLink} size={13} />
+        </button>
+      </div>
+    </form>
+  )
 
   return (
     <div
       role="dialog"
       aria-label="账号与角色管理"
-      className="glass-popover fixed bottom-[88px] left-6 z-40 w-[348px] max-w-[calc(100vw-48px)] p-5 text-base-content"
+      className="glass-popover warm-scroll fixed bottom-[88px] left-1/2 z-40 max-h-[calc(100vh-136px)] w-[400px] max-w-[calc(100vw-48px)] -translate-x-1/2 overflow-y-auto p-3 text-base-content"
     >
-      <div className="flex items-start justify-between gap-3 pb-3.5 border-b divider-warm">
-        <div className="min-w-0">
-          <h2 className="text-[16px] font-semibold tracking-tight truncate">
-            {isLoggedIn ? currentSession?.accountName : '登录仙建世界账号'}
-          </h2>
-          <p className="mt-0.5 text-[13px] text-secondary-warm">
-            {isLoggedIn
-              ? `凭据保存：${PERSISTENCE_LABELS[currentSession?.persistence ?? 'none']}`
-              : `使用社团皮肤站（${new URL(PUBLIC_CONFIG.auth.skinSiteUrl).host}）账号登录`}
-          </p>
-        </div>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface-tint text-primary">
-          <StaticLucideIcon icon={isLoggedIn ? ShieldCheck : UserRound} size={18} />
-        </div>
-      </div>
-
       {session.error ? (
-        <p role="alert" className="mt-3 text-[13px] text-error">
+        <p role="alert" className="px-3 pb-2 pt-1 text-[13px] text-error">
           {session.error}
         </p>
       ) : null}
 
       {isLoggedIn && currentSession ? (
-        <div className="mt-4 space-y-4">
-          <div>
-            <div className="text-[13px] font-medium text-secondary-warm mb-2">选择游戏角色</div>
+        <>
+          {/* 当前账号 */}
+          <div className="flex items-center gap-3.5 rounded-[18px] surface-tint px-4 py-3.5">
+            <AccountAvatar name={activeName} src={avatarDataUrl} size={52} />
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-[17px] font-semibold tracking-tight">{activeName}</h2>
+              <p className="mt-0.5 truncate text-[13px] text-secondary-warm">
+                仙建世界账号 · {PERSISTENCE_LABELS[currentSession.persistence]}
+              </p>
+            </div>
+          </div>
+
+          {/* 游戏角色 */}
+          <div className="mt-3 px-1">
+            <div className="px-2 pb-1.5 text-[12px] font-semibold text-secondary-warm">
+              游戏角色
+            </div>
             {currentSession.profiles.length === 0 ? (
-              <p className="text-[13px] text-warning">
+              <p className="px-2 py-1 text-[13px] text-warning">
                 当前账号下还没有角色，请先前往皮肤站创建角色。
               </p>
             ) : (
-              <ul className="space-y-1.5 max-h-[180px] overflow-y-auto warm-scroll pr-1">
+              <ul className="warm-scroll max-h-[144px] space-y-0.5 overflow-y-auto">
                 {currentSession.profiles.map((profile) => {
                   const selected = currentSession.selectedProfileId === profile.id
                   return (
@@ -93,10 +212,10 @@ export function AccountPopover(): React.JSX.Element | null {
                             }
                           )
                         }
-                        className={`w-full flex items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-left text-[14px] transition-[background-color,border-color] duration-150 cursor-pointer border ${
+                        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[11px] px-3 py-2.5 text-left text-[14px] transition-[background-color] duration-150 ${
                           selected
-                            ? 'border-[var(--xauat-pill-border)] bg-[var(--xauat-pill-bg)] font-medium text-base-content'
-                            : 'border-transparent surface-tint surface-tint-hover text-base-content'
+                            ? 'bg-[var(--xauat-pill-bg)] font-semibold'
+                            : 'surface-tint-hover'
                         }`}
                       >
                         <span className="truncate">{profile.name}</span>
@@ -106,9 +225,7 @@ export function AccountPopover(): React.JSX.Element | null {
                             size={16}
                             className="shrink-0 text-primary"
                           />
-                        ) : (
-                          <span className="text-[13px] text-secondary-warm">切换</span>
-                        )}
+                        ) : null}
                       </button>
                     </li>
                   )
@@ -117,15 +234,85 @@ export function AccountPopover(): React.JSX.Element | null {
             )}
           </div>
 
-          <div className="pt-3 border-t divider-warm flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          {/* 其他账号 */}
+          <div className="mt-3 border-t divider-warm px-1 pt-3">
+            <div className="px-2 pb-1.5 text-[12px] font-semibold text-secondary-warm">
+              其他账号
+            </div>
+            <ul className="space-y-0.5">
+              {savedAccounts.map((account) => (
+                <li key={account.key} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={action.pending}
+                    onClick={() =>
+                      void execute(
+                        `已切换账号：${account.name}`,
+                        () => window.api.auth.switchAccount(account.key),
+                        () => {
+                          refreshAll()
+                          closeOverlay()
+                        }
+                      )
+                    }
+                    className="surface-tint-hover flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[11px] px-3 py-2 text-left transition-[background-color] duration-150"
+                  >
+                    <AccountAvatar name={account.name} size={32} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] font-semibold">
+                        {account.name}
+                      </span>
+                      <span className="block text-[12px] text-secondary-warm">
+                        {account.profileCount} 个角色 · 点击切换
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`移除账号 ${account.name}`}
+                    title="移除该账号"
+                    disabled={action.pending}
+                    onClick={() =>
+                      void execute(
+                        `已移除账号：${account.name}`,
+                        () => window.api.auth.removeAccount(account.key),
+                        refreshAll
+                      )
+                    }
+                    className="surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-error"
+                  >
+                    <StaticLucideIcon icon={X} size={14} />
+                  </button>
+                </li>
+              ))}
+              <li>
+                <button
+                  type="button"
+                  aria-expanded={adding}
+                  onClick={() => setAdding((value) => !value)}
+                  className="surface-tint-hover flex w-full cursor-pointer items-center gap-3 rounded-[11px] px-3 py-2 text-left transition-[background-color] duration-150"
+                >
+                  <span className="surface-tint flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-primary">
+                    <StaticLucideIcon icon={Plus} size={16} />
+                  </span>
+                  <span className="text-[14px] font-semibold">添加其他账号</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          {adding ? <div className="mt-3 px-3 pb-1">{loginForm}</div> : null}
+
+          {/* 底部操作 */}
+          <div className="mt-3 flex items-center justify-between gap-2 border-t divider-warm px-1 pt-3">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 disabled={action.pending}
                 onClick={() =>
                   void execute('会话已刷新', () => window.api.auth.restore(), refreshAll)
                 }
-                className="btn btn-sm btn-ghost rounded-[10px] text-[13px] font-medium gap-1.5 px-2.5"
+                className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium"
               >
                 <StaticLucideIcon icon={RefreshCw} size={14} />
                 <span>刷新会话</span>
@@ -136,7 +323,7 @@ export function AccountPopover(): React.JSX.Element | null {
                 onClick={() =>
                   void execute('已打开皮肤站', () => window.api.app.openLink('skinSite'))
                 }
-                className="btn btn-sm btn-ghost rounded-[10px] text-[13px] font-medium gap-1.5 px-2.5"
+                className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium"
               >
                 <StaticLucideIcon icon={ExternalLink} size={14} />
                 <span>皮肤站</span>
@@ -147,7 +334,7 @@ export function AccountPopover(): React.JSX.Element | null {
               disabled={action.pending}
               onClick={() =>
                 void execute(
-                  '已退出登录',
+                  '已退出当前账号',
                   () => window.api.auth.logout(),
                   () => {
                     refreshAll()
@@ -155,90 +342,26 @@ export function AccountPopover(): React.JSX.Element | null {
                   }
                 )
               }
-              className="btn btn-sm btn-ghost rounded-[10px] text-[13px] font-medium text-error hover:bg-error/10 gap-1.5 px-2.5"
+              className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium text-error hover:bg-error/10"
             >
               <StaticLucideIcon icon={LogOut} size={14} />
-              <span>退出</span>
+              <span>退出当前账号</span>
             </button>
           </div>
-        </div>
+        </>
       ) : (
-        <form onSubmit={(event) => void handleLogin(event)} className="mt-4 space-y-3">
-          {currentSession?.accountName && !currentSession.valid ? (
-            <div className="rounded-[12px] bg-warning/12 px-3 py-2 text-[13px] text-base-content flex items-center justify-between gap-2">
-              <span>上次会话已过期，可尝试恢复或重新登录。</span>
-              <button
-                type="button"
-                disabled={action.pending}
-                onClick={() =>
-                  void execute('会话已恢复', () => window.api.auth.restore(), refreshAll)
-                }
-                className="text-primary font-medium shrink-0 hover:underline cursor-pointer"
-              >
-                恢复
-              </button>
+        <div className="px-3 pb-2 pt-2">
+          <div className="mb-4 flex items-center gap-3.5">
+            <AccountAvatar name="" size={52} />
+            <div className="min-w-0">
+              <h2 className="text-[17px] font-semibold tracking-tight">登录仙建世界账号</h2>
+              <p className="mt-0.5 text-[13px] text-secondary-warm">
+                使用社团皮肤站（{new URL(PUBLIC_CONFIG.auth.skinSiteUrl).host}）账号登录
+              </p>
             </div>
-          ) : null}
-
-          <label className="block space-y-1">
-            <span className="text-[13px] font-medium text-secondary-warm">邮箱或用户名</span>
-            <input
-              type="text"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              placeholder="输入皮肤站邮箱或用户名"
-              disabled={action.pending}
-              className="input input-bordered w-full h-10 rounded-[12px] bg-base-100/80 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-[13px] font-medium text-secondary-warm">密码</span>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
-                placeholder="输入账号密码"
-                disabled={action.pending}
-                className="input input-bordered w-full h-10 pr-10 rounded-[12px] bg-base-100/80 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
-              />
-              <button
-                type="button"
-                aria-label={showPassword ? '隐藏密码' : '显示密码'}
-                onClick={() => setShowPassword((value) => !value)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-secondary-warm hover:text-base-content cursor-pointer"
-              >
-                <AppMorphIcon icon={showPassword ? EyeOff : Eye} size={16} />
-              </button>
-            </div>
-          </label>
-
-          <button
-            type="submit"
-            disabled={action.pending || username.trim().length === 0 || password.length === 0}
-            className="btn btn-primary w-full h-10 min-h-0 rounded-[12px] text-[14px] font-medium"
-          >
-            {action.pending ? '登录中…' : '登录'}
-          </button>
-
-          <div className="pt-2 border-t divider-warm flex items-center justify-between text-[13px]">
-            <span className="text-secondary-warm">还没有社团账号？</span>
-            <button
-              type="button"
-              disabled={action.pending}
-              onClick={() =>
-                void execute('已打开皮肤站注册页', () => window.api.app.openLink('skinSite'))
-              }
-              className="inline-flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
-            >
-              <span>前往皮肤站注册</span>
-              <StaticLucideIcon icon={ExternalLink} size={13} />
-            </button>
           </div>
-        </form>
+          {loginForm}
+        </div>
       )}
     </div>
   )

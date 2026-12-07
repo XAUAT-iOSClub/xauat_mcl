@@ -19,6 +19,7 @@ import {
   INSTANCE_ID_PATTERN,
   IPC,
   LINK_ID_PATTERN,
+  ACCOUNT_KEY_PATTERN,
   PROFILE_ID_PATTERN,
   TASK_ID_PATTERN,
   type IpcResult,
@@ -341,6 +342,12 @@ export function registerIpc(context: IpcContext): IpcRegistration {
   )
   handle(IPC.authRestore, () => service.restoreSession())
   handle(IPC.authLogout, () => service.logout())
+  handle(IPC.authSwitchAccount, (_event, [accountKey]) =>
+    service.switchAccount(requirePattern(accountKey, ACCOUNT_KEY_PATTERN, 'accountKey'))
+  )
+  handle(IPC.authRemoveAccount, (_event, [accountKey]) =>
+    service.removeAccount(requirePattern(accountKey, ACCOUNT_KEY_PATTERN, 'accountKey'))
+  )
   handle(IPC.authlibInjectorGetStatus, () => service.getAuthlibInjectorStatus())
   handle(IPC.authlibInjectorCheckMetadata, () => service.checkAuthlibInjectorMetadata())
   handle(IPC.authlibInjectorRepair, () => service.repairAuthlibInjector())

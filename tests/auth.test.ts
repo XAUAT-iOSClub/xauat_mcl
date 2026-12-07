@@ -743,3 +743,153 @@ describe('AuthService', () => {
     })
   })
 })
+
+describe('AuthService multi-account', () => {
+  const ACCOUNT_B_TOKEN = 'ACCESS-TOKEN-SYNTHETIC-B'
+
+  function multiAccountResponder(
+    validate: (token: string) => number = () => 204
+  ): (request: RecordedRequest, response: ServerResponse) => void {
+    return (request, response) => {
+      if (request.path === '/authserver/authenticate') {
+        const body = request.body as { username: string; clientToken: string }
+        const isB = body.username === 'user-b'
+        sendJson(
+          response,
+          200,
+          authPayload({
+            accessToken: isB ? ACCOUNT_B_TOKEN : ACCESS_TOKEN,
+            clientToken: body.clientToken,
+            availableProfiles: [isB ? PROFILE_B : PROFILE_A],
+            selectedProfile: isB ? PROFILE_B : PROFILE_A
+          })
+        )
+        return
+      }
+      if (request.path === '/authserver/validate') {
+        const body = request.body as { accessToken: string }
+        sendEmpty(response, validate(body.accessToken))
+        return
+      }
+      sendEmpty(response, 204)
+    }
+  }
+
+  it('keeps the previous account when logging in with another one and persists both', async () => {
+    const server = await startServer()
+    server.respond(multiAccountResponder())
+    const store = new MemoryCredentialStore()
+    const service = new AuthService({ endpoint: server.endpoint, store })
+
+    await service.login('user-a', PASSWORD)
+    const summary = await service.login('user-b', PASSWORD)
+
+    expect(summary.accountName).toBe(PROFILE_B.name)
+    expect(summary.savedAccounts).toEqual([
+      { key: PROFILE_A.id, name: PROFILE_A.name, profileCount: 1 }
+    ])
+    expect(JSON.stringify(summary)).not.toContain(ACCESS_TOKEN)
+    const persisted = store.saved[store.saved.length - 1]
+    expect(persisted.accessToken).toBe(ACCOUNT_B_TOKEN)
+    expect(persisted.savedAccounts).toHaveLength(1)
+    expect(persisted.savedAccounts?.[0].accessToken).toBe(ACCESS_TOKEN)
+  })
+
+  it('switches to a saved account and keeps the previous one in the list', async () => {
+    const server = await startServer()
+    server.respond(multiAccountResponder())
+    const store = new MemoryCredentialStore()
+    const service = new AuthService({ endpoint: server.endpoint, store })
+    await service.login('user-a', PASSWORD)
+    await service.login('user-b', PASSWORD)
+
+    const switched = await service.switchAccount(PROFILE_A.id)
+
+    expect(switched.accountName).toBe(PROFILE_A.name)
+    expect(switched.savedAccounts).toEqual([
+      { key: PROFILE_B.id, name: PROFILE_B.name, profileCount: 1 }
+    ])
+    const persisted = store.saved[store.saved.length - 1]
+    expect(persisted.accessToken).toBe(ACCESS_TOKEN)
+    expect(persisted.savedAccounts?.[0].accessToken).toBe(ACCOUNT_B_TOKEN)
+
+    const unknown = await rejectionOf(service.switchAccount('f'.repeat(32)))
+    expect(unknown).toMatchObject({ code: 'AUTH_PROFILE_INVALID' })
+  })
+
+  it('falls back to the previous account when the switch target has expired', async () => {
+    const server = await startServer()
+    server.respond((request, response) => {
+      if (request.path === '/authserver/validate' || request.path === '/authserver/refresh') {
+        const body = request.body as { accessToken: string }
+        if (body.accessToken === ACCESS_TOKEN) {
+          sendJson(response, 403, {})
+          return
+        }
+      }
+      multiAccountResponder()(request, response)
+    })
+    const service = new AuthService({
+      endpoint: server.endpoint,
+      store: new MemoryCredentialStore()
+    })
+    await service.login('user-a', PASSWORD)
+    await service.login('user-b', PASSWORD)
+
+    const error = await rejectionOf(service.switchAccount(PROFILE_A.id))
+
+    expect(error).toMatchObject({ code: 'AUTH_SESSION_EXPIRED' })
+    const summary = service.getSummary()
+    expect(summary.accountName).toBe(PROFILE_B.name)
+    expect(summary.savedAccounts).toBeUndefined()
+  })
+
+  it('removes saved accounts and promotes the next one on logout', async () => {
+    const server = await startServer()
+    server.respond(multiAccountResponder())
+    const store = new MemoryCredentialStore()
+    const service = new AuthService({ endpoint: server.endpoint, store })
+    await service.login('user-a', PASSWORD)
+    await service.login('user-b', PASSWORD)
+
+    const afterLogout = await service.logout()
+    expect(afterLogout.accountName).toBe(PROFILE_A.name)
+    expect(afterLogout.savedAccounts).toBeUndefined()
+    expect(store.clearCount).toBe(0)
+
+    await service.login('user-b', PASSWORD)
+    const afterRemove = await service.removeAccount(PROFILE_A.id)
+    expect(afterRemove.accountName).toBe(PROFILE_B.name)
+    expect(afterRemove.savedAccounts).toBeUndefined()
+    expect(await rejectionOf(service.removeAccount(PROFILE_A.id))).toMatchObject({
+      code: 'AUTH_PROFILE_INVALID'
+    })
+  })
+
+  it('restores saved accounts from the credential store', async () => {
+    const server = await startServer()
+    server.respond(multiAccountResponder())
+    const store = new MemoryCredentialStore()
+    store.seed(
+      storedSession({
+        savedAccounts: [
+          {
+            schemaVersion: 1,
+            accessToken: ACCOUNT_B_TOKEN,
+            clientToken: 'CLIENT-B',
+            profiles: [PROFILE_B],
+            selectedProfileId: PROFILE_B.id
+          }
+        ]
+      })
+    )
+    const service = new AuthService({ endpoint: server.endpoint, store })
+
+    const summary = await service.restore()
+
+    expect(summary.accountName).toBe(PROFILE_A.name)
+    expect(summary.savedAccounts).toEqual([
+      { key: PROFILE_B.id, name: PROFILE_B.name, profileCount: 1 }
+    ])
+  })
+})

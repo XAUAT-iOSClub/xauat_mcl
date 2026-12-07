@@ -17,7 +17,7 @@ export type SettingsSection =
 export type GlobalOverlay = 'none' | 'account' | 'quick-switch' | 'tasks' | 'game-run'
 
 const THEME_STORAGE_KEY = 'xauat.ui.themeMode'
-const HIDDEN_WIDGETS_STORAGE_KEY = 'xauat.ui.hiddenWidgets'
+const TOUR_SEEN_STORAGE_KEY = 'xauat.ui.tourSeen'
 
 function readStoredThemeMode(): ThemeMode {
   try {
@@ -29,18 +29,13 @@ function readStoredThemeMode(): ThemeMode {
   return 'light'
 }
 
-function readHiddenWidgets(): string[] {
+function readTourSeen(): boolean {
   try {
-    const raw = window.localStorage.getItem(HIDDEN_WIDGETS_STORAGE_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === 'string')
-    }
+    return window.localStorage.getItem(TOUR_SEEN_STORAGE_KEY) === '1'
   } catch {
-    // Ignore malformed storage values
+    // Ignore storage access errors in restricted environments
   }
-  return []
+  return false
 }
 
 function getSystemDarkPreference(): boolean {
@@ -60,11 +55,9 @@ export interface UiPreferencesContextValue {
   settingsSection: SettingsSection
   setSettingsSection: (section: SettingsSection) => void
   navigateToSettings: (section?: SettingsSection) => void
-  hiddenWidgets: string[]
-  toggleWidgetVisibility: (widgetId: string) => void
-  resetWidgetVisibility: () => void
-  onboardingForceOpen: boolean
-  setOnboardingForceOpen: (open: boolean) => void
+  tourOpen: boolean
+  startTour: () => void
+  finishTour: () => void
   activeOverlay: GlobalOverlay
   openOverlay: (overlay: GlobalOverlay) => void
   closeOverlay: () => void
@@ -79,8 +72,7 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
   const [activePage, setActivePageState] = useState<ActivePage>('home')
   const [instancesTab, setInstancesTab] = useState<InstancesTab>('installed')
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('appearance')
-  const [hiddenWidgets, setHiddenWidgets] = useState<string[]>(readHiddenWidgets)
-  const [onboardingForceOpen, setOnboardingForceOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState<boolean>(() => !readTourSeen())
   const [activeOverlay, setActiveOverlay] = useState<GlobalOverlay>('none')
 
   const resolvedTheme: ResolvedTheme =
@@ -125,24 +117,16 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
     setActiveOverlay('none')
   }, [])
 
-  const toggleWidgetVisibility = useCallback((widgetId: string) => {
-    setHiddenWidgets((current) => {
-      const next = current.includes(widgetId)
-        ? current.filter((id) => id !== widgetId)
-        : [...current, widgetId]
-      try {
-        window.localStorage.setItem(HIDDEN_WIDGETS_STORAGE_KEY, JSON.stringify(next))
-      } catch {
-        // Ignore storage write errors
-      }
-      return next
-    })
+  const startTour = useCallback(() => {
+    setActiveOverlay('none')
+    setActivePageState('home')
+    setTourOpen(true)
   }, [])
 
-  const resetWidgetVisibility = useCallback(() => {
-    setHiddenWidgets([])
+  const finishTour = useCallback(() => {
+    setTourOpen(false)
     try {
-      window.localStorage.removeItem(HIDDEN_WIDGETS_STORAGE_KEY)
+      window.localStorage.setItem(TOUR_SEEN_STORAGE_KEY, '1')
     } catch {
       // Ignore storage write errors
     }
@@ -190,11 +174,9 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
       settingsSection,
       setSettingsSection,
       navigateToSettings,
-      hiddenWidgets,
-      toggleWidgetVisibility,
-      resetWidgetVisibility,
-      onboardingForceOpen,
-      setOnboardingForceOpen,
+      tourOpen,
+      startTour,
+      finishTour,
       activeOverlay,
       openOverlay,
       closeOverlay,
@@ -210,10 +192,9 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
       navigateToInstances,
       settingsSection,
       navigateToSettings,
-      hiddenWidgets,
-      toggleWidgetVisibility,
-      resetWidgetVisibility,
-      onboardingForceOpen,
+      tourOpen,
+      startTour,
+      finishTour,
       activeOverlay,
       openOverlay,
       closeOverlay,

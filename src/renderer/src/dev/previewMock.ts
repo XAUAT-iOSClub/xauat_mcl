@@ -55,6 +55,32 @@ export function installDevPreviewMockIfNeeded(): boolean {
     persistence: 'memory'
   }
 
+  let mockSavedSessions: SessionSummary[] = [
+    {
+      accountId: 'preview-user-2',
+      accountName: 'AlexTheBuilder',
+      profiles: [{ id: '11112222333344445555666677778888', name: 'AlexTheBuilder' }],
+      selectedProfileId: '11112222333344445555666677778888',
+      valid: true,
+      persistence: 'memory'
+    }
+  ]
+
+  const mockAccountKey = (item: SessionSummary): string => item.profiles[0]?.id ?? 'token-00000000'
+
+  const withSavedAccounts = (): SessionSummary => ({
+    ...mockSession,
+    ...(mockSavedSessions.length > 0
+      ? {
+          savedAccounts: mockSavedSessions.map((item) => ({
+            key: mockAccountKey(item),
+            name: item.accountName ?? item.profiles[0]?.name ?? '未命名账号',
+            profileCount: item.profiles.length
+          }))
+        }
+      : {})
+  })
+
   const mockInstances: InstanceSummary[] = [
     {
       schemaVersion: 2,
@@ -183,7 +209,7 @@ export function installDevPreviewMockIfNeeded(): boolean {
         })
     },
     auth: {
-      getSession: () => ok(mockSession),
+      getSession: () => ok(withSavedAccounts()),
       getProfileTextures: (profileId) =>
         ok({
           profileId,
@@ -192,6 +218,9 @@ export function installDevPreviewMockIfNeeded(): boolean {
           fromCache: true
         }),
       login: ({ username }) => {
+        if (mockSession.valid && mockSession.accountName) {
+          mockSavedSessions = [mockSession, ...mockSavedSessions]
+        }
         mockSession = {
           accountId: 'preview-user',
           accountName: username,
@@ -200,16 +229,33 @@ export function installDevPreviewMockIfNeeded(): boolean {
           valid: true,
           persistence: 'memory'
         }
-        return ok(mockSession)
+        return ok(withSavedAccounts())
       },
       selectProfile: (profileId) => {
         mockSession = { ...mockSession, selectedProfileId: profileId }
-        return ok(mockSession)
+        return ok(withSavedAccounts())
       },
-      restore: () => ok(mockSession),
+      restore: () => ok(withSavedAccounts()),
       logout: () => {
-        mockSession = { profiles: [], valid: false, persistence: 'none' }
-        return ok(mockSession)
+        const next = mockSavedSessions[0]
+        mockSavedSessions = mockSavedSessions.slice(1)
+        mockSession = next ?? { profiles: [], valid: false, persistence: 'none' }
+        return ok(withSavedAccounts())
+      },
+      switchAccount: (accountKey) => {
+        const target = mockSavedSessions.find((item) => mockAccountKey(item) === accountKey)
+        if (target) {
+          mockSavedSessions = [
+            mockSession,
+            ...mockSavedSessions.filter((item) => mockAccountKey(item) !== accountKey)
+          ]
+          mockSession = target
+        }
+        return ok(withSavedAccounts())
+      },
+      removeAccount: (accountKey) => {
+        mockSavedSessions = mockSavedSessions.filter((item) => mockAccountKey(item) !== accountKey)
+        return ok(withSavedAccounts())
       }
     },
     authlibInjector: {

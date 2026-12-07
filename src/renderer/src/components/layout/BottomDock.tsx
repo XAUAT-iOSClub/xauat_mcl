@@ -176,6 +176,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
             aria-label={userTooltip}
             aria-expanded={activeOverlay === 'account'}
             title={userTooltip}
+            data-tour="account"
             onClick={() => toggleOverlay('account')}
             className={`glass-orb relative flex h-[56px] w-[56px] items-center justify-center overflow-hidden transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 cursor-pointer ${
               accountNeedsAttention
@@ -211,6 +212,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
           ref={navContainerRef}
           role="tablist"
           aria-label="主导航"
+          data-tour="nav"
           className="glass-dock relative flex h-[56px] items-center p-1.5"
         >
           {indicator && indicator.width > 0 ? (
@@ -237,6 +239,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
                 }}
                 type="button"
                 role="tab"
+                data-tour={`tab-${item.id}`}
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActivePage(item.id)}
@@ -262,6 +265,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
             type="button"
             aria-label={launchLabel}
             title={launchLabel}
+            data-tour="launch"
             disabled={action.pending}
             onClick={handleLaunchClick}
             onContextMenu={(event) => {

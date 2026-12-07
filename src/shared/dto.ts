@@ -112,6 +112,13 @@ export interface ProfileTextures {
   fromCache: boolean
 }
 
+/** 已登录但当前未激活的账号（不含任何令牌）。 */
+export interface SavedAccountSummary {
+  key: string
+  name: string
+  profileCount: number
+}
+
 export interface SessionSummary {
   accountId?: string
   accountName?: string
@@ -119,6 +126,8 @@ export interface SessionSummary {
   selectedProfileId?: string
   valid: boolean
   persistence: 'secure' | 'memory' | 'none'
+  /** 仅在存在其他已保存账号时出现。 */
+  savedAccounts?: SavedAccountSummary[]
 }
 
 export type PackSource =

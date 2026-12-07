@@ -11,7 +11,6 @@ import {
   Moon,
   Palette,
   RefreshCw,
-  RotateCcw,
   Shield,
   Sun,
   Wrench,
@@ -31,7 +30,6 @@ import wallpaperLightUrl from '../assets/wallpapers/Florwyn-light.jpg'
 import { AppMorphIcon, StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
-import { HOME_WIDGET_REGISTRY } from '../components/widgets/registry'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import {
   useUiPreferences,
@@ -87,18 +85,8 @@ const COMMUNITY_LINKS: ReadonlyArray<{ id: FixedLinkId; label: string; descripti
 ]
 
 export function SettingsPage(): React.JSX.Element {
-  const {
-    settingsSection,
-    setSettingsSection,
-    themeMode,
-    resolvedTheme,
-    setThemeMode,
-    hiddenWidgets,
-    toggleWidgetVisibility,
-    resetWidgetVisibility,
-    setOnboardingForceOpen,
-    setActivePage
-  } = useUiPreferences()
+  const { settingsSection, setSettingsSection, themeMode, resolvedTheme, setThemeMode, startTour } =
+    useUiPreferences()
 
   const { appInfo, settings, injector, tasks, action, execute, refreshAll, showToast } =
     useLauncherData()
@@ -193,17 +181,6 @@ export function SettingsPage(): React.JSX.Element {
       // Error surfaced via toast
     }
   }
-
-  const handleReopenOnboarding = (): void => {
-    if (hiddenWidgets.includes('onboarding')) {
-      toggleWidgetVisibility('onboarding')
-    }
-    setOnboardingForceOpen(true)
-    setActivePage('home')
-    showToast('info', '已在首页重新展开首启入服清单')
-  }
-
-  const removableWidgets = HOME_WIDGET_REGISTRY.filter((widget) => widget.removable)
 
   return (
     <GlassSheet
@@ -309,53 +286,6 @@ export function SettingsPage(): React.JSX.Element {
                     </div>
                   </div>
                 </div>
-              </section>
-
-              <section className="pt-5 border-t divider-warm space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-[16px] font-semibold">首页小组件</h2>
-                    <p className="mt-0.5 text-[13px] text-secondary-warm">
-                      控制首页右侧可选小组件的显示状态。
-                    </p>
-                  </div>
-                  {hiddenWidgets.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={resetWidgetVisibility}
-                      className="inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline cursor-pointer"
-                    >
-                      <StaticLucideIcon icon={RotateCcw} size={13} />
-                      <span>恢复默认</span>
-                    </button>
-                  ) : null}
-                </div>
-
-                <ul className="divide-y divider-warm">
-                  {removableWidgets.map((widget) => {
-                    const visible = !hiddenWidgets.includes(widget.id)
-                    return (
-                      <li
-                        key={widget.id}
-                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <div>
-                          <div className="text-[14px] font-medium">{widget.title}</div>
-                          <div className="text-[13px] text-secondary-warm">
-                            {widget.description}
-                          </div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          aria-label={`显示${widget.title}`}
-                          checked={visible}
-                          onChange={() => toggleWidgetVisibility(widget.id)}
-                          className="toggle toggle-sm toggle-primary"
-                        />
-                      </li>
-                    )
-                  })}
-                </ul>
               </section>
 
               <section className="pt-5 border-t divider-warm">
@@ -624,6 +554,10 @@ export function SettingsPage(): React.JSX.Element {
                   <StaticLucideIcon icon={Shield} size={17} className="text-primary" />
                   <h2 className="text-[16px] font-semibold">authlib-injector 认证组件</h2>
                 </div>
+                <p className="text-[13px] text-secondary-warm">
+                  让游戏使用社团皮肤站账号登录的必备组件（启动时自动加载，非 Mojang
+                  正版验证）。显示「未下载」时，请点击「下载或修复组件」，客户端会校验后安装；否则无法以社团账号启动游戏。
+                </p>
 
                 {injector.error ? (
                   <p role="alert" className="text-[13px] text-error">
@@ -811,16 +745,16 @@ export function SettingsPage(): React.JSX.Element {
                 <div>
                   <h2 className="text-[16px] font-semibold">新手入服引导</h2>
                   <p className="mt-0.5 text-[13px] text-secondary-warm">
-                    在首页重新展开 4 步入服清单，随时复核 Java、皮肤站与整合包状态。
+                    在首页重新打开带遮罩的分步引导，逐一了解账号、整合包与启动入口。
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={handleReopenOnboarding}
+                  onClick={startTour}
                   className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-4 text-[13px] font-medium gap-1.5 shrink-0"
                 >
                   <StaticLucideIcon icon={Compass} size={14} />
-                  <span>重开入服引导</span>
+                  <span>重新打开引导</span>
                 </button>
               </section>
             </>
@@ -889,15 +823,6 @@ export function SettingsPage(): React.JSX.Element {
                     )
                   })}
                 </ul>
-              </section>
-
-              <section className="pt-5 border-t divider-warm space-y-1.5">
-                <h2 className="text-[16px] font-semibold">第三方组件与素材说明</h2>
-                <p className="text-[13px] text-secondary-warm leading-relaxed">
-                  本客户端基于 Electron、React、Vite、Tailwind CSS、daisyUI、Lucide、Morphicons、
-                  skinview3d（MIT）与 @xmcl
-                  核心组件构建。当前默认壁纸（Florwyn）为开发阶段临时占位素材，公开分发前将核实授权或替换为社团自有壁纸。
-                </p>
               </section>
             </>
           ) : null}

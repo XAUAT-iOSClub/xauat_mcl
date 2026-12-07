@@ -173,7 +173,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
       {isLoggedIn && currentSession ? (
         <>
           {/* 当前账号 */}
-          <div className="flex items-center gap-3.5 border-b divider-warm px-3 pb-3.5 pt-1.5">
+          <div className="flex items-center gap-3.5 px-3 pb-2 pt-1.5">
             <AccountAvatar name={activeName} src={avatarDataUrl} size={46} />
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-[16px] font-semibold tracking-tight">{activeName}</h2>
@@ -232,7 +232,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
           </div>
 
           {/* 其他账号 */}
-          <div className="mt-3 border-t divider-warm px-1 pt-3">
+          <div className="mt-4 px-1">
             <div className="px-2 pb-1.5 text-[13px] font-semibold text-secondary-warm">
               其他账号
             </div>
@@ -301,7 +301,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
           {adding ? <div className="mt-3 px-3 pb-1">{loginForm}</div> : null}
 
           {/* 底部操作 */}
-          <div className="mt-3 flex items-center justify-between gap-2 border-t divider-warm px-1 pt-3">
+          <div className="mt-4 flex items-center justify-between gap-2 px-1 pt-1">
             <div className="flex items-center gap-1">
               <button
                 type="button"

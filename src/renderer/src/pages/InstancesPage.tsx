@@ -131,7 +131,7 @@ export function InstancesPage(): React.JSX.Element {
   return (
     <GlassSheet variant="stage" className="flex h-full min-h-0 flex-col overflow-hidden">
       {/* Compact Single-row Page Header with Direct Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b divider-warm shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3 shrink-0">
         <h1 className="text-[22px] font-semibold tracking-[-0.02em]">版本与整合包</h1>
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -183,7 +183,7 @@ export function InstancesPage(): React.JSX.Element {
               </section>
             )}
 
-            <div className="pt-6 border-t divider-warm">
+            <div className="pt-2">
               <CloudModpacksSection
                 variant="full"
                 packs={cloudPacks}
@@ -279,7 +279,7 @@ export function InstancesPage(): React.JSX.Element {
               </ul>
             </div>
 
-            <div className="mt-3 pt-3 border-t divider-warm shrink-0 max-h-[42%] overflow-y-auto warm-scroll pr-1">
+            <div className="mt-5 shrink-0 max-h-[42%] overflow-y-auto warm-scroll pr-1">
               <CloudModpacksSection
                 variant="compact"
                 packs={cloudPacks}
@@ -290,9 +290,9 @@ export function InstancesPage(): React.JSX.Element {
           </aside>
 
           {/* Right Detail Workbench */}
-          <div className="min-h-0 overflow-y-auto warm-scroll p-6">
+          <div className="min-h-0 overflow-y-auto warm-scroll px-7 py-5">
             {selectedInstance ? (
-              <div className="space-y-5">
+              <div className="space-y-7">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
                     <h2 className="text-[18px] font-semibold tracking-tight truncate">
@@ -358,7 +358,7 @@ export function InstancesPage(): React.JSX.Element {
                 />
 
                 {selectedInstance.loader.type === 'liteloader' ? (
-                  <section className="pt-5 border-t divider-warm flex flex-wrap items-center justify-between gap-3">
+                  <section className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="text-[16px] font-semibold">LiteLoader 模组</h2>
                     <button
                       type="button"
@@ -378,7 +378,7 @@ export function InstancesPage(): React.JSX.Element {
                   </section>
                 ) : null}
 
-                <section className="pt-5 border-t divider-warm flex items-center gap-2 text-[13px] text-secondary-warm">
+                <section className="flex items-center gap-2 text-[13px] text-secondary-warm">
                   <StaticLucideIcon icon={FolderOpen} size={15} className="shrink-0" />
                   <span className="truncate">{selectedInstance.directory}</span>
                 </section>

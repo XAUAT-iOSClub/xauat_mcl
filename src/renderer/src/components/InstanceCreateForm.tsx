@@ -201,7 +201,7 @@ function InstanceCreateForm({
         </p>
       ) : null}
 
-      <form onSubmit={(event) => void submit(event)} className="space-y-7">
+      <form onSubmit={(event) => void submit(event)} className="space-y-8">
         {/* Step 1: Minecraft Version */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -283,7 +283,7 @@ function InstanceCreateForm({
         </section>
 
         {/* Step 2: Loader & Version */}
-        <section className="pt-6 border-t divider-warm space-y-4">
+        <section className="space-y-4">
           <h2 className="text-[16px] font-semibold tracking-tight text-base-content">
             选择加载器与版本
           </h2>
@@ -347,7 +347,7 @@ function InstanceCreateForm({
         </section>
 
         {/* Step 3: Name & Java Policy */}
-        <section className="pt-6 border-t divider-warm space-y-4">
+        <section className="space-y-4">
           <h2 className="text-[16px] font-semibold tracking-tight text-base-content">
             实例名称与 Java 策略
           </h2>
@@ -417,7 +417,7 @@ function InstanceCreateForm({
           ) : null}
         </section>
 
-        <div className="pt-6 border-t divider-warm flex flex-wrap items-center justify-between gap-4">
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
           <div className="text-[13px] text-secondary-warm min-h-[20px] tabular-nums">{status}</div>
           <button
             type="submit"

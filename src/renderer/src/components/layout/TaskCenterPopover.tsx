@@ -52,7 +52,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
       aria-label="后台任务队列"
       className="glass-popover fixed top-11 right-6 z-40 w-[380px] max-w-[calc(100vw-48px)] p-4 text-base-content"
     >
-      <div className="flex items-center justify-between gap-2 pb-3 border-b divider-warm">
+      <div className="flex items-center justify-between gap-2 pb-2">
         <h2 className="text-[15px] font-semibold tracking-tight">后台任务</h2>
         <div className="flex items-center gap-1.5">
           {terminalTasks.length > 0 ? (
@@ -86,13 +86,13 @@ export function TaskCenterPopover(): React.JSX.Element | null {
       {list.length === 0 ? (
         <p className="py-8 text-center text-[13px] text-secondary-warm">暂无后台任务</p>
       ) : (
-        <ul className="mt-1 divide-y divider-warm max-h-[340px] overflow-y-auto warm-scroll pr-1">
+        <ul className="mt-2 space-y-3.5 max-h-[340px] overflow-y-auto warm-scroll pr-1">
           {list.map((task) => {
             const isActive = task.status === 'queued' || task.status === 'running'
             const canRetry = task.status === 'failed' || task.status === 'cancelled'
             const hasPercent = typeof task.progress.percent === 'number'
             return (
-              <li key={task.id} className="py-3 last:pb-1 space-y-2">
+              <li key={task.id} className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[14px] font-medium truncate">

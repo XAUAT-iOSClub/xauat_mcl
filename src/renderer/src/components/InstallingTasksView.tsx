@@ -124,13 +124,13 @@ export function InstallingTasksHero({
         </div>
       </div>
 
-      <ul className="divide-y divider-warm" aria-label="正在安装的实例">
+      <ul className="space-y-5" aria-label="正在安装的实例">
         {tasks.map((task) => {
           const hasPercent = typeof task.progress.percent === 'number'
           const rank = STAGE_RANK[task.stage]
           const metrics = formatMetrics(task)
           return (
-            <li key={task.id} className="xauat-card-enter py-4 first:pt-1 space-y-3">
+            <li key={task.id} className="xauat-card-enter space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -214,7 +214,7 @@ export function InstallingTasksSidebarList({
   onOpenTaskCenter
 }: InstallingTasksSidebarListProps): React.JSX.Element {
   return (
-    <div className="mb-3 pb-3 border-b divider-warm space-y-2 shrink-0" aria-label="正在下载的实例">
+    <div className="mb-5 space-y-2 shrink-0" aria-label="正在下载的实例">
       <div className="flex items-center justify-between px-1 text-[13px] font-semibold text-secondary-warm">
         <span className="inline-flex items-center gap-1.5 tabular-nums">
           <StaticLucideIcon icon={LoaderCircle} size={13} className="animate-spin text-primary" />
@@ -228,7 +228,7 @@ export function InstallingTasksSidebarList({
           详情
         </button>
       </div>
-      <ul className="divide-y divider-warm">
+      <ul className="space-y-1.5">
         {tasks.map((task) => {
           const hasPercent = typeof task.progress.percent === 'number'
           return (

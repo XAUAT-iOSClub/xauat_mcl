@@ -44,7 +44,7 @@ export function GameRunDialog(): React.JSX.Element | null {
         aria-label="游戏运行状态与日志"
         className="glass-popover w-full max-w-[680px] max-h-[82vh] flex flex-col p-5 text-base-content"
       >
-        <div className="flex items-start justify-between gap-3 pb-3.5 border-b divider-warm">
+        <div className="flex items-start justify-between gap-3 pb-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface-tint text-accent">
               <StaticLucideIcon icon={Gamepad2} size={18} />

@@ -63,7 +63,7 @@ export function InstanceJavaControls({
         : '自动匹配'
 
   return (
-    <section className="pt-5 border-t divider-warm space-y-3.5">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-[16px] font-semibold flex items-center gap-2">
@@ -134,19 +134,16 @@ export function InstanceJavaControls({
       {message ? <p className="text-[13px] text-success">{message}</p> : null}
 
       {scan ? (
-        <div className="pt-3 border-t divider-warm space-y-2.5">
+        <div className="space-y-2.5">
           <p className="text-[13px] text-secondary-warm tabular-nums">
             需 Java {scan.requiredMajor}（{scan.systemArch}）· 匹配：{scan.selected?.path ?? '无'}
           </p>
           {scan.candidates.length === 0 ? (
             <p className="text-[13px] text-secondary-warm">未发现可用 Java</p>
           ) : (
-            <ul className="divide-y divider-warm">
+            <ul className="space-y-2">
               {scan.candidates.map((candidate) => (
-                <li
-                  key={candidate.path}
-                  className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
-                >
+                <li key={candidate.path} className="py-1 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-base-content truncate">
                       {candidate.path}

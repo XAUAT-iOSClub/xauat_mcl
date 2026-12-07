@@ -224,8 +224,8 @@ export function SettingsPage(): React.JSX.Element {
       </aside>
 
       {/* Right Single-column Settings Form Flow */}
-      <div className="min-h-0 overflow-y-auto warm-scroll p-6">
-        <div className="max-w-[660px] space-y-6">
+      <div className="min-h-0 overflow-y-auto warm-scroll px-7 py-6">
+        <div className="max-w-[640px] space-y-8">
           {/* Section 1: Appearance */}
           {settingsSection === 'appearance' ? (
             <>
@@ -247,7 +247,7 @@ export function SettingsPage(): React.JSX.Element {
                 />
               </section>
 
-              <section className="pt-5 border-t divider-warm space-y-3">
+              <section className="space-y-3">
                 <h2 className="text-[16px] font-semibold">壁纸预览</h2>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -371,7 +371,7 @@ export function SettingsPage(): React.JSX.Element {
                 </form>
               </section>
 
-              <section className="pt-5 border-t divider-warm space-y-4">
+              <section className="space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h2 className="text-[16px] font-semibold">全局 Java</h2>
@@ -424,16 +424,16 @@ export function SettingsPage(): React.JSX.Element {
                 </div>
 
                 {javaScan ? (
-                  <div className="pt-3 border-t divider-warm space-y-2.5">
+                  <div className="space-y-2.5">
                     <p className="text-[13px] text-secondary-warm tabular-nums">
                       需 Java {javaScan.requiredMajor}（{javaScan.systemArch}）· 已选：
                       {javaScan.selected?.path ?? '无'}
                     </p>
-                    <ul className="divide-y divider-warm">
+                    <ul className="space-y-2">
                       {javaScan.candidates.map((candidate) => (
                         <li
                           key={candidate.path}
-                          className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                          className="py-1 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
                             <div className="text-[13px] font-medium truncate">{candidate.path}</div>
@@ -526,7 +526,7 @@ export function SettingsPage(): React.JSX.Element {
                 />
               </section>
 
-              <section className="pt-5 border-t divider-warm space-y-3.5">
+              <section className="space-y-3.5">
                 <div className="flex items-center gap-2">
                   <StaticLucideIcon icon={Shield} size={16} className="text-primary" />
                   <h2 className="text-[16px] font-semibold">authlib-injector</h2>
@@ -689,7 +689,7 @@ export function SettingsPage(): React.JSX.Element {
                 </div>
               </section>
 
-              <section className="pt-5 border-t divider-warm flex flex-wrap items-center justify-between gap-3">
+              <section className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-[16px] font-semibold">脱敏诊断包</h2>
                 <button
                   type="button"
@@ -702,7 +702,7 @@ export function SettingsPage(): React.JSX.Element {
                 </button>
               </section>
 
-              <section className="pt-5 border-t divider-warm flex flex-wrap items-center justify-between gap-3">
+              <section className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-[16px] font-semibold">新手引导</h2>
                 <button
                   type="button"
@@ -740,22 +740,19 @@ export function SettingsPage(): React.JSX.Element {
               </section>
 
               {appInfo.value ? (
-                <section className="pt-5 border-t divider-warm space-y-1 text-[13px] text-secondary-warm">
+                <section className="space-y-1 text-[13px] text-secondary-warm">
                   <div className="font-semibold text-base-content">数据目录</div>
                   <div className="break-all select-text">{appInfo.value.dataRoot}</div>
                 </section>
               ) : null}
 
-              <section className="pt-5 border-t divider-warm space-y-2.5">
+              <section className="space-y-3">
                 <h2 className="text-[16px] font-semibold">社团链接</h2>
-                <ul className="divide-y divider-warm">
+                <ul className="space-y-2">
                   {COMMUNITY_LINKS.map((link) => {
                     const configured = Boolean(PUBLIC_CONFIG.links[link.id])
                     return (
-                      <li
-                        key={link.id}
-                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                      >
+                      <li key={link.id} className="flex items-center justify-between gap-3 py-1">
                         <span className="text-[14px] font-medium">{link.label}</span>
                         <button
                           type="button"

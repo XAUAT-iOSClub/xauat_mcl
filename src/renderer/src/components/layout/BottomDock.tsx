@@ -29,17 +29,6 @@ const NAV_ITEMS: readonly DockNavItem[] = [
   { id: 'settings', label: '设置', icon: Settings }
 ]
 
-function DockDivider(): React.JSX.Element {
-  return (
-    <span
-      aria-hidden="true"
-      role="separator"
-      aria-orientation="vertical"
-      className="mx-1 h-7 w-px shrink-0 bg-[var(--xauat-divider)]"
-    />
-  )
-}
-
 export interface BottomDockProps {
   avatarDataUrl?: string | null
 }
@@ -162,7 +151,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
 
   return (
     <footer className="relative z-30 shrink-0 px-6 pb-[18px] pt-1 flex items-center justify-center">
-      <div className="glass-dock flex items-center gap-1.5 rounded-full px-2.5 py-2">
+      <div className="glass-dock flex items-center gap-3 rounded-full px-2.5 py-2">
         {/* 1. User Account IconButton */}
         <div className="dock-item flex flex-col items-center" data-tooltip={userShortTooltip}>
           <button
@@ -200,8 +189,6 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
             )}
           </button>
         </div>
-
-        <DockDivider />
 
         {/* 2. Three Route Menu IconButtons */}
         <nav
@@ -244,8 +231,6 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
             )
           })}
         </nav>
-
-        <DockDivider />
 
         {/* 3. Game Launch IconButton + Quick Switch Trigger */}
         <div className="dock-item flex flex-col items-center" data-tooltip={launchTooltip}>

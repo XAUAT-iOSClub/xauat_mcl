@@ -184,7 +184,7 @@ export function SkinCapeWidget({
       </div>
 
       {/* Micro Controls & Login CTA */}
-      <div className="space-y-3 pt-3 border-t divider-warm">
+      <div className="space-y-3 pt-2">
         <div className="flex items-center justify-between gap-2">
           <SegmentedControl
             size="sm"

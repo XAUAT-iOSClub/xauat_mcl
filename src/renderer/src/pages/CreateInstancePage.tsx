@@ -11,7 +11,7 @@ export function CreateInstancePage(): React.JSX.Element {
 
   return (
     <GlassSheet variant="stage" className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b divider-warm shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"

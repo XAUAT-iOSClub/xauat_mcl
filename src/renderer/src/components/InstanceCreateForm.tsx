@@ -9,6 +9,7 @@ import {
   type LoaderType
 } from '../../../shared/dto'
 import { useIpcAction } from '../features/useIpcAction'
+import { errorMessage } from '../features/result'
 import { StaticLucideIcon } from './ui/AppIcon'
 
 interface InstanceCreateFormProps {
@@ -30,6 +31,7 @@ function InstanceCreateForm({
   const [loader, setLoader] = useState<LoaderType>('fabric')
   const [catalog, setCatalog] = useState<LoaderCatalog | null>(null)
   const [loaderVersion, setLoaderVersion] = useState('')
+  const [loaderError, setLoaderError] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [javaMode, setJavaMode] = useState<CreateInstanceInput['java']['mode']>('auto')
   const [manualPath, setManualPath] = useState('')
@@ -62,6 +64,7 @@ function InstanceCreateForm({
   const resetLoaderSelection = useCallback((): void => {
     setCatalog(null)
     setLoaderVersion('')
+    setLoaderError(null)
   }, [])
 
   const toggleOnlyReleases = (checked: boolean): void => {
@@ -103,6 +106,7 @@ function InstanceCreateForm({
       setStatus('请先选择游戏版本')
       return
     }
+    setLoaderError(null)
     try {
       const value = await action.run(() =>
         window.api.instances.catalogLoaders(targetGame, targetLoader)
@@ -118,7 +122,7 @@ function InstanceCreateForm({
       const preferred = value.versions.find((version) => version.stable) ?? value.versions[0]
       setLoaderVersion(preferred?.version ?? '')
       setStatus(`已加载 ${LOADER_LABELS[targetLoader]} ${value.versions.length} 个版本`)
-    } catch {
+    } catch (failure) {
       if (
         !mounted.current ||
         selection.current.minecraftVersion !== targetGame ||
@@ -128,6 +132,7 @@ function InstanceCreateForm({
       }
       setCatalog(null)
       setLoaderVersion('')
+      setLoaderError(errorMessage(failure))
       setStatus('')
     }
   }
@@ -346,6 +351,9 @@ function InstanceCreateForm({
               ))}
             </select>
           </label>
+          {loaderError ? (
+            <p className="text-[13px] leading-[1.43] text-error">{loaderError}</p>
+          ) : null}
         </section>
 
         {/* Step 3: Name & Java Policy */}

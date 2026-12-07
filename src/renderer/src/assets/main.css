@@ -304,6 +304,86 @@ textarea,
   background: var(--xauat-pill-border);
 }
 
+/* Task & download progress motion */
+@keyframes xauat-progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+@keyframes xauat-progress-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes xauat-pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+}
+
+@keyframes xauat-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.xauat-progress-indeterminate {
+  width: 36%;
+  animation: xauat-progress-slide 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.xauat-progress-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.xauat-progress-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.36) 50%,
+    transparent 100%
+  );
+  animation: xauat-progress-shimmer 1.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.xauat-pulse-ring {
+  animation: xauat-pulse-ring 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.xauat-card-enter {
+  animation: xauat-card-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .glass-stage,
   .glass-widget,

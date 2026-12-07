@@ -133,13 +133,13 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-base-300/70">
                     {hasPercent ? (
                       <div
-                        className="h-full rounded-full bg-accent transition-[width] duration-200"
+                        className="xauat-progress-shimmer h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
                         style={{
                           width: `${Math.min(100, Math.max(0, task.progress.percent ?? 0))}%`
                         }}
                       />
                     ) : (
-                      <div className="h-full w-1/3 rounded-full bg-accent/80 animate-pulse" />
+                      <div className="xauat-progress-indeterminate h-full rounded-full bg-accent/85" />
                     )}
                   </div>
                 ) : null}

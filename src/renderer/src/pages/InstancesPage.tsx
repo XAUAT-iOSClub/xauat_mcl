@@ -15,6 +15,8 @@ import { PUBLIC_CONFIG } from '../../../shared/config'
 import { LOADER_LABELS, type InstanceSource, type InstanceSummary } from '../../../shared/dto'
 import { InstanceCreateForm } from '../components/InstanceCreateForm'
 import { InstanceJavaControls } from '../components/InstanceJavaControls'
+import { InstallingTasksHero, InstallingTasksSidebarList } from '../components/InstallingTasksView'
+import { isActiveInstanceInstallTask } from '../components/layout/taskLabels'
 import { StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
@@ -56,6 +58,11 @@ export function InstancesPage(): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('')
 
   const list = useMemo(() => instances.value ?? [], [instances.value])
+
+  const installingTasks = useMemo(
+    () => (tasks.tasks ?? []).filter(isActiveInstanceInstallTask),
+    [tasks.tasks]
+  )
 
   const filteredList = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -114,35 +121,54 @@ export function InstancesPage(): React.JSX.Element {
       {/* Sub-view A: Installed Instances (Master-Detail) */}
       {instancesTab === 'installed' ? (
         list.length === 0 && !instances.loading ? (
-          <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-[18px] surface-tint text-primary mb-4">
-              <StaticLucideIcon icon={Layers} size={26} />
+          installingTasks.length > 0 ? (
+            <InstallingTasksHero
+              tasks={installingTasks}
+              disabled={action.pending}
+              onCancel={(taskId) =>
+                void execute('已请求取消任务', () => window.api.tasks.cancel(taskId), tasks.reload)
+              }
+              onOpenTaskCenter={() => openOverlay('tasks')}
+              onCreateAnother={() => setInstancesTab('create')}
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-[18px] surface-tint text-primary mb-4">
+                <StaticLucideIcon icon={Layers} size={26} />
+              </div>
+              <h2 className="text-[16px] font-semibold">尚未安装游戏实例</h2>
+              <p className="mt-1.5 max-w-[360px] text-[13px] text-secondary-warm">
+                你可以直接导入仙建世界 `.mrpack` 整合包，或自由选择 Minecraft
+                版本与加载器创建新实例。
+              </p>
+              <div className="mt-5 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setInstancesTab('modpacks')}
+                  className="btn btn-primary h-10 min-h-0 rounded-[12px] px-5 text-[14px] font-medium"
+                >
+                  前往整合包导入
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInstancesTab('create')}
+                  className="btn btn-ghost surface-tint h-10 min-h-0 rounded-[12px] px-4 text-[14px] font-medium"
+                >
+                  新建 MC 版本
+                </button>
+              </div>
             </div>
-            <h2 className="text-[16px] font-semibold">尚未安装游戏实例</h2>
-            <p className="mt-1.5 max-w-[360px] text-[13px] text-secondary-warm">
-              你可以直接导入仙建世界 `.mrpack` 整合包，或自由选择 Minecraft 版本与加载器创建新实例。
-            </p>
-            <div className="mt-5 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setInstancesTab('modpacks')}
-                className="btn btn-primary h-10 min-h-0 rounded-[12px] px-5 text-[14px] font-medium"
-              >
-                前往整合包导入
-              </button>
-              <button
-                type="button"
-                onClick={() => setInstancesTab('create')}
-                className="btn btn-ghost surface-tint h-10 min-h-0 rounded-[12px] px-4 text-[14px] font-medium"
-              >
-                新建 MC 版本
-              </button>
-            </div>
-          </div>
+          )
         ) : (
           <div className="grid flex-1 min-h-0 grid-cols-[minmax(230px,34%)_1fr]">
             {/* Left Instance List */}
             <aside className="flex min-h-0 flex-col border-r divider-warm p-4">
+              {installingTasks.length > 0 ? (
+                <InstallingTasksSidebarList
+                  tasks={installingTasks}
+                  onOpenTaskCenter={() => openOverlay('tasks')}
+                />
+              ) : null}
               {list.length > 4 ? (
                 <div className="relative mb-3 shrink-0">
                   <StaticLucideIcon
@@ -324,6 +350,7 @@ export function InstancesPage(): React.JSX.Element {
               autoLoad
               disabled={action.pending}
               onCreated={() => {
+                showToast('info', '已创建实例安装任务，正在后台下载')
                 tasks.reload()
                 instances.reload()
                 setInstancesTab('installed')

@@ -173,7 +173,10 @@ describe('ApplicationService catalogs and instance creation', () => {
       loader: 'forge',
       versions: LOADER_VERSIONS
     })
-    expect(mocks.loaders).toHaveBeenCalledWith('forge', { minecraftVersion: '1.20.1' })
+    expect(mocks.loaders).toHaveBeenCalledWith(
+      'forge',
+      expect.objectContaining({ minecraftVersion: '1.20.1' })
+    )
 
     const error = await captureError(app.listLoaderCatalog('1.99', 'forge'))
     expect(error.code).toBe('INVALID_INPUT')

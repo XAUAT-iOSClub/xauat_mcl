@@ -515,6 +515,7 @@ export class ApplicationService {
     }
     const versions = await listLoaderVersions(loader, {
       minecraftVersion,
+      mirrorBase: PUBLIC_CONFIG.mirror.baseUrl || null,
       ...(this.options.fetchImpl ? { fetchImpl: this.options.fetchImpl } : {})
     })
     return { game, loader, versions }

@@ -2,10 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BusinessError } from '../src/shared/errors'
 
 const xmcl = vi.hoisted(() => ({
-  fabricGames: vi.fn(),
-  fabricVersions: vi.fn(),
-  quiltGames: vi.fn(),
-  quiltVersions: vi.fn(),
   forgeVersions: vi.fn()
 }))
 
@@ -13,10 +9,6 @@ vi.mock('@xmcl/installer', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@xmcl/installer')>()
   return {
     ...actual,
-    getFabricGames: xmcl.fabricGames,
-    getLoaderArtifactListFor: xmcl.fabricVersions,
-    getQuiltGames: xmcl.quiltGames,
-    getQuiltLoaderVersionsByMinecraft: xmcl.quiltVersions,
     getForgeVersionList: xmcl.forgeVersions
   }
 })
@@ -42,10 +34,6 @@ async function captureError(promise: Promise<unknown>): Promise<BusinessError> {
 }
 
 beforeEach(() => {
-  xmcl.fabricGames.mockReset()
-  xmcl.fabricVersions.mockReset()
-  xmcl.quiltGames.mockReset()
-  xmcl.quiltVersions.mockReset()
   xmcl.forgeVersions.mockReset()
 })
 
@@ -90,37 +78,87 @@ describe('listGameVersions', () => {
 })
 
 describe('listLoaderVersions', () => {
-  it('lists deduplicated Fabric versions, preferring stable metadata', async () => {
-    xmcl.fabricGames.mockResolvedValue(['1.20.1', '1.21.5'])
-    xmcl.fabricVersions.mockResolvedValue([
-      { loader: { version: '0.16.9', stable: false } },
-      { loader: { version: '0.16.9', stable: true } },
-      { loader: { version: '0.15.0', stable: true } },
-      { loader: { version: 'bad id', stable: true } }
-    ])
-    await expect(listLoaderVersions('fabric', { minecraftVersion: '1.20.1' })).resolves.toEqual([
+  it('lists deduplicated Fabric versions from /v2/versions/*, preferring stable metadata', async () => {
+    const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url === 'https://meta.fabricmc.net/v2/versions/game') {
+        return jsonResponse([
+          { version: '1.20.1', stable: true },
+          { version: '1.21.5', stable: true }
+        ])
+      }
+      if (url === 'https://meta.fabricmc.net/v2/versions/loader/1.20.1') {
+        return jsonResponse([
+          { loader: { version: '0.16.9', stable: false } },
+          { loader: { version: '0.16.9', stable: true } },
+          { loader: { version: '0.15.0', stable: true } },
+          { loader: { version: 'bad id', stable: true } }
+        ])
+      }
+      return new Response('not found', { status: 404 })
+    })
+    await expect(
+      listLoaderVersions('fabric', { minecraftVersion: '1.20.1', fetchImpl })
+    ).resolves.toEqual([
       { version: '0.16.9', gameVersion: '1.20.1', stable: true },
       { version: '0.15.0', gameVersion: '1.20.1', stable: true }
     ])
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('falls back to the configured mirror when official Fabric meta fails', async () => {
+    const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url.startsWith('https://meta.fabricmc.net/')) {
+        return new Response('upstream error', { status: 502 })
+      }
+      if (url === 'https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/game') {
+        return jsonResponse([{ version: '1.21.5', stable: true }])
+      }
+      if (url === 'https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader/1.21.5') {
+        return jsonResponse([{ loader: { version: '0.16.14', stable: true } }])
+      }
+      return new Response('not found', { status: 404 })
+    })
+    await expect(
+      listLoaderVersions('fabric', {
+        minecraftVersion: '1.21.5',
+        mirrorBase: 'https://bmclapi2.bangbang93.com',
+        fetchImpl
+      })
+    ).resolves.toEqual([{ version: '0.16.14', gameVersion: '1.21.5', stable: true }])
   })
 
   it('rejects an unsupported Fabric game version', async () => {
-    xmcl.fabricGames.mockResolvedValue(['1.21.5'])
-    const error = await captureError(listLoaderVersions('fabric', { minecraftVersion: '1.20.1' }))
+    const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+      expect(String(input)).toBe('https://meta.fabricmc.net/v2/versions/game')
+      return jsonResponse([{ version: '1.21.5', stable: true }])
+    })
+    const error = await captureError(
+      listLoaderVersions('fabric', { minecraftVersion: '1.20.1', fetchImpl })
+    )
     expect(error.code).toBe('LOADER_UNSUPPORTED')
     expect(error.context).toMatchObject({ reason: 'minecraft-unsupported' })
-    expect(xmcl.fabricVersions).not.toHaveBeenCalled()
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
-  it('lists Quilt versions from the official catalog', async () => {
-    xmcl.quiltGames.mockResolvedValue(['1.20.1'])
-    xmcl.quiltVersions.mockResolvedValue([
-      { loader: { version: '0.26.0-beta.1', stable: false } },
-      { loader: { version: '0.26.0-beta.1', stable: true } }
-    ])
-    await expect(listLoaderVersions('quilt', { minecraftVersion: '1.20.1' })).resolves.toEqual([
-      { version: '0.26.0-beta.1', gameVersion: '1.20.1', stable: true }
-    ])
+  it('lists Quilt versions from the official /v3/versions/* catalog', async () => {
+    const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url === 'https://meta.quiltmc.org/v3/versions/game') {
+        return jsonResponse([{ version: '1.20.1', stable: true }])
+      }
+      if (url === 'https://meta.quiltmc.org/v3/versions/loader/1.20.1') {
+        return jsonResponse([
+          { loader: { version: '0.26.0-beta.1', stable: false } },
+          { loader: { version: '0.26.0-beta.1', stable: true } }
+        ])
+      }
+      return new Response('not found', { status: 404 })
+    })
+    await expect(
+      listLoaderVersions('quilt', { minecraftVersion: '1.20.1', fetchImpl })
+    ).resolves.toEqual([{ version: '0.26.0-beta.1', gameVersion: '1.20.1', stable: true }])
   })
 
   it('reads the LiteLoader latest artefact for a historical game version', async () => {
@@ -242,11 +280,14 @@ describe('listLoaderVersions', () => {
   })
 
   it('rejects malformed game versions before querying upstream', async () => {
+    const fetchImpl = vi.fn()
     for (const minecraftVersion of ['../x', '..', '.']) {
-      const error = await captureError(listLoaderVersions('fabric', { minecraftVersion }))
+      const error = await captureError(
+        listLoaderVersions('fabric', { minecraftVersion, fetchImpl })
+      )
       expect(error.code).toBe('INVALID_INPUT')
     }
-    expect(xmcl.fabricGames).not.toHaveBeenCalled()
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 })
 

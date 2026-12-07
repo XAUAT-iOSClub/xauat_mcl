@@ -1,4 +1,16 @@
-import type { TaskStage, TaskStatus, TaskType } from '../../../../shared/dto'
+import type { TaskSnapshot, TaskStage, TaskStatus, TaskType } from '../../../../shared/dto'
+
+const INSTANCE_INSTALL_TYPES = new Set<TaskType>([
+  'create-instance',
+  'install-local',
+  'install-featured'
+])
+
+export function isActiveInstanceInstallTask(task: TaskSnapshot): boolean {
+  return (
+    INSTANCE_INSTALL_TYPES.has(task.type) && (task.status === 'queued' || task.status === 'running')
+  )
+}
 
 export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   'install-local': '本地整合包安装',

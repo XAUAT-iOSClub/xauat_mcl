@@ -1,10 +1,4 @@
-import {
-  getFabricGames,
-  getForgeVersionList,
-  getLoaderArtifactListFor,
-  getQuiltGames,
-  getQuiltLoaderVersionsByMinecraft
-} from '@xmcl/installer'
+import { getForgeVersionList } from '@xmcl/installer'
 import type { LoaderType, LoaderVersionInfo } from '../../shared/dto'
 import { businessError, isBusinessError } from '../../shared/errors'
 import { isSafePathSegment } from '../../shared/paths'
@@ -14,6 +8,8 @@ import { LITELOADER_VERSIONS_URL } from './liteloader'
 export const LOADER_VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,79}$/
 const GAME_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,40}$/
 const DEFAULT_METADATA_TIMEOUT_MS = 30_000
+const FABRIC_META_VERSIONS_BASE = 'https://meta.fabricmc.net/v2/versions'
+const QUILT_META_VERSIONS_BASE = 'https://meta.quiltmc.org/v3/versions'
 const LITELOADER_ARTEFACT_KEY = 'com.mumfrey:liteloader'
 const NEOFORGE_MAVEN_METADATA =
   'https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml'
@@ -23,6 +19,7 @@ const NEOFORGE_METADATA_MAX_BYTES = 4 * 1024 * 1024
 
 export interface LoaderCatalogOptions {
   minecraftVersion: string
+  mirrorBase?: string | null
   fetchImpl?: typeof fetch
   signal?: AbortSignal
   timeoutMs?: number
@@ -161,51 +158,66 @@ function dedupe(
   return [...versions.values()]
 }
 
-async function fabricVersions(options: LoaderCatalogOptions): Promise<LoaderVersionInfo[]> {
+async function metaLoaderVersions(
+  loader: 'fabric' | 'quilt',
+  baseUrl: string,
+  options: LoaderCatalogOptions
+): Promise<LoaderVersionInfo[]> {
   const { minecraftVersion, fetchImpl } = options
-  const games = await query('fabric', 'games', options, (signal) =>
-    getFabricGames(fetchOptions(fetchImpl, signal))
+  const mirrorBase = options.mirrorBase ?? null
+  const timeoutMs = options.timeoutMs ?? DEFAULT_METADATA_TIMEOUT_MS
+  const rawGames = await query(loader, 'games', options, (signal) =>
+    fetchJson(`${baseUrl}/game`, {
+      mirrorBase,
+      fetchImpl: fetchImpl ?? fetch,
+      timeoutMs,
+      signal
+    })
   )
-  if (!games.includes(minecraftVersion)) {
-    unsupported('fabric', 'minecraft-unsupported', minecraftVersion)
+  if (!Array.isArray(rawGames)) {
+    fetchFailure(loader, 'games-metadata-shape')
   }
-  const artifacts = await query('fabric', 'versions', options, (signal) =>
-    getLoaderArtifactListFor(minecraftVersion, fetchOptions(fetchImpl, signal))
+  const supported = rawGames.some((entry) =>
+    typeof entry === 'string'
+      ? entry === minecraftVersion
+      : isRecord(entry) && entry.version === minecraftVersion
   )
+  if (!supported) {
+    unsupported(loader, 'minecraft-unsupported', minecraftVersion)
+  }
+  const rawArtifacts = await query(loader, 'versions', options, (signal) =>
+    fetchJson(`${baseUrl}/loader/${encodeURIComponent(minecraftVersion)}`, {
+      mirrorBase,
+      fetchImpl: fetchImpl ?? fetch,
+      timeoutMs,
+      signal
+    })
+  )
+  if (!Array.isArray(rawArtifacts)) {
+    fetchFailure(loader, 'versions-metadata-shape')
+  }
   const versions = dedupe(
-    (artifacts ?? []).map((artifact) => ({
-      version: artifact?.loader?.version ?? '',
-      stable: Boolean(artifact?.loader?.stable)
+    rawArtifacts.map((artifact) => ({
+      version:
+        isRecord(artifact) &&
+        isRecord(artifact.loader) &&
+        typeof artifact.loader.version === 'string'
+          ? artifact.loader.version
+          : '',
+      stable: isRecord(artifact) && isRecord(artifact.loader) && Boolean(artifact.loader.stable)
     })),
     minecraftVersion
   )
-  if (versions.length === 0) unsupported('fabric', 'no-loader-version', minecraftVersion)
+  if (versions.length === 0) unsupported(loader, 'no-loader-version', minecraftVersion)
   return versions
 }
 
+async function fabricVersions(options: LoaderCatalogOptions): Promise<LoaderVersionInfo[]> {
+  return metaLoaderVersions('fabric', FABRIC_META_VERSIONS_BASE, options)
+}
+
 async function quiltVersions(options: LoaderCatalogOptions): Promise<LoaderVersionInfo[]> {
-  const { minecraftVersion, fetchImpl } = options
-  const games = await query('quilt', 'games', options, (signal) =>
-    getQuiltGames(fetchOptions(fetchImpl, signal))
-  )
-  if (!games.includes(minecraftVersion)) {
-    unsupported('quilt', 'minecraft-unsupported', minecraftVersion)
-  }
-  const artifacts = await query('quilt', 'versions', options, (signal) =>
-    getQuiltLoaderVersionsByMinecraft({
-      minecraftVersion,
-      ...fetchOptions(fetchImpl, signal)
-    })
-  )
-  const versions = dedupe(
-    (artifacts ?? []).map((artifact) => ({
-      version: artifact?.loader?.version ?? '',
-      stable: Boolean(artifact?.loader?.stable)
-    })),
-    minecraftVersion
-  )
-  if (versions.length === 0) unsupported('quilt', 'no-loader-version', minecraftVersion)
-  return versions
+  return metaLoaderVersions('quilt', QUILT_META_VERSIONS_BASE, options)
 }
 
 async function liteloaderVersions(options: LoaderCatalogOptions): Promise<LoaderVersionInfo[]> {

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -135,6 +135,168 @@ describe('stale lock reclamation', () => {
     } finally {
       await lock.release()
     }
+  })
+
+  it('reclaims an empty lock file instead of treating it as a live owner', async () => {
+    await mkdir(dirname(lockPath), { recursive: true })
+    await writeFile(lockPath, '', 'utf8')
+
+    await expect(acquireFileLock(lockPath)).resolves.toMatchObject({ path: lockPath })
+    const payload = await readLockPayload()
+    expect(payload.pid).toBe(process.pid)
+  })
+
+  it('lets only one of several concurrent reclaimers replace a stale lock', async () => {
+    await writeLockFile({
+      pid: process.pid,
+      token: 'aged-token',
+      createdAt: new Date(Date.now() - 60_000).toISOString()
+    })
+    const attempts = await Promise.allSettled([
+      acquireFileLock(lockPath, { staleAfterMs: 1_000 }),
+      acquireFileLock(lockPath, { staleAfterMs: 1_000 }),
+      acquireFileLock(lockPath, { staleAfterMs: 1_000 }),
+      acquireFileLock(lockPath, { staleAfterMs: 1_000 })
+    ])
+    const acquired = attempts.filter(
+      (attempt): attempt is PromiseFulfilledResult<Awaited<ReturnType<typeof acquireFileLock>>> =>
+        attempt.status === 'fulfilled'
+    )
+    const rejected = attempts.filter(
+      (attempt): attempt is PromiseRejectedResult => attempt.status === 'rejected'
+    )
+    expect(acquired).toHaveLength(1)
+    expect(rejected).toHaveLength(3)
+    for (const attempt of rejected) expect(attempt.reason).toMatchObject({ code: 'LOCKED' })
+
+    const winner = acquired[0]!.value
+    const payload = await readLockPayload()
+    expect(payload.token).not.toBe('aged-token')
+    await winner.release()
+    await expect(acquireFileLock(lockPath)).resolves.toMatchObject({ path: lockPath })
+  })
+
+  it('keeps a quarantined lock while only its POSIX process group is alive', async () => {
+    await writeLockFile({
+      pid: process.pid,
+      token: 'quarantined-group',
+      createdAt: new Date(Date.now() - 60_000).toISOString(),
+      quarantined: true,
+      quarantinePids: [424242],
+      quarantineProcessGroup: 55555
+    })
+
+    const error = await captureAsyncBusinessError(
+      acquireFileLock(lockPath, {
+        staleAfterMs: 1_000,
+        isProcessAlive: () => false,
+        isProcessGroupAlive: (group) => group === 55555
+      })
+    )
+    expect(error.code).toBe('LOCKED')
+    expect((await readLockPayload()).token).toBe('quarantined-group')
+  })
+
+  it('fails closed for POSIX quarantine without a recorded process group', async () => {
+    await writeLockFile({
+      pid: process.pid,
+      token: 'quarantined-no-group',
+      createdAt: new Date(Date.now() - 60_000).toISOString(),
+      quarantined: true,
+      quarantinePids: [424242]
+    })
+
+    const error = await captureAsyncBusinessError(
+      acquireFileLock(lockPath, {
+        staleAfterMs: 1_000,
+        isProcessAlive: () => false,
+        isProcessGroupAlive: () => false
+      })
+    )
+    expect(error.code).toBe('LOCKED')
+    expect((await readLockPayload()).token).toBe('quarantined-no-group')
+  })
+
+  it('reclaims a quarantined lock once pids and the process group are gone', async () => {
+    await writeLockFile({
+      pid: process.pid,
+      token: 'quarantine-resolved',
+      createdAt: new Date(Date.now() - 60_000).toISOString(),
+      quarantined: true,
+      quarantinePids: [424242],
+      quarantineProcessGroup: 55555
+    })
+
+    const lock = await acquireFileLock(lockPath, {
+      staleAfterMs: 1_000,
+      isProcessAlive: () => false,
+      isProcessGroupAlive: () => false
+    })
+    try {
+      expect((await readLockPayload()).token).not.toBe('quarantine-resolved')
+    } finally {
+      await lock.release()
+    }
+  })
+
+  it.runIf(process.platform !== 'win32')(
+    'reclaims a dangling claim symlink instead of deadlocking',
+    async () => {
+      const claimPath = `${lockPath}.reclaim`
+      await mkdir(dirname(lockPath), { recursive: true })
+      await symlink(join(tempDir, 'missing-claim-target'), claimPath)
+
+      const lock = await acquireFileLock(lockPath)
+      await lock.release()
+      expect(existsSync(lockPath)).toBe(false)
+    }
+  )
+
+  it('reclaims an aged corrupt claim but protects a fresh one', async () => {
+    const claimPath = `${lockPath}.reclaim`
+    await mkdir(dirname(lockPath), { recursive: true })
+    await writeFile(claimPath, '{broken', 'utf8')
+
+    const fresh = await captureAsyncBusinessError(acquireFileLock(lockPath))
+    expect(fresh.code).toBe('LOCKED')
+
+    const old = new Date(Date.now() - 60_000)
+    await utimes(claimPath, old, old)
+    const lock = await acquireFileLock(lockPath)
+    await lock.release()
+    expect(existsSync(lockPath)).toBe(false)
+  })
+
+  it('does not let a fresh reclaim claim coexist with a new acquirer', async () => {
+    const claimPath = `${lockPath}.reclaim`
+    await mkdir(dirname(lockPath), { recursive: true })
+    await writeFile(
+      claimPath,
+      JSON.stringify({
+        pid: process.pid,
+        token: 'live-claim',
+        createdAt: new Date().toISOString()
+      }),
+      'utf8'
+    )
+
+    const error = await captureAsyncBusinessError(acquireFileLock(lockPath))
+    expect(error.code).toBe('LOCKED')
+
+    await rm(claimPath, { force: true })
+    await expect(acquireFileLock(lockPath)).resolves.toMatchObject({ path: lockPath })
+  })
+
+  it('releases without throwing when the owned payload was corrupted or removed', async () => {
+    const lock = await acquireFileLock(lockPath)
+    await writeFile(lockPath, '{broken', 'utf8')
+    await expect(lock.release()).resolves.toBeUndefined()
+    await writeFile(lockPath, '', 'utf8')
+    const second = await acquireFileLock(lockPath)
+    await writeFile(lockPath, '', 'utf8')
+    await expect(second.release()).resolves.toBeUndefined()
+    await rm(lockPath, { force: true })
+    await expect(second.release()).resolves.toBeUndefined()
   })
 
   it('keeps a fresh lock whose process is alive and fails with LOCKED', async () => {

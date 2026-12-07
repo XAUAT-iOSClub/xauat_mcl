@@ -11,7 +11,7 @@
 | 需求编号 | 用户故事 `US-xxx`、功能需求 `FR-xx`，全局唯一；验收标准均可勾选 |
 
 > 面向参与本项目的社团开发同学与 AI 编程助手。按第 2 章安排开发阶段，按第 3 章验收。
-> 多加载器及认证组件的新增范围、实施顺序和验证矩阵见[统一实施方案](../changes/multi-loader-authlib/spec.md)。该方案尚未实施。
+> 多加载器及认证组件的新增范围、实施顺序和验证矩阵见[统一实施方案](../changes/multi-loader-authlib/spec.md)。该方案已按本机可实现范围实施；真实账号进服、Windows/Linux 与跨平台实机验收未完成，状态与证据见 [Task](../changes/multi-loader-authlib/task.md)。
 
 ---
 

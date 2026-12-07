@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GameRunSummary, TaskSnapshot } from '../../src/shared/dto'
+import type { GameRunSummary, SessionSummary, TaskSnapshot } from '../../src/shared/dto'
 import type { BusinessError } from '../../src/shared/errors'
 import type { IpcResult } from '../../src/shared/ipc'
 import { useGameRun } from '../../src/renderer/src/features/useGameRun'
 import { useIpcAction } from '../../src/renderer/src/features/useIpcAction'
 import { useIpcQuery } from '../../src/renderer/src/features/useIpcQuery'
+import { restoreSessionOnce } from '../../src/renderer/src/features/useLauncherQueries'
 import { useTaskFeed } from '../../src/renderer/src/features/useTaskFeed'
 
 type TaskListener = (snapshot: TaskSnapshot) => void
@@ -187,6 +188,34 @@ describe('useGameRun', () => {
 
     unmount()
     expect(api.listenerCount()).toBe(0)
+  })
+})
+
+describe('restoreSessionOnce', () => {
+  it('shares one restore request and allows a retry after a rejection', async () => {
+    const session: SessionSummary = { profiles: [], valid: true, persistence: 'memory' }
+    let fail!: (error: Error) => void
+    const firstResult = new Promise<IpcResult<SessionSummary>>((_, reject) => {
+      fail = reject
+    })
+    const restore = vi
+      .fn<() => Promise<IpcResult<SessionSummary>>>()
+      .mockReturnValueOnce(firstResult)
+      .mockResolvedValueOnce({ ok: true, value: session })
+    Object.defineProperty(window, 'api', {
+      configurable: true,
+      value: { auth: { restore } } as unknown as Window['api']
+    })
+
+    const first = restoreSessionOnce()
+    const second = restoreSessionOnce()
+    expect(restore).toHaveBeenCalledTimes(1)
+    fail(new Error('network down'))
+    await expect(first).rejects.toThrow('network down')
+    await expect(second).rejects.toThrow('network down')
+
+    await expect(restoreSessionOnce()).resolves.toEqual({ ok: true, value: session })
+    expect(restore).toHaveBeenCalledTimes(2)
   })
 })
 

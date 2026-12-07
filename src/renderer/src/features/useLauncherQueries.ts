@@ -1,5 +1,6 @@
 import type {
   AppInfo,
+  AuthlibInjectorStatus,
   InstanceSummary,
   OnboardingStatus,
   SessionSummary,
@@ -13,11 +14,18 @@ const loadSettings = (): Promise<IpcResult<Settings>> => window.api.settings.get
 const loadSession = (): Promise<IpcResult<SessionSummary>> => window.api.auth.getSession()
 const loadInstances = (): Promise<IpcResult<InstanceSummary[]>> => window.api.instances.list()
 const loadOnboarding = (): Promise<IpcResult<OnboardingStatus>> => window.api.onboarding.getStatus()
+const loadAuthlibInjector = (): Promise<IpcResult<AuthlibInjectorStatus>> =>
+  window.api.authlibInjector.getStatus()
 
 let pendingRestore: Promise<IpcResult<SessionSummary>> | null = null
 
 export function restoreSessionOnce(): Promise<IpcResult<SessionSummary>> {
-  pendingRestore ??= window.api.auth.restore()
+  if (!pendingRestore) {
+    const restore = window.api.auth.restore().finally(() => {
+      if (pendingRestore === restore) pendingRestore = null
+    })
+    pendingRestore = restore
+  }
   return pendingRestore
 }
 
@@ -39,4 +47,8 @@ export function useInstances(): IpcQuery<InstanceSummary[]> {
 
 export function useOnboarding(): IpcQuery<OnboardingStatus> {
   return useIpcQuery(loadOnboarding)
+}
+
+export function useAuthlibInjector(): IpcQuery<AuthlibInjectorStatus> {
+  return useIpcQuery(loadAuthlibInjector)
 }

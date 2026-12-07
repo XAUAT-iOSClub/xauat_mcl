@@ -1,6 +1,6 @@
 # 多加载器与 authlib-injector · Design
 
-状态：方案已记录（2026-12-07），尚未实施；接口、目录与实施顺序为设计建议，产品验收项保持未完成。
+状态：本机主链路实施完成（2026-12-07）；五类加载器、实例 Java、authlib-injector、IPC/UI、迁移与测试已落地，真实账号进服、Windows/Linux 与跨平台实机验收未完成。证据见 [Task](task.md)；接口、目录与实施顺序仍为设计建议，产品验收项未全部勾选。
 
 阅读顺序：[Spec](spec.md) → [Design](design.md) → [Plan](plan.md) → [Task](task.md)。需求依据为 [PRD](../../docs/PRD.zh-Hans.md)。
 

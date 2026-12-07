@@ -65,7 +65,12 @@ interface PersistedTask {
   snapshot: TaskSnapshot
 }
 
-const TASK_TYPES: readonly TaskType[] = ['install-local', 'install-featured', 'java-install']
+const TASK_TYPES: readonly TaskType[] = [
+  'install-local',
+  'install-featured',
+  'create-instance',
+  'java-install'
+]
 const TASK_STATUSES: readonly TaskStatus[] = [
   'queued',
   'running',

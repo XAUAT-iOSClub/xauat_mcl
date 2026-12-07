@@ -18,8 +18,14 @@ export interface FeaturedPackConfig {
 
 export interface AuthlibInjectorConfig {
   version: string | null
+  /** Official build number paired with `version`; used to judge metadata updates. */
+  buildNumber: number | null
   url: string | null
   sha256: string | null
+  /** Official metadata endpoint used to detect newer builds; activation stays fixed. */
+  metadataUrl: string | null
+  /** Extra HTTPS sources tried after the official URL; empty until a mirror is verified. */
+  mirrorUrls: string[]
 }
 
 export interface UpdateServiceConfig {
@@ -79,9 +85,21 @@ export const PUBLIC_CONFIG: PublicConfig = {
     sizeBytes: null
   },
   authlibInjector: {
-    version: null,
-    url: null,
-    sha256: null
+    // Fixed trusted build. Source: official metadata
+    // https://authlib-injector.yushi.moe/artifact/latest.json (build 56), whose
+    // published SHA-256 was verified against the downloaded artifact.
+    version: '1.2.8',
+    buildNumber: 56,
+    url: 'https://authlib-injector.yushi.moe/artifact/56/authlib-injector-1.2.8.jar',
+    sha256: '9c7f4343e6c82034958ffb48c14a2cb0c85928be7283103ce17da00c6d5a7b10',
+    metadataUrl: 'https://authlib-injector.yushi.moe/artifact/latest.json',
+    // BMCLAPI documents a mirror base at
+    // https://bmclapi2.bangbang93.com/mirrors/authlib-injector/, whose
+    // artifact/latest.json is the entry to verify before enabling it. This
+    // environment could not reach that host (TLS handshake failure), so no
+    // mirror is enabled yet. A mirror URL is only acceptable after its metadata
+    // and artifact match the fixed official SHA-256 above.
+    mirrorUrls: []
   },
   update: {
     baseUrl: null,

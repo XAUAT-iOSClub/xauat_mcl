@@ -22,6 +22,8 @@ export type ErrorCode =
   | 'PACK_HASH_MISMATCH'
   | 'PACK_DUPLICATE_MOD'
   | 'PACK_LIMIT_EXCEEDED'
+  | 'LOADER_INSTALL_FAILED'
+  | 'LOADER_UNSUPPORTED'
   | 'DOWNLOAD_FAILED'
   | 'DOWNLOAD_HASH_MISMATCH'
   | 'DOWNLOAD_CANCELLED'
@@ -40,6 +42,8 @@ export type ErrorCode =
   | 'LAUNCH_PRECHECK_FAILED'
   | 'LAUNCH_SPAWN_FAILED'
   | 'GAME_CRASHED'
+  | 'AUTHLIB_UNAVAILABLE'
+  | 'AUTHLIB_INTEGRITY_FAILED'
   | 'UPDATE_DISABLED'
   | 'UPDATE_UNAVAILABLE'
   | 'UPDATE_NO_MATCH'
@@ -243,6 +247,18 @@ const CATALOG: Record<ErrorCode, CatalogEntry> = {
     retryable: false,
     nextActions: ['open-logs']
   },
+  LOADER_INSTALL_FAILED: {
+    message: '加载器安装失败，请重试或查看日志。',
+    stage: 'install',
+    retryable: true,
+    nextActions: ['retry', 'open-logs']
+  },
+  LOADER_UNSUPPORTED: {
+    message: '该游戏版本或加载器组合暂不支持。',
+    stage: 'install',
+    retryable: false,
+    nextActions: ['reload']
+  },
   DOWNLOAD_FAILED: {
     message: '下载失败，请检查网络或切换下载源后重试。',
     stage: 'download',
@@ -350,6 +366,18 @@ const CATALOG: Record<ErrorCode, CatalogEntry> = {
     stage: 'launch',
     retryable: true,
     nextActions: ['retry', 'open-logs']
+  },
+  AUTHLIB_UNAVAILABLE: {
+    message: '认证组件获取失败，无法连接社团服务器；可重试或切换下载源。',
+    stage: 'launch',
+    retryable: true,
+    nextActions: ['retry', 'switch-source', 'open-logs']
+  },
+  AUTHLIB_INTEGRITY_FAILED: {
+    message: '认证组件校验失败，已拒绝启动；请重试重新获取。',
+    stage: 'launch',
+    retryable: true,
+    nextActions: ['retry', 'switch-source', 'open-logs']
   },
   UPDATE_DISABLED: {
     message: '当前版本不检查启动器更新。',

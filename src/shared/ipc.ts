@@ -1,10 +1,15 @@
 import type { BusinessError } from './errors'
 import type {
   AppInfo,
+  AuthlibInjectorStatus,
+  CreateInstanceInput,
   FixedLinkId,
   GameRunSummary,
+  GameVersionInfo,
   InstanceSummary,
   JavaScanResult,
+  LoaderCatalog,
+  LoaderType,
   ManualOnboardingStep,
   OnboardingStatus,
   SessionSummary,
@@ -27,11 +32,21 @@ export const IPC = {
   authSelectProfile: 'auth:select-profile',
   authRestore: 'auth:restore',
   authLogout: 'auth:logout',
+  authlibInjectorGetStatus: 'authlib-injector:get-status',
+  authlibInjectorCheckMetadata: 'authlib-injector:check-metadata',
+  authlibInjectorRepair: 'authlib-injector:repair',
   instancesList: 'instances:list',
   instancesGet: 'instances:get',
+  instancesCatalogGames: 'instances:catalog-games',
+  instancesCatalogLoaders: 'instances:catalog-loaders',
+  instancesCreate: 'instances:create',
   instancesImportLocal: 'instances:import-local',
+  instancesImportLitemod: 'instances:import-litemod',
   instancesInstallFeatured: 'instances:install-featured',
   instancesLaunch: 'instances:launch',
+  instancesScanJava: 'instances:scan-java',
+  instancesSelectJava: 'instances:select-java',
+  instancesInstallJava: 'instances:install-java',
   gameGetRun: 'game:get-run',
   tasksList: 'tasks:list',
   tasksGet: 'tasks:get',
@@ -93,12 +108,24 @@ export interface LauncherApi {
     restore(): Promise<IpcResult<SessionSummary>>
     logout(): Promise<IpcResult<SessionSummary>>
   }
+  authlibInjector: {
+    getStatus(): Promise<IpcResult<AuthlibInjectorStatus>>
+    checkMetadata(): Promise<IpcResult<AuthlibInjectorStatus>>
+    repair(): Promise<IpcResult<AuthlibInjectorStatus>>
+  }
   instances: {
     list(): Promise<IpcResult<InstanceSummary[]>>
     get(instanceId: string): Promise<IpcResult<InstanceSummary>>
+    catalogGames(): Promise<IpcResult<GameVersionInfo[]>>
+    catalogLoaders(minecraftVersion: string, loader: LoaderType): Promise<IpcResult<LoaderCatalog>>
+    create(input: CreateInstanceInput): Promise<IpcResult<TaskSnapshot>>
     importLocal(): Promise<IpcResult<TaskSnapshot | null>>
+    importLitemod(instanceId: string): Promise<IpcResult<InstanceSummary | null>>
     installFeatured(): Promise<IpcResult<TaskSnapshot>>
     launch(instanceId: string): Promise<IpcResult<GameRunSummary>>
+    scanJava(instanceId: string, selection?: LaunchSelection): Promise<IpcResult<JavaScanResult>>
+    selectJava(instanceId: string, selection: LaunchSelection): Promise<IpcResult<InstanceSummary>>
+    installJava(instanceId: string): Promise<IpcResult<TaskSnapshot>>
   }
   tasks: {
     list(): Promise<IpcResult<TaskSnapshot[]>>

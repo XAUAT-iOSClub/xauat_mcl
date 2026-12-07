@@ -1,7 +1,8 @@
-import { dirname, isAbsolute } from 'node:path'
+import { dirname } from 'node:path'
 import { PUBLIC_CONFIG } from '../shared/config'
 import type { Settings, SettingsPatch } from '../shared/dto'
 import { businessError, errorFromUnknown, type BusinessError } from '../shared/errors'
+import { isSafeJavaPathInput, isSafePathSegment } from '../shared/paths'
 import { quarantineFile, readJsonFile, writeJsonAtomic } from './fs/atomic'
 
 export const SETTINGS_SCHEMA_VERSION = 1
@@ -46,12 +47,6 @@ function validateMemoryValue(value: unknown, field: string): number {
   return value
 }
 
-function isAbsoluteJavaPath(value: string): boolean {
-  // Accept Windows drive paths even when validating on another platform so a
-  // synced settings file does not silently point at a relative executable.
-  return isAbsolute(value) || /^[A-Za-z]:[\\/]/.test(value)
-}
-
 export function validateSettings(value: unknown): Settings {
   if (!isRecord(value)) {
     throw businessError('SETTINGS_INVALID', { context: { field: 'root' } })
@@ -71,20 +66,30 @@ export function validateSettings(value: unknown): Settings {
   const mode = validateJavaMode(value.java.mode)
   let path: string | undefined
   let runtimeId: string | undefined
+  if (mode === 'auto' && (value.java.path !== undefined || value.java.runtimeId !== undefined)) {
+    throw businessError('SETTINGS_INVALID', { context: { field: 'java' } })
+  }
   if (mode === 'manual') {
-    if (typeof value.java.path !== 'string' || value.java.path.trim().length === 0) {
+    if (value.java.runtimeId !== undefined) {
+      throw businessError('SETTINGS_INVALID', { context: { field: 'java' } })
+    }
+    if (typeof value.java.path !== 'string') {
       throw businessError('SETTINGS_INVALID', { context: { field: 'java.path' } })
     }
     const candidate = value.java.path.trim()
-    if (!isAbsoluteJavaPath(candidate)) {
+    if (!isSafeJavaPathInput(candidate)) {
       throw businessError('SETTINGS_INVALID', { context: { field: 'java.path' } })
     }
     path = candidate
   }
   if (mode === 'managed') {
+    if (value.java.path !== undefined) {
+      throw businessError('SETTINGS_INVALID', { context: { field: 'java' } })
+    }
     if (
       typeof value.java.runtimeId !== 'string' ||
-      !/^[A-Za-z0-9._-]{1,80}$/.test(value.java.runtimeId)
+      !/^[A-Za-z0-9._-]{1,80}$/.test(value.java.runtimeId) ||
+      !isSafePathSegment(value.java.runtimeId)
     ) {
       throw businessError('SETTINGS_INVALID', { context: { field: 'java.runtimeId' } })
     }

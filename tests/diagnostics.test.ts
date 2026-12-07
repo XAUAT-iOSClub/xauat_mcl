@@ -245,13 +245,18 @@ describe('buildDiagnosticsReport', () => {
   it('redacts synthetic settings, errors, and output in the exported report', () => {
     const instances: InstanceSummary[] = [
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'instance-1',
         name: 'Synthetic Instance',
         directory: join(root, 'instances', 'instance-1'),
         minecraftVersion: '1.21.1',
-        loader: { type: 'fabric', version: '0.16.9' },
+        loader: {
+          type: 'fabric',
+          version: '0.16.9',
+          versionId: 'fabric-loader-0.16.9-1.21.1'
+        },
         java: { mode: 'auto' },
+        runtimeJavaMajor: 21,
         source: { kind: 'local', fileName: 'synthetic-pack.mrpack', sha256: 'a'.repeat(64) },
         installedAt: '2026-01-01T00:00:00.000Z',
         installTaskId: 'task-0',

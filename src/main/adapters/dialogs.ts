@@ -25,6 +25,22 @@ export async function pickPackFile(window?: BrowserWindow): Promise<PackFileChoi
   return { path: chosen, fileName }
 }
 
+export async function pickLitemodFile(window?: BrowserWindow): Promise<PackFileChoice | null> {
+  const options = {
+    title: '选择 LiteLoader Mod',
+    properties: ['openFile' as const],
+    filters: [{ name: 'LiteLoader Mod', extensions: ['litemod'] }]
+  }
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length !== 1) return null
+  const chosen = result.filePaths[0]
+  if (extname(chosen).toLowerCase() !== '.litemod') return null
+  const fileName = chosen.split(/[\\/]/).pop() ?? 'mod.litemod'
+  return { path: chosen, fileName }
+}
+
 export async function pickDiagnosticsPath(window?: BrowserWindow): Promise<string | null> {
   const date = new Date().toISOString().slice(0, 10)
   const options = {

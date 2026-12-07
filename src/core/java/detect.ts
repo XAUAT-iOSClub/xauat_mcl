@@ -2,9 +2,10 @@ import { spawn } from 'node:child_process'
 import { access, readdir, readFile, stat } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { JavaCandidate, JavaScanResult } from '../../shared/dto'
 import { businessError } from '../../shared/errors'
+import { isJavaExecutablePath, isSafeJavaPathInput, isSafeRelativePath } from '../../shared/paths'
 import { isWithin } from '../fs/paths'
 
 export interface JavaInfo {
@@ -183,8 +184,9 @@ function executableName(): string {
 }
 
 export async function resolveJavaExecutable(candidate: string): Promise<string | undefined> {
+  if (!isSafeJavaPathInput(candidate)) return undefined
   const binary = executableName()
-  if (await canExecute(candidate)) return candidate
+  if (isJavaExecutablePath(candidate) && (await canExecute(candidate))) return candidate
   const homeBinary = join(candidate, 'bin', binary)
   if (await canExecute(homeBinary)) return homeBinary
   return undefined
@@ -293,7 +295,7 @@ export async function scanJava(options: ScanJavaOptions): Promise<JavaScanResult
   }
 
   if (options.manualPath) {
-    if (!isAbsolute(options.manualPath)) {
+    if (!isSafeJavaPathInput(options.manualPath)) {
       throw businessError('INVALID_INPUT', { context: { field: 'java.path' } })
     }
     const executable = await resolveJavaExecutable(options.manualPath)
@@ -301,7 +303,7 @@ export async function scanJava(options: ScanJavaOptions): Promise<JavaScanResult
   }
 
   const javaHome = options.javaHome ?? env['JAVA_HOME']
-  if (javaHome) {
+  if (javaHome && isSafeJavaPathInput(javaHome)) {
     const executable = await resolveJavaExecutable(javaHome)
     if (executable) add({ path: executable, source: 'java-home' })
   }
@@ -315,14 +317,16 @@ export async function scanJava(options: ScanJavaOptions): Promise<JavaScanResult
   }
 
   if (options.managedRuntimesRoot) {
+    const runtimesRoot = resolve(options.managedRuntimesRoot)
     for (const runtimeDir of await listDirectories(options.managedRuntimesRoot)) {
-      if (runtimeDir.includes(`${resolve(options.managedRuntimesRoot)}`)) {
+      const resolvedRuntimeDir = resolve(runtimeDir)
+      if (resolvedRuntimeDir !== runtimesRoot && isWithin(runtimesRoot, resolvedRuntimeDir)) {
         const recordPath = join(runtimeDir, 'runtime.json')
         try {
           const record = JSON.parse(
             await readFile(recordPath, 'utf8')
           ) as Partial<ManagedRuntimeRecord>
-          if (record.binaryPath) {
+          if (record.binaryPath && isSafeRelativePath(record.binaryPath)) {
             const binary = join(runtimeDir, record.binaryPath)
             if (isWithin(runtimeDir, binary) && (await canExecute(binary))) {
               add({

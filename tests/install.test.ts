@@ -8,17 +8,100 @@ import { gunzipSync } from 'node:zlib'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDataPaths, type DataPaths } from '../src/core/data/paths'
+import { provisionVanilla } from '../src/core/game/vanilla'
 import { InstanceStore } from '../src/core/instances/store'
 import { seedServersDat } from '../src/core/install/serversDat'
 import { installPack, type InstallPackOptions } from '../src/core/pack/install'
 import type { TaskStage } from '../src/shared/dto'
 import type { BusinessError } from '../src/shared/errors'
 
-// Game provisioning (Mojang/Fabric metadata, asset index) is outside the pack
-// pipeline under test; stub it so every network call that remains is a pack
-// file download served by the local fixture below.
-vi.mock('../src/core/game/provision', () => ({
-  provisionGameFiles: vi.fn(async () => ({}))
+// Game and loader provisioning are outside the pack pipeline under test; stub
+// them so every network call that remains is a pack file served by the local
+// fixture below. The loader adapter contract is still asserted separately.
+const loaderState = vi.hoisted(() => ({
+  versionId: 'fabric-loader-0.16.9-1.20.1',
+  quiltVersionId: 'quilt-loader-0.20.0-1.20.1',
+  forgeVersionId: 'forge-47.2.0-1.20.1',
+  neoForgeVersionId: 'neoforge-20.4.237-1.20.4',
+  installs: [] as Array<Record<string, unknown>>,
+  quiltInstalls: [] as Array<Record<string, unknown>>,
+  forgeInstalls: [] as Array<Record<string, unknown>>,
+  neoForgeInstalls: [] as Array<Record<string, unknown>>,
+  installerJava: [] as Array<Record<string, unknown>>
+}))
+
+vi.mock('../src/core/game/vanilla', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/core/game/vanilla')>()
+  return {
+    ...actual,
+    provisionVanilla: vi.fn(async () => ({
+      version: { javaVersion: { majorVersion: 17 } },
+      javaMajor: 17,
+      fileCount: 0,
+      sources: []
+    }))
+  }
+})
+
+vi.mock('../src/core/loaders/fabric', () => ({
+  FabricLoaderAdapter: class {
+    async install(context: Record<string, unknown>): Promise<{
+      versionId: string
+      fileCount: number
+      sources: string[]
+    }> {
+      loaderState.installs.push(context)
+      return { versionId: loaderState.versionId, fileCount: 1, sources: [] }
+    }
+  }
+}))
+
+vi.mock('../src/core/loaders/quilt', () => ({
+  QuiltLoaderAdapter: class {
+    async install(context: Record<string, unknown>): Promise<{
+      versionId: string
+      fileCount: number
+      sources: string[]
+    }> {
+      loaderState.quiltInstalls.push(context)
+      return { versionId: loaderState.quiltVersionId, fileCount: 1, sources: [] }
+    }
+  }
+}))
+
+vi.mock('../src/core/loaders/forge', () => ({
+  ForgeLoaderAdapter: class {
+    async install(context: Record<string, unknown>): Promise<{
+      versionId: string
+      fileCount: number
+      sources: string[]
+    }> {
+      loaderState.forgeInstalls.push(context)
+      return { versionId: loaderState.forgeVersionId, fileCount: 1, sources: [] }
+    }
+  }
+}))
+
+vi.mock('../src/core/loaders/neoforge', () => ({
+  NeoForgeLoaderAdapter: class {
+    async install(context: Record<string, unknown>): Promise<{
+      versionId: string
+      fileCount: number
+      sources: string[]
+    }> {
+      loaderState.neoForgeInstalls.push(context)
+      return { versionId: loaderState.neoForgeVersionId, fileCount: 1, sources: [] }
+    }
+  }
+}))
+
+vi.mock('../src/core/java/installer', () => ({
+  resolveInstallerJava: vi.fn(async (options: Record<string, unknown>) => {
+    loaderState.installerJava.push(options)
+    return options.loader === 'forge' || options.loader === 'neoforge'
+      ? { major: 17, path: '/opt/java/17/bin/java' }
+      : {}
+  })
 }))
 
 let server: Server
@@ -57,6 +140,11 @@ afterAll(async () => {
 beforeEach(async () => {
   fixtures.clear()
   requests.length = 0
+  loaderState.installs.length = 0
+  loaderState.quiltInstalls.length = 0
+  loaderState.forgeInstalls.length = 0
+  loaderState.neoForgeInstalls.length = 0
+  loaderState.installerJava.length = 0
   root = await mkdtemp(join(tmpdir(), 'xauatmcl-install-'))
   paths = createDataPaths(root)
   archivePath = join(root, 'fixtures', 'pack.mrpack')
@@ -115,6 +203,7 @@ function buildPack(
     files?: PackSpecFile[]
     overrides?: Record<string, string | Uint8Array>
     clientOverrides?: Record<string, string | Uint8Array>
+    dependencies?: Record<string, string>
   } = {}
 ): BuiltPack {
   const indexFiles: Array<Record<string, unknown>> = []
@@ -140,7 +229,10 @@ function buildPack(
         versionId: '1.20.1',
         name: options.name ?? 'Test Pack',
         files: indexFiles,
-        dependencies: { minecraft: '1.20.1', 'fabric-loader': '0.16.9' }
+        dependencies: options.dependencies ?? {
+          minecraft: '1.20.1',
+          'fabric-loader': '0.16.9'
+        }
       })
     )
   }
@@ -282,7 +374,18 @@ describe('installPack', () => {
     const { record, instanceDir, minecraftDir } = installed
     expect(record.name).toBe('Mountain Pack')
     expect(record.minecraftVersion).toBe('1.20.1')
-    expect(record.loader).toEqual({ type: 'fabric', version: '0.16.9' })
+    expect(record.loader).toEqual({
+      type: 'fabric',
+      version: '0.16.9',
+      versionId: loaderState.versionId
+    })
+    expect(record.runtimeJavaMajor).toBe(17)
+    expect(loaderState.installs).toHaveLength(1)
+    expect(loaderState.installs[0]).toMatchObject({
+      minecraftVersion: '1.20.1',
+      loaderVersion: '0.16.9',
+      strategy: 'official'
+    })
     expect(record.source).toEqual({
       kind: 'local',
       fileName: 'pack.mrpack',
@@ -353,6 +456,90 @@ describe('installPack', () => {
       sha256: pack.sha256
     })
     expect(requests).toEqual([pack.files[0].urlPath])
+  })
+
+  it('installs a Quilt pack through its loader adapter', async () => {
+    const pack = buildPack({
+      dependencies: { minecraft: '1.20.1', 'quilt-loader': '0.20.0' }
+    })
+    const installed = await runInstall(pack)
+
+    expect(installed.record.loader).toEqual({
+      type: 'quilt',
+      version: '0.20.0',
+      versionId: loaderState.quiltVersionId
+    })
+    expect(loaderState.installs).toHaveLength(0)
+    expect(loaderState.quiltInstalls).toHaveLength(1)
+    expect(loaderState.quiltInstalls[0]).toMatchObject({
+      minecraftVersion: '1.20.1',
+      loaderVersion: '0.20.0',
+      strategy: 'official'
+    })
+    expect((await new InstanceStore(paths).get(installed.record.id)).loader.type).toBe('quilt')
+  })
+
+  it('installs a Forge pack through its adapter with processor Java', async () => {
+    const pack = buildPack({
+      dependencies: { minecraft: '1.20.1', forge: '47.2.0' }
+    })
+    const installed = await runInstall(pack)
+
+    expect(installed.record.loader).toEqual({
+      type: 'forge',
+      version: '47.2.0',
+      versionId: loaderState.forgeVersionId
+    })
+    expect(installed.record.installerJavaMajor).toBe(17)
+    expect(loaderState.forgeInstalls).toHaveLength(1)
+    expect(loaderState.forgeInstalls[0]).toMatchObject({
+      minecraftVersion: '1.20.1',
+      loaderVersion: '47.2.0',
+      installerJavaPath: '/opt/java/17/bin/java',
+      strategy: 'official'
+    })
+    expect(loaderState.installerJava[0]).toMatchObject({
+      loader: 'forge',
+      minecraftVersion: '1.20.1',
+      loaderVersion: '47.2.0'
+    })
+  })
+
+  it('installs a NeoForge pack through its own adapter', async () => {
+    const pack = buildPack({
+      dependencies: { minecraft: '1.20.4', neoforge: '20.4.237' }
+    })
+    const installed = await runInstall(pack)
+
+    expect(installed.record.loader).toEqual({
+      type: 'neoforge',
+      version: '20.4.237',
+      versionId: loaderState.neoForgeVersionId
+    })
+    expect(loaderState.neoForgeInstalls).toHaveLength(1)
+    expect(loaderState.neoForgeInstalls[0]).toMatchObject({
+      minecraftVersion: '1.20.4',
+      loaderVersion: '20.4.237',
+      installerJavaPath: '/opt/java/17/bin/java'
+    })
+    expect(loaderState.forgeInstalls).toHaveLength(0)
+  })
+
+  it('fails explicitly when no metadata or verified rule establishes runtime Java', async () => {
+    vi.mocked(provisionVanilla).mockResolvedValueOnce({
+      version: {},
+      javaMajor: undefined,
+      fileCount: 0,
+      sources: []
+    } as unknown as Awaited<ReturnType<typeof provisionVanilla>>)
+    const pack = buildPack({
+      dependencies: { minecraft: '1.99', 'fabric-loader': '0.16.9' }
+    })
+    const error = await captureAsyncBusinessError(runInstall(pack))
+    expect(error.code).toBe('JAVA_INCOMPATIBLE')
+    expect(error.context).toMatchObject({ reason: 'java-requirement-unknown' })
+    expect(loaderState.installs).toHaveLength(0)
+    await expectNoCommittedInstance()
   })
 
   it('rejects a pack whose archive sha256 does not match', async () => {

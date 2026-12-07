@@ -17,15 +17,19 @@ import { ensureDirectory, writeJsonAtomic } from '../fs/atomic'
 import { extractZipEntries } from '../fs/extract'
 import { hashFile } from '../fs/hash'
 import { resolveInside } from '../fs/paths'
-import { provisionGameFiles } from '../game/provision'
+import { currentPlatform, provisionVanilla } from '../game/vanilla'
 import type { ServerEntry } from '../install/serversDat'
 import { seedServersDat } from '../install/serversDat'
+import { resolveInstallerJava } from '../java/installer'
+import { javaMajorForMinecraft } from '../java/rules'
+import { withLoaderInstallLock } from '../loaders/install'
+import { createLoaderAdapter } from '../loaders/registry'
 import {
   findPathConflicts,
   inspectOverrides,
   readMrpackIndex,
   selectClientFiles,
-  verifyFabricModIds
+  verifyModIds
 } from './mrpack'
 
 export interface PackJavaSelection {
@@ -131,6 +135,14 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
     })
   }
   const selection = selectClientFiles(index, { includeOptional: options.includeOptional })
+  const loaderAdapter = createLoaderAdapter(index.loader.type)
+  if (!loaderAdapter) {
+    throw businessError('PACK_UNSUPPORTED', {
+      message: '该整合包加载器尚未接入安装。',
+      context: { loader: index.loader.type }
+    })
+  }
+  const loaderVersion = index.loader.version
 
   const instanceId = randomUUID()
   const stagingRoot = join(paths.stagingDir, instanceId)
@@ -139,29 +151,15 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
     options.source.kind === 'local'
       ? { kind: 'local', fileName: options.source.fileName, sha256: expectedSha256 }
       : { kind: 'featured', packVersion: options.source.packVersion, sha256: expectedSha256 }
-  const record: InstanceRecord = {
-    schemaVersion: 1,
-    id: instanceId,
-    name: index.name,
-    directory: instanceId,
-    minecraftVersion: index.dependencies.minecraft,
-    loader: { type: 'fabric', version: index.dependencies['fabric-loader'] },
-    java: { ...options.java },
-    source: normalizedSource,
-    installedAt: new Date().toISOString(),
-    installTaskId: options.taskId ?? `manual-${instanceId}`,
-    modCount: 0
-  }
 
   try {
     assertNotCancelled(options.signal)
     await ensureDirectory(minecraftDir)
 
     options.onStage?.('downloading')
-    await provisionGameFiles({
+    const vanilla = await provisionVanilla({
       gameRoot: paths.gameDir,
       minecraftVersion: index.dependencies.minecraft,
-      fabricLoader: index.dependencies['fabric-loader'],
       strategy: options.strategy,
       mirrorBase: options.mirrorBase ?? null,
       ...(options.signal ? { signal: options.signal } : {}),
@@ -169,6 +167,75 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
       ...(options.onDownloadProgress ? { onProgress: options.onDownloadProgress } : {})
     })
 
+    assertNotCancelled(options.signal)
+    const runtimeJavaMajor =
+      vanilla.javaMajor ?? javaMajorForMinecraft(index.dependencies.minecraft)
+    if (runtimeJavaMajor === undefined) {
+      throw businessError('JAVA_INCOMPATIBLE', {
+        message: '无法确定该整合包所需的 Java 版本，暂不能安装。',
+        context: {
+          reason: 'java-requirement-unknown',
+          minecraftVersion: index.dependencies.minecraft
+        }
+      })
+    }
+    const installerJava = await resolveInstallerJava({
+      loader: index.loader.type,
+      minecraftVersion: index.dependencies.minecraft,
+      loaderVersion,
+      runtimeJavaMajor,
+      runtimesDir: paths.runtimesDir,
+      downloadsDir: paths.downloadsDir,
+      strategy: options.strategy,
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      ...(options.onDownloadProgress ? { onProgress: options.onDownloadProgress } : {}),
+      ...(options.onStage ? { onStage: options.onStage } : {})
+    })
+    assertNotCancelled(options.signal)
+    options.onStage?.('installing')
+    const loader = await withLoaderInstallLock(
+      paths,
+      index.loader.type,
+      index.dependencies.minecraft,
+      loaderVersion,
+      () =>
+        loaderAdapter.install({
+          gameRoot: paths.gameDir,
+          minecraftVersion: index.dependencies.minecraft,
+          loaderVersion,
+          strategy: options.strategy,
+          mirrorBase: options.mirrorBase ?? null,
+          downloadRoot: paths.downloadsDir,
+          platform: currentPlatform(),
+          ...(options.signal ? { signal: options.signal } : {}),
+          ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+          ...(installerJava.path ? { installerJavaPath: installerJava.path } : {}),
+          ...(options.onDownloadProgress ? { onProgress: options.onDownloadProgress } : {})
+        })
+    )
+    const installerJavaMajor = installerJava.major ?? loader.installerJavaMajor
+    const record: InstanceRecord = {
+      schemaVersion: 2,
+      id: instanceId,
+      name: index.name,
+      directory: instanceId,
+      minecraftVersion: index.dependencies.minecraft,
+      loader: {
+        type: index.loader.type,
+        version: loaderVersion,
+        versionId: loader.versionId
+      },
+      java: { ...options.java },
+      ...(runtimeJavaMajor !== undefined ? { runtimeJavaMajor } : {}),
+      ...(installerJavaMajor !== undefined ? { installerJavaMajor } : {}),
+      source: normalizedSource,
+      installedAt: new Date().toISOString(),
+      installTaskId: options.taskId ?? `manual-${instanceId}`,
+      modCount: 0
+    }
+
+    assertNotCancelled(options.signal)
     const requests: DownloadRequest[] = selection.install.map((file) => ({
       id: file.path,
       destination: resolveInside(minecraftDir, file.path),
@@ -186,8 +253,6 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
     }
 
     assertNotCancelled(options.signal)
-    options.onStage?.('installing')
-
     await extractZipEntries(options.archivePath, minecraftDir, { stripPrefix: 'overrides/' })
     for (const entry of overrides.entries) {
       if (entry.layer !== 'client-overrides') continue
@@ -203,7 +268,7 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
     options.onStage?.('verifying')
 
     const modPaths = await listJarFiles(join(minecraftDir, 'mods'))
-    await verifyFabricModIds(
+    await verifyModIds(
       modPaths.map((path) => ({ path, absolutePath: join(minecraftDir, 'mods', path) }))
     )
     record.modCount = modPaths.length

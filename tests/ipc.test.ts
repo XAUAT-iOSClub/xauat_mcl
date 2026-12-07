@@ -35,7 +35,7 @@ interface Harness {
   dispose(): void
 }
 
-function createHarness(): Harness {
+function createHarness(getWindowOverride?: () => BrowserWindow | null): Harness {
   ipcState.handlers.clear()
   ipcState.removed = []
   const mainFrame = { url: 'file:///app/index.html' }
@@ -55,7 +55,7 @@ function createHarness(): Harness {
   ) as Record<string, ReturnType<typeof vi.fn>>
   const registration = registerIpc({
     service: service as unknown as ApplicationService,
-    getWindow: () => window
+    getWindow: getWindowOverride ?? (() => window)
   })
   return {
     service,
@@ -102,9 +102,116 @@ describe('ipc registration', () => {
     expectInvalid(await harness.invoke(IPC.settingsUpdate, { note: 'y'.repeat(20 * 1024) }))
     expectInvalid(await harness.invoke(IPC.javaSelect, { mode: 'manual', path: '' }))
     expectInvalid(await harness.invoke(IPC.javaSelect, { mode: 'managed', runtimeId: 'bad id!' }))
+    expectInvalid(await harness.invoke(IPC.instancesImportLitemod, '../mod'))
+    expectInvalid(await harness.invoke(IPC.instancesScanJava, 'not-a-uuid'))
+    expectInvalid(
+      await harness.invoke(IPC.instancesSelectJava, '01234567-89ab-cdef-0123-456789abcdef', {
+        mode: 'manual'
+      })
+    )
+    expectInvalid(await harness.invoke(IPC.instancesInstallJava, 'not-a-uuid'))
+    expectInvalid(await harness.invoke(IPC.instancesCatalogLoaders, '../bad', 'fabric'))
+    expectInvalid(await harness.invoke(IPC.instancesCatalogLoaders, '1.20.1', 'unknown'))
+    expectInvalid(await harness.invoke(IPC.instancesCreate, undefined))
+    expectInvalid(
+      await harness.invoke(IPC.instancesCreate, {
+        minecraftVersion: '1.20.1',
+        loader: 'forge',
+        loaderVersion: '1.20.1-47.2.0',
+        java: { mode: 'manual' },
+        extra: true
+      })
+    )
+    expectInvalid(
+      await harness.invoke(IPC.instancesCreate, {
+        minecraftVersion: '1.20.1',
+        loader: 'fabric',
+        loaderVersion: '0.16.9',
+        java: { mode: 'managed', runtimeId: 'bad id!' }
+      })
+    )
     expectInvalid(await harness.invoke(IPC.onboardingConfirmManualStep, 'everything'))
 
     for (const call of Object.values(harness.service)) expect(call).not.toHaveBeenCalled()
+  })
+
+  it('rejects nested settings patches and enforces the byte limit with legal fields', async () => {
+    const harness = createHarness()
+    expectInvalid(await harness.invoke(IPC.settingsUpdate, { java: { unexpected: true } }))
+    expectInvalid(
+      await harness.invoke(IPC.settingsUpdate, {
+        java: { mode: 'manual', path: 'relative/java' }
+      })
+    )
+    expectInvalid(
+      await harness.invoke(IPC.settingsUpdate, {
+        java: { mode: 'managed', runtimeId: '..' }
+      })
+    )
+    expectInvalid(await harness.invoke(IPC.settingsUpdate, { memory: { maxMb: 128 } }))
+    expectInvalid(
+      await harness.invoke(IPC.settingsUpdate, {
+        manualSteps: { registrationConfirmed: 'yes' }
+      })
+    )
+    expectInvalid(await harness.invoke(IPC.settingsUpdate, { lastInstanceId: '..' }))
+
+    const oversized = await harness.invoke(IPC.settingsUpdate, {
+      java: { mode: 'x'.repeat(20 * 1024) }
+    })
+    expect(oversized.ok).toBe(false)
+    if (!oversized.ok) {
+      expect(oversized.error.code).toBe('INVALID_INPUT')
+      expect(oversized.error.context).toMatchObject({ field: 'patch' })
+    }
+    expect(harness.service.updateSettings).not.toHaveBeenCalled()
+
+    await harness.invoke(IPC.settingsUpdate, { lastInstanceId: null })
+    expect(harness.service.updateSettings).toHaveBeenCalledWith({ lastInstanceId: null })
+    const instanceId = '01234567-89ab-cdef-0123-456789abcdef'
+    await harness.invoke(IPC.settingsUpdate, { lastInstanceId: instanceId })
+    expect(harness.service.updateSettings).toHaveBeenCalledWith({ lastInstanceId: instanceId })
+  })
+
+  it('rejects invalid dot-segment identifiers before calling the service', async () => {
+    const harness = createHarness()
+    expectInvalid(await harness.invoke(IPC.instancesCatalogLoaders, '..', 'fabric'))
+    expectInvalid(await harness.invoke(IPC.instancesCatalogLoaders, './1.20.1', 'fabric'))
+    expectInvalid(await harness.invoke(IPC.javaSelect, { mode: 'managed', runtimeId: '..' }))
+    expectInvalid(
+      await harness.invoke(IPC.instancesCreate, {
+        minecraftVersion: '../1.20.1',
+        loader: 'fabric',
+        loaderVersion: '0.16.9',
+        java: { mode: 'auto' }
+      })
+    )
+    expectInvalid(await harness.invoke(IPC.instancesImportLitemod, '../mod'))
+    for (const call of Object.values(harness.service)) expect(call).not.toHaveBeenCalled()
+  })
+
+  it('rejects when the target window is missing or destroyed', async () => {
+    const missing = createHarness(() => null)
+    expectInvalid(await missing.invoke(IPC.appGetInfo))
+    expect(missing.service.getAppInfo).not.toHaveBeenCalled()
+
+    const destroyed = createHarness()
+    vi.spyOn(destroyed.window, 'isDestroyed').mockReturnValue(true)
+    expectInvalid(await destroyed.invoke(IPC.appGetInfo))
+    expect(destroyed.service.getAppInfo).not.toHaveBeenCalled()
+  })
+
+  it('does not leak unknown error messages or absolute paths to the renderer', async () => {
+    const harness = createHarness()
+    harness.service.getInstance.mockRejectedValue(
+      new Error('failed at /Users/secret/project/instance.json')
+    )
+    const result = await harness.invoke(IPC.instancesGet, '01234567-89ab-cdef-0123-456789abcdef')
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error.code).toBe('INTERNAL_ERROR')
+      expect(JSON.stringify(result.error)).not.toContain('/Users/secret')
+    }
   })
 
   it('rejects events from another sender or subframe', async () => {
@@ -149,6 +256,39 @@ describe('ipc registration', () => {
       memory: { maxMb: 4096 }
     })
 
+    await harness.invoke(IPC.authlibInjectorGetStatus)
+    expect(harness.service.getAuthlibInjectorStatus).toHaveBeenCalledWith()
+    await harness.invoke(IPC.authlibInjectorCheckMetadata)
+    expect(harness.service.checkAuthlibInjectorMetadata).toHaveBeenCalledWith()
+    await harness.invoke(IPC.authlibInjectorRepair)
+    expect(harness.service.repairAuthlibInjector).toHaveBeenCalledWith()
+
+    await harness.invoke(IPC.instancesImportLitemod, instanceId)
+    expect(harness.service.importLitemod).toHaveBeenCalledWith(instanceId, harness.window)
+
+    const javaSelection = { mode: 'managed' as const, runtimeId: 'temurin-17-arm64' }
+    await harness.invoke(IPC.instancesScanJava, instanceId, javaSelection)
+    expect(harness.service.scanInstanceJava).toHaveBeenCalledWith(instanceId, javaSelection)
+    await harness.invoke(IPC.instancesSelectJava, instanceId, javaSelection)
+    expect(harness.service.selectInstanceJava).toHaveBeenCalledWith(instanceId, javaSelection)
+    await harness.invoke(IPC.instancesInstallJava, instanceId)
+    expect(harness.service.installInstanceJava).toHaveBeenCalledWith(instanceId)
+
+    await harness.invoke(IPC.instancesCatalogGames)
+    expect(harness.service.listGameCatalog).toHaveBeenCalledWith()
+    await harness.invoke(IPC.instancesCatalogLoaders, '1.20.1', 'quilt')
+    expect(harness.service.listLoaderCatalog).toHaveBeenCalledWith('1.20.1', 'quilt')
+
+    const createInput = {
+      name: '测试实例',
+      minecraftVersion: '1.20.1',
+      loader: 'fabric' as const,
+      loaderVersion: '0.16.9',
+      java: { mode: 'auto' as const }
+    }
+    await harness.invoke(IPC.instancesCreate, createInput)
+    expect(harness.service.createInstance).toHaveBeenCalledWith(createInput)
+
     await harness.invoke(IPC.updatesOpenDownload)
     expect(harness.service.openDownload).toHaveBeenCalledWith()
 
@@ -158,5 +298,44 @@ describe('ipc registration', () => {
     const failure = await harness.invoke(IPC.tasksGet, taskId)
     expect(failure.ok).toBe(false)
     if (!failure.ok) expect(failure.error.code).toBe('TASK_NOT_FOUND')
+  })
+
+  it('strips sensitive and leaking error context before sending it to the renderer', async () => {
+    const harness = createHarness()
+    harness.service.getInstance.mockRejectedValue(
+      businessError('DOWNLOAD_FAILED', {
+        context: {
+          reason: 'checksum',
+          status: 500,
+          retryable: true,
+          password: 'hunter2',
+          accessToken: 'token-value',
+          file: '/Users/secret/instance.json',
+          url: 'https://secret.example/file',
+          markerPath: 'marker',
+          processGroup: -424242,
+          output: 'secret stdout',
+          pid: 4242
+        }
+      })
+    )
+
+    const result = await harness.invoke(IPC.instancesGet, '01234567-89ab-cdef-0123-456789abcdef')
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.code).toBe('DOWNLOAD_FAILED')
+    expect(result.error.context).toEqual({ reason: 'checksum', status: 500, retryable: true })
+    const serialized = JSON.stringify(result.error)
+    for (const secret of [
+      'hunter2',
+      'token-value',
+      '/Users/secret',
+      'secret.example',
+      'marker',
+      '424242',
+      'secret stdout'
+    ]) {
+      expect(serialized).not.toContain(secret)
+    }
   })
 })

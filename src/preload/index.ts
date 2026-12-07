@@ -34,12 +34,25 @@ const api: LauncherApi = {
     restore: () => invoke(IPC.authRestore),
     logout: () => invoke(IPC.authLogout)
   },
+  authlibInjector: {
+    getStatus: () => invoke(IPC.authlibInjectorGetStatus),
+    checkMetadata: () => invoke(IPC.authlibInjectorCheckMetadata),
+    repair: () => invoke(IPC.authlibInjectorRepair)
+  },
   instances: {
     list: () => invoke(IPC.instancesList),
     get: (instanceId) => invoke(IPC.instancesGet, instanceId),
+    catalogGames: () => invoke(IPC.instancesCatalogGames),
+    catalogLoaders: (minecraftVersion, loader) =>
+      invoke(IPC.instancesCatalogLoaders, minecraftVersion, loader),
+    create: (input) => invoke(IPC.instancesCreate, input),
     importLocal: () => invoke(IPC.instancesImportLocal),
+    importLitemod: (instanceId) => invoke(IPC.instancesImportLitemod, instanceId),
     installFeatured: () => invoke(IPC.instancesInstallFeatured),
-    launch: (instanceId) => invoke(IPC.instancesLaunch, instanceId)
+    launch: (instanceId) => invoke(IPC.instancesLaunch, instanceId),
+    scanJava: (instanceId, selection) => invoke(IPC.instancesScanJava, instanceId, selection),
+    selectJava: (instanceId, selection) => invoke(IPC.instancesSelectJava, instanceId, selection),
+    installJava: (instanceId) => invoke(IPC.instancesInstallJava, instanceId)
   },
   game: {
     getRun: () => invoke(IPC.gameGetRun),

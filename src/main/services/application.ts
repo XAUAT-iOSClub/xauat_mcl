@@ -4,10 +4,15 @@ import { shell, type BrowserWindow } from 'electron'
 import { PUBLIC_CONFIG } from '../../shared/config'
 import type {
   AppInfo,
+  AuthlibInjectorStatus,
+  CreateInstanceInput,
   GameRunSummary,
+  GameVersionInfo,
   InstanceSummary,
   JavaCandidate,
   JavaScanResult,
+  LoaderCatalog,
+  LoaderType,
   OnboardingStatus,
   SessionSummary,
   Settings,
@@ -17,35 +22,54 @@ import type {
   UpdateCheckResult
 } from '../../shared/dto'
 import { businessError } from '../../shared/errors'
+import { isJavaExecutablePath, isSafeJavaPathInput, isSafePathSegment } from '../../shared/paths'
 import {
   IPC_EVENTS,
   type DiagnosticsExportResult,
   type LaunchSelection,
   type UpdateDownloadResult
 } from '../../shared/ipc'
+import { AuthlibInjectorService } from '../../core/auth/injector'
 import { AuthService, type CredentialStore } from '../../core/auth/service'
-import { createDataPaths, type DataPaths } from '../../core/data/paths'
+import {
+  createDataPaths,
+  instanceLockPath,
+  instanceMinecraftPath,
+  type DataPaths
+} from '../../core/data/paths'
 import { buildDiagnosticsReport } from '../../core/diagnostics/export'
 import { DiagnosticsLogger } from '../../core/diagnostics/logger'
 import { downloadFiles, type DownloadProgressUpdate } from '../../core/download/downloader'
 import { hashFile } from '../../core/fs/hash'
 import { installPack } from '../../core/pack/install'
+import { importLitemodFile } from '../../core/mods/litemod'
+import { withFileLock } from '../../core/locks'
+import {
+  createInstance as createInstanceCore,
+  defaultInstanceName,
+  normalizeCreateInstanceInput
+} from '../../core/instances/create'
+import { listGameVersions } from '../../core/game/catalog'
+import { listLoaderVersions } from '../../core/loaders/catalog'
+import { createLoaderAdapter } from '../../core/loaders/registry'
 import { InstanceStore } from '../../core/instances/store'
 import { readMrpackIndex } from '../../core/pack/mrpack'
 import { GameService } from '../../core/launch/service'
 import { deriveOnboardingStatus } from '../../core/onboarding'
 import { SettingsStore } from '../../core/settings'
-import { TaskManager, type TaskRunner } from '../../core/tasks/manager'
+import { TaskManager, type TaskMetadata, type TaskRunner } from '../../core/tasks/manager'
 import {
   AdoptiumRuntimeProvider,
   installManagedRuntime,
   type ManagedRuntimeDescriptor
 } from '../../core/java/runtime'
 import { normalizeArch, probeJava, resolveJavaExecutable, scanJava } from '../../core/java/detect'
+import { readExplicitJavaMajor } from '../../core/java/metadata'
+import { resolveRuntimeJavaMajor } from '../../core/java/rules'
 import { UpdateClient, createHttpUpdateProvider } from '../../core/update/client'
 import { createElectronCredentialStore, removeStaleCredentialFile } from '../adapters/credentials'
 import { createAppInfo } from '../adapters/appInfo'
-import { pickDiagnosticsPath, pickPackFile } from '../adapters/dialogs'
+import { pickDiagnosticsPath, pickLitemodFile, pickPackFile } from '../adapters/dialogs'
 import type { PackSource } from '../../shared/dto'
 
 export interface ApplicationServiceOptions {
@@ -79,6 +103,7 @@ export class ApplicationService {
     private readonly settingsStore: SettingsStore,
     private readonly tasks: TaskManager,
     private readonly auth: AuthService,
+    private readonly injector: AuthlibInjectorService,
     private readonly game: GameService,
     private readonly updates: UpdateClient,
     private settings: Settings
@@ -117,9 +142,19 @@ export class ApplicationService {
       store: credentials,
       ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {})
     })
+    const injector = new AuthlibInjectorService({
+      agentsDir: paths.agentsDir,
+      downloadsDir: paths.downloadsDir,
+      config: PUBLIC_CONFIG.authlibInjector,
+      strategy: loaded.settings.download.strategy,
+      server: PUBLIC_CONFIG.auth.endpoint,
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      log: (event, fields) => {
+        void logger.info(event, fields)
+      }
+    })
     const game = new GameService({
       paths,
-      fallbackJavaMajor: PUBLIC_CONFIG.game.requiredJavaMajor,
       onUpdate: (summary) => options.broadcast(IPC_EVENTS.gameUpdated, summary),
       onError: (error) => {
         void logger.error('game.internal-error', {
@@ -152,6 +187,7 @@ export class ApplicationService {
       settingsStore,
       taskManager,
       auth,
+      injector,
       game,
       updates,
       loaded.settings
@@ -170,6 +206,7 @@ export class ApplicationService {
 
   async updateSettings(patch: SettingsPatch): Promise<Settings> {
     this.settings = await this.settingsStore.update(patch)
+    this.injector.setStrategy(this.settings.download.strategy)
     void this.logger.info('settings.updated', { keys: Object.keys(patch) })
     return this.settings
   }
@@ -178,18 +215,113 @@ export class ApplicationService {
     return this.scanJavaFor(this.settings.java)
   }
 
-  private scanJavaFor(selection: Settings['java']): Promise<JavaScanResult> {
+  private scanJavaFor(
+    selection: Settings['java'],
+    requiredMajor = PUBLIC_CONFIG.game.requiredJavaMajor
+  ): Promise<JavaScanResult> {
     return scanJava({
-      requiredMajor: PUBLIC_CONFIG.game.requiredJavaMajor,
+      requiredMajor,
+      systemArch: normalizeArch(process.arch),
       manualPath: selection.mode === 'manual' ? selection.path : undefined,
       managedRuntimesRoot: this.paths.runtimesDir
     })
   }
 
+  private async instanceRequiredJava(instance: InstanceSummary): Promise<number> {
+    const metadataMajor = await readExplicitJavaMajor(this.paths.gameDir, instance.loader.versionId)
+    const major = resolveRuntimeJavaMajor(
+      instance.minecraftVersion,
+      metadataMajor,
+      instance.runtimeJavaMajor
+    )
+    if (major === undefined) {
+      throw businessError('JAVA_INCOMPATIBLE', {
+        message: '无法确定该实例所需的 Java 版本，请重新安装实例或选择明确版本。',
+        context: {
+          reason: 'java-requirement-unknown',
+          minecraftVersion: instance.minecraftVersion
+        }
+      })
+    }
+    return major
+  }
+
+  async scanInstanceJava(instanceId: string, selection?: LaunchSelection): Promise<JavaScanResult> {
+    const instance = await this.getInstance(instanceId)
+    const requiredMajor = await this.instanceRequiredJava(instance)
+    return this.scanJavaFor(selection ?? instance.java, requiredMajor)
+  }
+
+  async selectInstanceJava(
+    instanceId: string,
+    selection: LaunchSelection
+  ): Promise<InstanceSummary> {
+    const instance = await this.getInstance(instanceId)
+    const requiredMajor = await this.instanceRequiredJava(instance)
+    const store = new InstanceStore(this.paths)
+    if (selection.mode === 'manual') {
+      if (typeof selection.path !== 'string' || !isSafeJavaPathInput(selection.path)) {
+        throw businessError('INVALID_INPUT', { context: { field: 'java.path' } })
+      }
+      const executable = await resolveJavaExecutable(selection.path.trim())
+      if (!executable) throw businessError('JAVA_NOT_FOUND')
+      const scan = await this.scanJavaFor({ mode: 'manual', path: executable }, requiredMajor)
+      const candidate = scan.candidates.find((item) => item.path === executable)
+      if (!candidate) throw businessError('JAVA_NOT_FOUND')
+      if (!candidate.compatible) {
+        throw businessError('JAVA_INCOMPATIBLE', { context: { path: candidate.path } })
+      }
+      await store.updateJava(instanceId, { mode: 'manual', path: executable })
+      return this.getInstance(instanceId)
+    }
+    if (selection.mode === 'managed') {
+      if (typeof selection.runtimeId !== 'string' || !isSafePathSegment(selection.runtimeId)) {
+        throw businessError('INVALID_INPUT', { context: { field: 'java.runtimeId' } })
+      }
+      const scan = await this.scanJavaFor(
+        { mode: 'managed', runtimeId: selection.runtimeId },
+        requiredMajor
+      )
+      const candidate = scan.candidates.find(
+        (item) => item.managedRuntimeId === selection.runtimeId
+      )
+      if (!candidate) throw businessError('JAVA_NOT_FOUND')
+      if (!candidate.compatible) {
+        throw businessError('JAVA_INCOMPATIBLE', { context: { path: candidate.path } })
+      }
+      await store.updateJava(instanceId, { mode: 'managed', runtimeId: selection.runtimeId })
+      return this.getInstance(instanceId)
+    }
+    await store.updateJava(instanceId, { mode: 'auto' })
+    return this.getInstance(instanceId)
+  }
+
+  async installInstanceJava(instanceId: string): Promise<TaskSnapshot> {
+    const instance = await this.getInstance(instanceId)
+    const major = await this.instanceRequiredJava(instance)
+    const arch = normalizeArch(process.arch)
+    const runtimeId = `temurin-${major}-${arch}`
+    const descriptor = await this.resolveJavaDescriptor(major, arch)
+    const runner = this.buildJavaRunner(major, arch, descriptor, instanceId)
+    const result = await this.tasks.create({
+      type: 'java-install',
+      target: { instanceName: instance.name, runtimeId },
+      dedupeKey: `java-install:${instanceId}:${runtimeId}`,
+      metadata: { major, arch, instanceId },
+      runner
+    })
+    void this.logger.info('java.instanceInstall', {
+      instanceId,
+      runtimeId,
+      reused: result.reused
+    })
+    return result.snapshot
+  }
+
   async selectJava(selection: LaunchSelection): Promise<Settings> {
     const scan = await this.scanJava()
     if (selection.mode === 'manual') {
-      if (typeof selection.path !== 'string' || selection.path.trim().length === 0) {
+      if (typeof selection.path !== 'string' || !isSafeJavaPathInput(selection.path)) {
         throw businessError('INVALID_INPUT', { context: { field: 'java.path' } })
       }
       const executable = await resolveJavaExecutable(selection.path.trim())
@@ -202,7 +334,7 @@ export class ApplicationService {
       return this.updateSettings({ java: { mode: 'manual', path: executable } })
     }
     if (selection.mode === 'managed') {
-      if (typeof selection.runtimeId !== 'string' || selection.runtimeId.length === 0) {
+      if (typeof selection.runtimeId !== 'string' || !isSafePathSegment(selection.runtimeId)) {
         throw businessError('INVALID_INPUT', { context: { field: 'java.runtimeId' } })
       }
       const candidate = scan.candidates.find(
@@ -250,7 +382,8 @@ export class ApplicationService {
   private buildJavaRunner(
     major = PUBLIC_CONFIG.game.requiredJavaMajor,
     arch = normalizeArch(process.arch),
-    descriptor?: ManagedRuntimeDescriptor
+    descriptor?: ManagedRuntimeDescriptor,
+    targetInstanceId?: string
   ): TaskRunner {
     return async (context) => {
       const resolved = descriptor ?? (await this.resolveJavaDescriptor(major, arch))
@@ -268,9 +401,16 @@ export class ApplicationService {
         }
       })
       context.setStage('installing')
-      this.settings = await this.updateSettings({
-        java: { mode: 'managed', runtimeId: runtime.id }
-      })
+      if (targetInstanceId) {
+        await new InstanceStore(this.paths).updateJava(targetInstanceId, {
+          mode: 'managed',
+          runtimeId: runtime.id
+        })
+      } else {
+        this.settings = await this.updateSettings({
+          java: { mode: 'managed', runtimeId: runtime.id }
+        })
+      }
       return { runtimeId: runtime.id }
     }
   }
@@ -300,6 +440,43 @@ export class ApplicationService {
     )
   }
 
+  async importLitemod(instanceId: string, window?: BrowserWindow): Promise<InstanceSummary | null> {
+    const store = new InstanceStore(this.paths)
+    const instance = await store.get(instanceId)
+    if (!instance.playable) throw businessError('INSTANCE_INVALID')
+    if (instance.loader.type !== 'liteloader') {
+      throw businessError('LOADER_UNSUPPORTED', {
+        message: '仅 LiteLoader 实例可以导入 .litemod。',
+        context: { loader: instance.loader.type, reason: 'litemod-requires-liteloader' }
+      })
+    }
+    const choice = await pickLitemodFile(window)
+    if (!choice) return null
+    // The record update belongs to the same critical section as the file
+    // import: releasing the instance lock first would let a launch observe
+    // the new mods directory with a stale modCount.
+    const result = await withFileLock(
+      instanceLockPath(this.paths, instanceId),
+      async () => {
+        const imported = await importLitemodFile({
+          filePath: choice.path,
+          minecraftVersion: instance.minecraftVersion,
+          modsDir: join(instanceMinecraftPath(this.paths, instanceId), 'mods')
+        })
+        await store.updateModCount(instanceId, imported.modCount)
+        return imported
+      },
+      { purpose: 'mod-import' }
+    )
+    void this.logger.info('instance.litemodImported', {
+      instanceId,
+      modId: result.metadata.id,
+      fileName: result.fileName,
+      modCount: result.modCount
+    })
+    return store.get(instanceId)
+  }
+
   async installFeatured(): Promise<TaskSnapshot> {
     const pack = PUBLIC_CONFIG.featuredPack
     if (!pack.url || !pack.sha256) {
@@ -319,6 +496,133 @@ export class ApplicationService {
       },
       source
     )
+  }
+
+  async listGameCatalog(): Promise<GameVersionInfo[]> {
+    return listGameVersions({
+      mirrorBase: PUBLIC_CONFIG.mirror.baseUrl || null,
+      ...(this.options.fetchImpl ? { fetchImpl: this.options.fetchImpl } : {})
+    })
+  }
+
+  async listLoaderCatalog(minecraftVersion: string, loader: LoaderType): Promise<LoaderCatalog> {
+    const games = await this.listGameCatalog()
+    const game = games.find((entry) => entry.id === minecraftVersion)
+    if (!game) {
+      throw businessError('INVALID_INPUT', { context: { field: 'minecraftVersion' } })
+    }
+    const versions = await listLoaderVersions(loader, {
+      minecraftVersion,
+      ...(this.options.fetchImpl ? { fetchImpl: this.options.fetchImpl } : {})
+    })
+    return { game, loader, versions }
+  }
+
+  async createInstance(input: CreateInstanceInput): Promise<TaskSnapshot> {
+    const normalized = normalizeCreateInstanceInput(input)
+    if (!createLoaderAdapter(normalized.loader)) {
+      throw businessError('LOADER_UNSUPPORTED', {
+        message: '该加载器尚未接入实例创建。',
+        context: { loader: normalized.loader }
+      })
+    }
+    let java = normalized.java
+    if (java.mode === 'manual') {
+      const executable = await resolveJavaExecutable(java.path ?? '')
+      if (!executable) throw businessError('JAVA_NOT_FOUND')
+      java = { mode: 'manual', path: executable }
+    }
+    const name =
+      normalized.name ?? defaultInstanceName(normalized.loader, normalized.minecraftVersion)
+    const metadata: TaskMetadata = {
+      name,
+      minecraftVersion: normalized.minecraftVersion,
+      loader: normalized.loader,
+      loaderVersion: normalized.loaderVersion,
+      javaMode: java.mode
+    }
+    if (java.mode === 'manual') metadata.javaPath = java.path ?? ''
+    if (java.mode === 'managed') metadata.javaRuntimeId = java.runtimeId ?? ''
+    const result = await this.tasks.create({
+      type: 'create-instance',
+      target: { instanceName: name },
+      dedupeKey: `create-instance:${normalized.loader}:${normalized.minecraftVersion}:${normalized.loaderVersion}:${name}`,
+      metadata,
+      runner: this.buildCreateInstanceRunner(metadata)
+    })
+    void this.logger.info('instance.createTask', {
+      taskId: result.snapshot.id,
+      loader: normalized.loader,
+      minecraftVersion: normalized.minecraftVersion,
+      loaderVersion: normalized.loaderVersion,
+      reused: result.reused
+    })
+    return result.snapshot
+  }
+
+  private javaSelectionFromMetadata(metadata: TaskMetadata): CreateInstanceInput['java'] {
+    const mode = metadata.javaMode
+    if (mode === 'auto') return { mode: 'auto' }
+    if (mode === 'manual') {
+      const path = typeof metadata.javaPath === 'string' ? metadata.javaPath.trim() : ''
+      if (!isJavaExecutablePath(path)) {
+        throw businessError('INVALID_INPUT', { context: { field: 'javaPath' } })
+      }
+      return { mode: 'manual', path }
+    }
+    if (mode === 'managed') {
+      const runtimeId =
+        typeof metadata.javaRuntimeId === 'string' ? metadata.javaRuntimeId.trim() : ''
+      if (!isSafePathSegment(runtimeId)) {
+        throw businessError('INVALID_INPUT', { context: { field: 'javaRuntimeId' } })
+      }
+      return { mode: 'managed', runtimeId }
+    }
+    throw businessError('INVALID_INPUT', { context: { field: 'javaMode' } })
+  }
+
+  private buildCreateInstanceRunner(metadata: TaskMetadata): TaskRunner {
+    return async (context) => {
+      const minecraftVersion = metadata.minecraftVersion
+      const loader = metadata.loader
+      const loaderVersion = metadata.loaderVersion
+      if (
+        typeof minecraftVersion !== 'string' ||
+        typeof loaderVersion !== 'string' ||
+        typeof loader !== 'string'
+      ) {
+        throw businessError('INVALID_INPUT', { context: { field: 'create-instance' } })
+      }
+      const java = this.javaSelectionFromMetadata(metadata)
+      const installed = await createInstanceCore({
+        dataPaths: this.paths,
+        ...(typeof metadata.name === 'string' ? { name: metadata.name } : {}),
+        minecraftVersion,
+        loader: loader as LoaderType,
+        loaderVersion,
+        java,
+        strategy: this.settings.download.strategy,
+        mirrorBase: PUBLIC_CONFIG.mirror.baseUrl || null,
+        taskId: context.taskId,
+        signal: context.signal,
+        ...(this.options.fetchImpl ? { fetchImpl: this.options.fetchImpl } : {}),
+        onStage: context.setStage,
+        onDownloadProgress: (update) => {
+          context.setProgress(toTaskProgress(update))
+          if (update.source) context.setSource(update.source)
+        },
+        log: (event, fields) => {
+          void this.logger.info(event, fields)
+        }
+      })
+      await this.settingsStore
+        .update({ lastInstanceId: installed.record.id })
+        .then((settings) => {
+          this.settings = settings
+        })
+        .catch(() => undefined)
+      return { instanceId: installed.record.id }
+    }
   }
 
   private async createInstallTask(
@@ -420,8 +724,21 @@ export class ApplicationService {
     if (!definition) throw businessError('TASK_NOT_FOUND')
     const runner =
       definition.snapshot.type === 'java-install'
-        ? this.buildJavaRunner()
-        : this.buildInstallRunner(definition.metadata, this.sourceFromTask(definition.snapshot))
+        ? this.buildJavaRunner(
+            typeof definition.metadata.major === 'number'
+              ? definition.metadata.major
+              : PUBLIC_CONFIG.game.requiredJavaMajor,
+            typeof definition.metadata.arch === 'string'
+              ? definition.metadata.arch
+              : normalizeArch(process.arch),
+            undefined,
+            typeof definition.metadata.instanceId === 'string'
+              ? definition.metadata.instanceId
+              : undefined
+          )
+        : definition.snapshot.type === 'create-instance'
+          ? this.buildCreateInstanceRunner(definition.metadata)
+          : this.buildInstallRunner(definition.metadata, this.sourceFromTask(definition.snapshot))
     const result = await this.tasks.retry(taskId, runner)
     return result.snapshot
   }
@@ -474,21 +791,11 @@ export class ApplicationService {
     })
   }
 
-  // An explicit global selection always wins so the Java settings UI remains
-  // authoritative; otherwise the Java recorded when the instance was installed.
   private async resolveLaunchJava(instance: InstanceSummary): Promise<string> {
-    const selection = this.settings.java.mode === 'auto' ? instance.java : this.settings.java
-    try {
-      const scan = await this.scanJavaFor(selection)
-      return this.resolveJavaPath(scan, selection)
-    } catch (error) {
-      if (selection.mode === 'auto') throw error
-      void this.logger.info('game.javaFallback', {
-        instanceId: instance.id,
-        mode: selection.mode
-      })
-      return this.resolveJavaPath(await this.scanJavaFor({ mode: 'auto' }), { mode: 'auto' })
-    }
+    const selection = instance.java
+    const requiredMajor = await this.instanceRequiredJava(instance)
+    const scan = await this.scanJavaFor(selection, requiredMajor)
+    return this.resolveJavaPath(scan, selection)
   }
 
   private resolveJavaPath(
@@ -521,31 +828,35 @@ export class ApplicationService {
   }
 
   private async resolveAuthlibInjector(): Promise<{ jar: string; server: string }> {
-    const config = PUBLIC_CONFIG.authlibInjector
-    if (!config.version || !config.url || !config.sha256) {
-      throw businessError('NOT_CONFIGURED', {
-        message: '可信 authlib-injector 尚未配置，暂时无法连接社团服务器。',
-        stage: 'launch',
-        context: { reason: 'authlib-injector' }
-      })
-    }
-    const destination = join(this.paths.agentsDir, `authlib-injector-${config.version}.jar`)
-    await downloadFiles(
-      [
-        {
-          id: 'authlib-injector',
-          destination,
-          sources: { official: [config.url], mirror: [] },
-          expected: { sha256: config.sha256.toLowerCase() },
-          cache: { root: this.paths.downloadsDir, key: `agent-${config.sha256.toLowerCase()}` }
-        }
-      ],
-      {
-        strategy: 'official',
-        ...(this.options.fetchImpl ? { fetchImpl: this.options.fetchImpl } : {})
-      }
-    )
-    return { jar: destination, server: PUBLIC_CONFIG.auth.endpoint }
+    const resolved = await this.injector.resolve()
+    void this.logger.info('game.authlibInjector', {
+      version: resolved.version,
+      source: resolved.source
+    })
+    return { jar: resolved.jar, server: resolved.server }
+  }
+
+  async getAuthlibInjectorStatus(): Promise<AuthlibInjectorStatus> {
+    return this.injector.status()
+  }
+
+  async checkAuthlibInjectorMetadata(): Promise<AuthlibInjectorStatus> {
+    const status = await this.injector.checkMetadata()
+    void this.logger.info('authlib-injector.metadataChecked', {
+      state: status.state,
+      updateAvailable: status.updateAvailable?.version ?? null,
+      metadataIssue: status.metadataIssue?.code ?? null
+    })
+    return status
+  }
+
+  async repairAuthlibInjector(): Promise<AuthlibInjectorStatus> {
+    const resolved = await this.injector.resolve()
+    void this.logger.info('authlib-injector.repaired', {
+      version: resolved.version,
+      source: resolved.source
+    })
+    return this.injector.status()
   }
 
   getSession(): SessionSummary {
@@ -668,7 +979,10 @@ export class ApplicationService {
     void this.logger.info('app.shutdown', { activeGames: this.game.getActive().length })
   }
 
-  private async probeCandidate(executable: string): Promise<JavaCandidate> {
+  private async probeCandidate(
+    executable: string,
+    requiredMajor = PUBLIC_CONFIG.game.requiredJavaMajor
+  ): Promise<JavaCandidate> {
     const info = await probeJava(executable)
     return {
       path: info.path,
@@ -676,9 +990,7 @@ export class ApplicationService {
       major: info.major,
       arch: info.arch,
       source: 'manual' as const,
-      compatible:
-        info.major === PUBLIC_CONFIG.game.requiredJavaMajor &&
-        info.arch === normalizeArch(process.arch)
+      compatible: info.major === requiredMajor && info.arch === normalizeArch(process.arch)
     }
   }
 }

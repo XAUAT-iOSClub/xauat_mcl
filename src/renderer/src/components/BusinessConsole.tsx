@@ -1,11 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { JavaScanResult, SettingsPatch } from '../../../shared/dto'
+import {
+  LOADER_LABELS,
+  type AuthlibInjectorStatus,
+  type JavaScanResult,
+  type SettingsPatch
+} from '../../../shared/dto'
 import type { IpcResult } from '../../../shared/ipc'
+import { InstanceCreateForm } from './InstanceCreateForm'
+import { InstanceJavaControls } from './InstanceJavaControls'
 import { useGameRun } from '../features/useGameRun'
 import { useIpcAction } from '../features/useIpcAction'
 import {
   restoreSessionOnce,
   useAppInfo,
+  useAuthlibInjector,
   useInstances,
   useOnboarding,
   useSession,
@@ -17,6 +25,13 @@ function errorText(error: string | null): React.JSX.Element | null {
   return error ? <p role="alert">错误：{error}</p> : null
 }
 
+const INJECTOR_STATE_LABELS: Record<AuthlibInjectorStatus['state'], string> = {
+  'not-configured': '未配置',
+  missing: '未下载',
+  ready: '可用',
+  error: '异常'
+}
+
 function BusinessConsole(): React.JSX.Element {
   const action = useIpcAction()
   const appInfo = useAppInfo()
@@ -24,6 +39,7 @@ function BusinessConsole(): React.JSX.Element {
   const session = useSession()
   const instances = useInstances()
   const onboarding = useOnboarding()
+  const injector = useAuthlibInjector()
   const tasks = useTaskFeed()
   const game = useGameRun()
   const reloadSession = session.reload
@@ -53,6 +69,7 @@ function BusinessConsole(): React.JSX.Element {
     session.reload()
     instances.reload()
     onboarding.reload()
+    injector.reload()
     tasks.reload()
     game.reload()
   }
@@ -64,6 +81,10 @@ function BusinessConsole(): React.JSX.Element {
   ): Promise<unknown> => {
     try {
       const result = await action.run(operation)
+      if (result === null) {
+        setMessage('')
+        return result
+      }
       setMessage(label)
       after?.()
       return result
@@ -250,6 +271,68 @@ function BusinessConsole(): React.JSX.Element {
       </section>
 
       <section>
+        <h2>认证组件</h2>
+        {errorText(injector.error)}
+        {injector.value ? (
+          <>
+            <p>
+              状态：{INJECTOR_STATE_LABELS[injector.value.state]} / 固定版本：
+              {injector.value.configuredVersion ?? '未配置'}
+              {injector.value.installedVersion
+                ? ` / 已安装版本：${injector.value.installedVersion}`
+                : ''}
+              {injector.value.source ? ` / 来源：${injector.value.source}` : ''}
+            </p>
+            {injector.value.updateAvailable ? (
+              <p>
+                官方元数据报告新版本 {injector.value.updateAvailable.version}；当前仍固定使用
+                {injector.value.configuredVersion ?? '已配置版本'}，不会自动切换。
+              </p>
+            ) : null}
+            {injector.value.metadataIssue ? (
+              <p role="alert">
+                元数据完整性异常：{injector.value.metadataIssue.message} 已忽略该元数据。
+              </p>
+            ) : null}
+            {injector.value.error ? (
+              <p role="alert">组件状态：{injector.value.error.message}</p>
+            ) : null}
+          </>
+        ) : injector.loading ? (
+          <p>加载中…</p>
+        ) : null}
+        <button type="button" disabled={action.pending} onClick={() => injector.reload()}>
+          刷新组件状态
+        </button>
+        <button
+          type="button"
+          disabled={action.pending}
+          onClick={() =>
+            void execute(
+              '元数据检查完成',
+              () => window.api.authlibInjector.checkMetadata(),
+              injector.reload
+            )
+          }
+        >
+          检查官方元数据
+        </button>
+        <button
+          type="button"
+          disabled={action.pending}
+          onClick={() =>
+            void execute(
+              '认证组件已校验',
+              () => window.api.authlibInjector.repair(),
+              injector.reload
+            )
+          }
+        >
+          下载或修复组件
+        </button>
+      </section>
+
+      <section>
         <h2>设置</h2>
         {errorText(settings.error)}
         {settings.value ? (
@@ -365,6 +448,13 @@ function BusinessConsole(): React.JSX.Element {
       <section>
         <h2>实例</h2>
         {errorText(instances.error)}
+        <InstanceCreateForm
+          disabled={action.pending}
+          onCreated={() => {
+            tasks.reload()
+            instances.reload()
+          }}
+        />
         <button
           type="button"
           disabled={action.pending}
@@ -398,9 +488,12 @@ function BusinessConsole(): React.JSX.Element {
           <ul>
             {instances.value.map((instance) => (
               <li key={instance.id}>
-                {instance.name} / {instance.minecraftVersion} / Fabric {instance.loader.version} /
-                Mod {instance.modCount} /{' '}
-                {instance.playable ? '可启动' : (instance.issue?.message ?? '不可用')}
+                <p>
+                  {instance.name} / {instance.minecraftVersion} /{' '}
+                  {LOADER_LABELS[instance.loader.type]} {instance.loader.version} / Mod{' '}
+                  {instance.modCount} /{' '}
+                  {instance.playable ? '可启动' : (instance.issue?.message ?? '不可用')}
+                </p>
                 <button
                   type="button"
                   disabled={
@@ -419,6 +512,28 @@ function BusinessConsole(): React.JSX.Element {
                 >
                   启动
                 </button>
+                <InstanceJavaControls
+                  key={instance.id}
+                  instance={instance}
+                  disabled={action.pending}
+                  onChanged={instances.reload}
+                  onTasksChanged={tasks.reload}
+                />
+                {instance.loader.type === 'liteloader' ? (
+                  <button
+                    type="button"
+                    disabled={action.pending || !instance.playable}
+                    onClick={() =>
+                      void execute(
+                        'LiteLoader Mod 已导入',
+                        () => window.api.instances.importLitemod(instance.id),
+                        instances.reload
+                      )
+                    }
+                  >
+                    导入 .litemod
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>

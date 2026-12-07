@@ -10,7 +10,7 @@ import {
   parseMrpackIndex,
   readMrpackIndex,
   selectClientFiles,
-  verifyFabricModIds,
+  verifyModIds,
   type MrpackIndex,
   type OverrideInspection
 } from '../src/core/pack/mrpack'
@@ -87,6 +87,10 @@ function jarWithMetadata(metadata: unknown): Buffer {
   return Buffer.from(zipSync({ 'fabric.mod.json': strToU8(JSON.stringify(metadata)) }))
 }
 
+function jarWithQuiltMetadata(metadata: unknown): Buffer {
+  return Buffer.from(zipSync({ 'quilt.mod.json': strToU8(JSON.stringify(metadata)) }))
+}
+
 describe('parseMrpackIndex', () => {
   it('parses a valid index and applies defaults', () => {
     const parsed = parseMrpackIndex(baseIndex({ summary: 'A test pack', files: [fileEntry()] }))
@@ -98,6 +102,7 @@ describe('parseMrpackIndex', () => {
       summary: 'A test pack'
     })
     expect(parsed.dependencies).toEqual({ minecraft: '1.20.1', 'fabric-loader': '0.16.9' })
+    expect(parsed.loader).toEqual({ type: 'fabric', version: '0.16.9' })
     expect(parsed.files).toHaveLength(1)
     expect(parsed.files[0]).toEqual({
       path: 'mods/example.jar',
@@ -142,18 +147,69 @@ describe('parseMrpackIndex', () => {
     expectCode(() => parseMrpackIndex(baseIndex({ game: undefined })), 'PACK_UNSUPPORTED')
   })
 
-  it('requires fabric-loader and rejects other loaders', () => {
-    expectCode(() => parseMrpackIndex(baseIndex({ dependencies: undefined })), 'PACK_UNSUPPORTED')
-    expectCode(
+  it('normalizes standard loader dependencies and rejects unknown or conflicting ones', () => {
+    const loaders = [
+      ['fabric-loader', 'fabric'],
+      ['quilt-loader', 'quilt'],
+      ['forge', 'forge'],
+      ['neoforge', 'neoforge']
+    ] as const
+    for (const [field, type] of loaders) {
+      const parsed = parseMrpackIndex(
+        baseIndex({ dependencies: { minecraft: '1.20.1', [field]: '1.2.3' } })
+      )
+      expect(parsed.dependencies).toEqual({ minecraft: '1.20.1', [field]: '1.2.3' })
+      expect(parsed.loader).toEqual({ type, version: '1.2.3' })
+    }
+
+    const missingDependencies = expectCode(
+      () => parseMrpackIndex(baseIndex({ dependencies: undefined })),
+      'PACK_UNSUPPORTED'
+    )
+    expect(missingDependencies.context).toMatchObject({ reason: 'missing-dependencies' })
+    const missingLoader = expectCode(
       () => parseMrpackIndex(baseIndex({ dependencies: { minecraft: '1.20.1' } })),
       'PACK_UNSUPPORTED'
     )
+    expect(missingLoader.context).toMatchObject({ reason: 'missing-loader' })
+    const missingMinecraft = expectCode(
+      () =>
+        parseMrpackIndex(baseIndex({ dependencies: { 'fabric-loader': '0.16.9', minecraft: '' } })),
+      'PACK_UNSUPPORTED'
+    )
+    expect(missingMinecraft.context).toMatchObject({ reason: 'missing-minecraft' })
+
     expectCode(
       () =>
         parseMrpackIndex(baseIndex({ dependencies: { minecraft: '1.20.1', 'fabric-loader': '' } })),
+      'PACK_INVALID'
+    )
+    expectCode(
+      () =>
+        parseMrpackIndex(
+          baseIndex({ dependencies: { minecraft: '-bad', 'fabric-loader': '0.16.9' } })
+        ),
+      'PACK_INVALID'
+    )
+    const conflicting = expectCode(
+      () =>
+        parseMrpackIndex(
+          baseIndex({
+            dependencies: {
+              minecraft: '1.20.1',
+              'fabric-loader': '0.16.9',
+              'quilt-loader': '0.20.0'
+            }
+          })
+        ),
       'PACK_UNSUPPORTED'
     )
-    for (const loader of ['forge', 'neoforge', 'quilt', 'liteloader']) {
+    expect(conflicting.context).toMatchObject({
+      reason: 'conflicting-loaders',
+      loaders: 'fabric-loader,quilt-loader'
+    })
+
+    for (const dependency of ['iris', 'liteloader', 'quilt']) {
       const error = expectCode(
         () =>
           parseMrpackIndex(
@@ -161,23 +217,14 @@ describe('parseMrpackIndex', () => {
               dependencies: {
                 minecraft: '1.20.1',
                 'fabric-loader': '0.16.9',
-                [loader]: '1.0.0'
+                [dependency]: '1.0.0'
               }
             })
           ),
         'PACK_UNSUPPORTED'
       )
-      expect(error.context).toEqual({ loader })
+      expect(error.context).toEqual({ dependency })
     }
-    const extraDependencies = parseMrpackIndex(
-      baseIndex({
-        dependencies: { minecraft: '1.20.1', 'fabric-loader': '0.16.9', iris: '1.0' }
-      })
-    )
-    expect(extraDependencies.dependencies).toEqual({
-      minecraft: '1.20.1',
-      'fabric-loader': '0.16.9'
-    })
   })
 
   it('validates the files array and enforces the file count limit', () => {
@@ -596,12 +643,11 @@ describe('findPathConflicts', () => {
   })
 })
 
-describe('verifyFabricModIds', () => {
+describe('verifyModIds', () => {
   it('reads fabric.mod.json metadata and returns id to path mappings', async () => {
     const alphaPath = join(tempDir, 'alpha.jar')
     const betaPath = join(tempDir, 'beta.jar')
     const noMetadataPath = join(tempDir, 'plain.jar')
-    const noIdPath = join(tempDir, 'no-id.jar')
     const nestedMetadataPath = join(tempDir, 'nested.jar')
     await writeFile(alphaPath, jarWithMetadata({ id: 'alpha', version: '1.0.0' }))
     await writeFile(betaPath, jarWithMetadata({ id: 'beta' }))
@@ -609,21 +655,39 @@ describe('verifyFabricModIds', () => {
       noMetadataPath,
       Buffer.from(zipSync({ 'META-INF/MANIFEST.MF': strToU8('Manifest-Version: 1.0') }))
     )
-    await writeFile(noIdPath, jarWithMetadata({ name: 'missing id' }))
     await writeFile(
       nestedMetadataPath,
       Buffer.from(zipSync({ 'sub/fabric.mod.json': strToU8(JSON.stringify({ id: 'nested' })) }))
     )
 
-    const ids = await verifyFabricModIds(
-      [alphaPath, betaPath, noMetadataPath, noIdPath, nestedMetadataPath].map((absolutePath) => ({
+    const ids = await verifyModIds(
+      [alphaPath, betaPath, noMetadataPath, nestedMetadataPath].map((absolutePath) => ({
         path: absolutePath.slice(tempDir.length + 1),
         absolutePath
       }))
     )
     expect([...ids.keys()].sort()).toEqual(['alpha', 'beta'])
     expect(ids.get('alpha')).toBe('alpha.jar')
-    expect(await verifyFabricModIds([])).toEqual(new Map())
+    expect(await verifyModIds([])).toEqual(new Map())
+  })
+
+  it('reads quilt.mod.json metadata alongside Fabric metadata', async () => {
+    const quiltPath = join(tempDir, 'quilt.jar')
+    const fabricPath = join(tempDir, 'fabric.jar')
+    await writeFile(
+      quiltPath,
+      jarWithQuiltMetadata({
+        schema_version: 1,
+        quilt_loader: { id: 'quilt-mod', version: '1.0.0' }
+      })
+    )
+    await writeFile(fabricPath, jarWithMetadata({ id: 'fabric-mod' }))
+
+    const ids = await verifyModIds([
+      { path: 'quilt.jar', absolutePath: quiltPath },
+      { path: 'fabric.jar', absolutePath: fabricPath }
+    ])
+    expect([...ids.keys()].sort()).toEqual(['fabric-mod', 'quilt-mod'])
   })
 
   it('rejects duplicate Fabric mod IDs', async () => {
@@ -632,7 +696,7 @@ describe('verifyFabricModIds', () => {
     await writeFile(firstPath, jarWithMetadata({ id: 'duplicated' }))
     await writeFile(secondPath, jarWithMetadata({ id: 'duplicated' }))
     const error = await captureAsyncBusinessError(
-      verifyFabricModIds([
+      verifyModIds([
         { path: 'first.jar', absolutePath: firstPath },
         { path: 'second.jar', absolutePath: secondPath }
       ])
@@ -645,11 +709,29 @@ describe('verifyFabricModIds', () => {
     })
   })
 
-  it('rejects unreadable jars and malformed fabric.mod.json', async () => {
+  it('rejects duplicate IDs across Fabric and Quilt metadata', async () => {
+    const fabricPath = join(tempDir, 'fabric.jar')
+    const quiltPath = join(tempDir, 'quilt.jar')
+    await writeFile(fabricPath, jarWithMetadata({ id: 'duplicated' }))
+    await writeFile(
+      quiltPath,
+      jarWithQuiltMetadata({ quilt_loader: { id: 'duplicated', version: '1.0.0' } })
+    )
+    const error = await captureAsyncBusinessError(
+      verifyModIds([
+        { path: 'fabric.jar', absolutePath: fabricPath },
+        { path: 'quilt.jar', absolutePath: quiltPath }
+      ])
+    )
+    expect(error.code).toBe('PACK_DUPLICATE_MOD')
+    expect(error.context).toMatchObject({ modId: 'duplicated', first: 'fabric.jar' })
+  })
+
+  it('rejects unreadable jars and malformed loader metadata', async () => {
     const plainPath = join(tempDir, 'plain.jar')
     await writeFile(plainPath, 'plain text, not a zip', 'utf8')
     const unreadable = await captureAsyncBusinessError(
-      verifyFabricModIds([{ path: 'plain.jar', absolutePath: plainPath }])
+      verifyModIds([{ path: 'plain.jar', absolutePath: plainPath }])
     )
     expect(unreadable.code).toBe('PACK_INVALID')
 
@@ -659,9 +741,205 @@ describe('verifyFabricModIds', () => {
       Buffer.from(zipSync({ 'fabric.mod.json': strToU8('{not json') }))
     )
     const malformed = await captureAsyncBusinessError(
-      verifyFabricModIds([{ path: 'malformed.jar', absolutePath: malformedPath }])
+      verifyModIds([{ path: 'malformed.jar', absolutePath: malformedPath }])
     )
     expect(malformed.code).toBe('PACK_INVALID')
+
+    const malformedQuiltPath = join(tempDir, 'malformed-quilt.jar')
+    await writeFile(
+      malformedQuiltPath,
+      Buffer.from(zipSync({ 'quilt.mod.json': strToU8('{not json') }))
+    )
+    const malformedQuilt = await captureAsyncBusinessError(
+      verifyModIds([{ path: 'malformed-quilt.jar', absolutePath: malformedQuiltPath }])
+    )
+    expect(malformedQuilt.code).toBe('PACK_INVALID')
+
+    const noIdPath = join(tempDir, 'no-id.jar')
+    await writeFile(noIdPath, jarWithMetadata({ name: 'missing id' }))
+    const noId = await captureAsyncBusinessError(
+      verifyModIds([{ path: 'no-id.jar', absolutePath: noIdPath }])
+    )
+    expect(noId.code).toBe('PACK_INVALID')
+    expect(noId.context).toMatchObject({ metadata: 'fabric.mod.json' })
+  })
+
+  it('reads modern Forge and NeoForge TOML metadata', async () => {
+    const forgePath = join(tempDir, 'forge.jar')
+    const neoPath = join(tempDir, 'neo.jar')
+    await writeFile(
+      forgePath,
+      Buffer.from(
+        zipSync({
+          'META-INF/mods.toml': strToU8(
+            'modLoader="javafml"\n[[mods]]\nmodId="forge_mod"\nversion="1.0"\n'
+          )
+        })
+      )
+    )
+    await writeFile(
+      neoPath,
+      Buffer.from(
+        zipSync({
+          'META-INF/neoforge.mods.toml': strToU8(
+            '# comment\n[[mods]]\nmodId = \'neo_mod\'\n[[mods]]\nmodId="neo_extra"\n'
+          )
+        })
+      )
+    )
+    const ids = await verifyModIds([
+      { path: 'forge.jar', absolutePath: forgePath },
+      { path: 'neo.jar', absolutePath: neoPath }
+    ])
+    expect([...ids.keys()].sort()).toEqual(['forge_mod', 'neo_extra', 'neo_mod'])
+    expect(ids.get('forge_mod')).toBe('forge.jar')
+    expect(ids.get('neo_mod')).toBe('neo.jar')
+  })
+
+  it('ignores TOML dependency sections and quoted comment markers', async () => {
+    const alphaPath = join(tempDir, 'alpha.jar')
+    const betaPath = join(tempDir, 'beta.jar')
+    await writeFile(
+      alphaPath,
+      Buffer.from(
+        zipSync({
+          'META-INF/mods.toml': strToU8(
+            [
+              'modLoader="javafml"',
+              '# alpha package',
+              '[[mods]]',
+              'modId="alpha" # trailing comment',
+              'version="1.0#build"',
+              'description="hash # stays inside the string"',
+              '',
+              '[[dependencies.alpha]]',
+              'modId="forge"',
+              'versionRange="[47,)"',
+              '',
+              '[[dependencies.minecraft]]',
+              'modId="minecraft"',
+              ''
+            ].join('\n')
+          )
+        })
+      )
+    )
+    await writeFile(
+      betaPath,
+      Buffer.from(
+        zipSync({
+          'META-INF/neoforge.mods.toml': strToU8(
+            [
+              '[[mods]]',
+              "modId = 'beta'",
+              '[[dependencies.beta]]',
+              'modId="alpha"',
+              'type="required"',
+              ''
+            ].join('\n')
+          )
+        })
+      )
+    )
+
+    const ids = await verifyModIds([
+      { path: 'alpha.jar', absolutePath: alphaPath },
+      { path: 'beta.jar', absolutePath: betaPath }
+    ])
+    expect([...ids.keys()].sort()).toEqual(['alpha', 'beta'])
+    expect(ids.get('alpha')).toBe('alpha.jar')
+    expect(ids.get('beta')).toBe('beta.jar')
+  })
+
+  it('ignores TOML section text inside multi-line strings', async () => {
+    const path = join(tempDir, 'multiline-toml.jar')
+    await writeFile(
+      path,
+      Buffer.from(
+        zipSync({
+          'META-INF/mods.toml': strToU8(
+            [
+              'modLoader="javafml"',
+              '[[mods]]',
+              "description = '''",
+              '[Features]',
+              'modId="fake_literal"',
+              "'''",
+              'modId="real_literal"',
+              '[[mods]]',
+              'description = """',
+              '[Features]',
+              'modId="fake_basic"',
+              '"""',
+              "modId='real_basic'",
+              ''
+            ].join('\n')
+          )
+        })
+      )
+    )
+    const ids = await verifyModIds([{ path: 'multiline-toml.jar', absolutePath: path }])
+    expect([...ids.keys()].sort()).toEqual(['real_basic', 'real_literal'])
+  })
+
+  it('reads legacy mcmod.info arrays and modList objects', async () => {
+    const legacyPath = join(tempDir, 'legacy.jar')
+    const listPath = join(tempDir, 'list.jar')
+    await writeFile(
+      legacyPath,
+      Buffer.from(
+        zipSync({
+          'mcmod.info': strToU8(JSON.stringify([{ modid: 'legacy_one' }, { modid: 'legacy_two' }]))
+        })
+      )
+    )
+    await writeFile(
+      listPath,
+      Buffer.from(
+        zipSync({
+          'mcmod.info': strToU8(JSON.stringify({ modList: [{ modid: 'list_mod' }] }))
+        })
+      )
+    )
+    const ids = await verifyModIds([
+      { path: 'legacy.jar', absolutePath: legacyPath },
+      { path: 'list.jar', absolutePath: listPath }
+    ])
+    expect([...ids.keys()].sort()).toEqual(['legacy_one', 'legacy_two', 'list_mod'])
+  })
+
+  it('detects LiteLoader names and rejects duplicate IDs across loaders', async () => {
+    const litemodPath = join(tempDir, 'example.litemod')
+    const fabricPath = join(tempDir, 'fabric.jar')
+    await writeFile(
+      litemodPath,
+      Buffer.from(zipSync({ 'litemod.json': strToU8(JSON.stringify({ name: 'shared' })) }))
+    )
+    await writeFile(fabricPath, jarWithMetadata({ id: 'shared' }))
+    const error = await captureAsyncBusinessError(
+      verifyModIds([
+        { path: 'example.litemod', absolutePath: litemodPath },
+        { path: 'fabric.jar', absolutePath: fabricPath }
+      ])
+    )
+    expect(error.code).toBe('PACK_DUPLICATE_MOD')
+    expect(error.context).toMatchObject({ modId: 'shared', first: 'example.litemod' })
+  })
+
+  it('rejects known metadata files without a mod ID', async () => {
+    const cases: Array<[string, Zippable]> = [
+      ['empty-modstoml.jar', { 'META-INF/mods.toml': strToU8('modLoader="javafml"\n') }],
+      ['empty-mcmod.jar', { 'mcmod.info': strToU8(JSON.stringify([{ name: 'no id' }])) }],
+      ['empty-litemod.json', { 'litemod.json': strToU8(JSON.stringify({ version: '1' })) }]
+    ]
+    for (const [file, entries] of cases) {
+      const path = join(tempDir, file)
+      await writeFile(path, Buffer.from(zipSync(entries)))
+      const error = await captureAsyncBusinessError(
+        verifyModIds([{ path: file, absolutePath: path }])
+      )
+      expect(error.code).toBe('PACK_INVALID')
+    }
   })
 })
 

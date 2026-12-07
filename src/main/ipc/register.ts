@@ -1,7 +1,20 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { FIXED_LINK_IDS } from '../../shared/config'
-import type { FixedLinkId, ManualOnboardingStep, SettingsPatch } from '../../shared/dto'
-import { businessError, errorFromUnknown } from '../../shared/errors'
+import {
+  LOADER_TYPES,
+  type CreateInstanceInput,
+  type FixedLinkId,
+  type LoaderType,
+  type ManualOnboardingStep,
+  type SettingsPatch
+} from '../../shared/dto'
+import { businessError, errorFromUnknown, type BusinessError } from '../../shared/errors'
+import {
+  hasControlChars,
+  isAbsolutePath,
+  isSafeJavaPathInput,
+  isSafePathSegment
+} from '../../shared/paths'
 import {
   INSTANCE_ID_PATTERN,
   IPC,
@@ -16,10 +29,28 @@ import type { ApplicationService } from '../services/application'
 
 const MAX_ID_LENGTH = 80
 const MAX_PATH_LENGTH = 4096
+const MAX_NAME_LENGTH = 120
 const MAX_USERNAME_LENGTH = 64
 const MAX_PASSWORD_LENGTH = 256
 const MAX_PATCH_BYTES = 16 * 1024
 const PATCH_KEYS = new Set(['download', 'java', 'memory', 'lastInstanceId', 'manualSteps'])
+const DOWNLOAD_PATCH_KEYS = new Set(['strategy'])
+const JAVA_PATCH_KEYS = new Set(['mode', 'path', 'runtimeId'])
+const MEMORY_PATCH_KEYS = new Set(['minMb', 'maxMb'])
+const MANUAL_STEP_PATCH_KEYS = new Set(['registrationConfirmed'])
+const GAME_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,40}$/
+const LOADER_VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,79}$/
+const RUNTIME_ID_PATTERN = /^[A-Za-z0-9._-]{1,80}$/
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const SENSITIVE_CONTEXT_KEY =
+  /(?:path|file|url|archive|directory|cwd|executable|lock|marker|pid|processgroup|token|secret|password|output)/i
+const CREATE_INSTANCE_KEYS = new Set([
+  'name',
+  'minecraftVersion',
+  'loader',
+  'loaderVersion',
+  'java'
+])
 
 export interface IpcRegistration {
   dispose(): void
@@ -65,6 +96,43 @@ function requireLinkId(value: unknown): FixedLinkId {
   return text as FixedLinkId
 }
 
+function requireGameVersion(value: unknown): string {
+  const text = requirePattern(value, GAME_VERSION_PATTERN, 'minecraftVersion')
+  if (!isSafePathSegment(text)) invalid('minecraftVersion')
+  return text
+}
+
+function requireRuntimeId(value: unknown, field: string): string {
+  const text = requirePattern(value, RUNTIME_ID_PATTERN, field)
+  if (!isSafePathSegment(text)) invalid(field)
+  return text
+}
+
+function sanitizeErrorContext(
+  context: BusinessError['context']
+): BusinessError['context'] | undefined {
+  if (!context) return undefined
+  const safe: Record<string, string | number | boolean> = {}
+  for (const [key, value] of Object.entries(context)) {
+    if (SENSITIVE_CONTEXT_KEY.test(key)) continue
+    if (typeof value === 'string') {
+      if (hasControlChars(value)) continue
+      if (isAbsolutePath(value) || /^[A-Za-z]:[\\/]/.test(value)) continue
+      if (value.includes('://')) continue
+      safe[key] = value.slice(0, 200)
+    } else if (typeof value === 'number' || typeof value === 'boolean') {
+      safe[key] = value
+    }
+  }
+  return Object.keys(safe).length > 0 ? safe : undefined
+}
+
+function sanitizeIpcError(error: unknown): BusinessError {
+  const { context: _context, ...mapped } = errorFromUnknown(error)
+  const context = sanitizeErrorContext(_context)
+  return { ...mapped, ...(context ? { context } : {}) }
+}
+
 function requireLoginInput(value: unknown): LoginInput {
   if (!isRecord(value)) invalid('input')
   const username = requireString(value.username, 'username', MAX_USERNAME_LENGTH)
@@ -78,12 +146,14 @@ function requireJavaSelection(value: unknown): LaunchSelection {
   if (!isRecord(value)) invalid('selection')
   if (value.mode === 'auto') return { mode: 'auto' }
   if (value.mode === 'manual') {
-    return { mode: 'manual', path: requireString(value.path, 'java.path', MAX_PATH_LENGTH) }
+    const path = requireString(value.path, 'java.path', MAX_PATH_LENGTH)
+    if (!isSafeJavaPathInput(path)) invalid('java.path')
+    return { mode: 'manual', path }
   }
   if (value.mode === 'managed') {
     return {
       mode: 'managed',
-      runtimeId: requirePattern(value.runtimeId, /^[A-Za-z0-9._-]{1,80}$/, 'java.runtimeId')
+      runtimeId: requireRuntimeId(value.runtimeId, 'java.runtimeId')
     }
   }
   return invalid('java.mode')
@@ -94,11 +164,43 @@ function requireManualStep(value: unknown): ManualOnboardingStep {
   return 'registration'
 }
 
+function requireLoaderType(value: unknown): LoaderType {
+  if (typeof value !== 'string' || !LOADER_TYPES.includes(value as LoaderType)) {
+    invalid('loader')
+  }
+  return value as LoaderType
+}
+
+function requireCreateInstanceInput(value: unknown): CreateInstanceInput {
+  if (!isRecord(value)) invalid('input')
+  for (const key of Object.keys(value)) {
+    if (!CREATE_INSTANCE_KEYS.has(key)) invalid(`input.${key}`)
+  }
+  const input: CreateInstanceInput = {
+    minecraftVersion: requireGameVersion(value.minecraftVersion),
+    loader: requireLoaderType(value.loader),
+    loaderVersion: requirePattern(value.loaderVersion, LOADER_VERSION_PATTERN, 'loaderVersion'),
+    java: requireJavaSelection(value.java)
+  }
+  if (value.name !== undefined) {
+    input.name = requireString(value.name, 'name', MAX_NAME_LENGTH)
+  }
+  return input
+}
+
+function requirePatchKeys(
+  value: Record<string, unknown>,
+  allowed: Set<string>,
+  prefix: string
+): void {
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) invalid(`${prefix}.${key}`)
+  }
+}
+
 function requireSettingsPatch(value: unknown): SettingsPatch {
   if (!isRecord(value)) invalid('patch')
-  for (const key of Object.keys(value)) {
-    if (!PATCH_KEYS.has(key)) invalid(`patch.${key}`)
-  }
+  requirePatchKeys(value, PATCH_KEYS, 'patch')
   let serialized: string
   try {
     serialized = JSON.stringify(value)
@@ -106,16 +208,88 @@ function requireSettingsPatch(value: unknown): SettingsPatch {
     invalid('patch')
   }
   if (serialized.length > MAX_PATCH_BYTES) invalid('patch')
-  for (const section of ['download', 'java', 'memory', 'manualSteps'] as const) {
-    const entry = value[section]
-    if (entry !== undefined && !isRecord(entry)) invalid(`patch.${section}`)
+
+  const patch: SettingsPatch = {}
+  if (value.download !== undefined) {
+    if (!isRecord(value.download)) invalid('patch.download')
+    requirePatchKeys(value.download, DOWNLOAD_PATCH_KEYS, 'patch.download')
+    const strategy = value.download.strategy
+    if (
+      strategy !== undefined &&
+      strategy !== 'official' &&
+      strategy !== 'mirror' &&
+      strategy !== 'auto'
+    ) {
+      invalid('patch.download.strategy')
+    }
+    patch.download = { ...(strategy !== undefined ? { strategy } : {}) }
   }
-  if (value.lastInstanceId !== undefined && value.lastInstanceId !== null) {
-    if (typeof value.lastInstanceId !== 'string' || value.lastInstanceId.length > MAX_ID_LENGTH) {
+  if (value.java !== undefined) {
+    if (!isRecord(value.java)) invalid('patch.java')
+    requirePatchKeys(value.java, JAVA_PATCH_KEYS, 'patch.java')
+    const mode = value.java.mode
+    if (mode !== undefined && mode !== 'auto' && mode !== 'manual' && mode !== 'managed') {
+      invalid('patch.java.mode')
+    }
+    let path: string | undefined
+    if (value.java.path !== undefined) {
+      path = requireString(value.java.path, 'patch.java.path', MAX_PATH_LENGTH)
+      if (!isSafeJavaPathInput(path)) invalid('patch.java.path')
+    }
+    const runtimeId =
+      value.java.runtimeId === undefined
+        ? undefined
+        : requireRuntimeId(value.java.runtimeId, 'patch.java.runtimeId')
+    patch.java = {
+      ...(mode !== undefined ? { mode } : {}),
+      ...(path !== undefined ? { path } : {}),
+      ...(runtimeId !== undefined ? { runtimeId } : {})
+    }
+  }
+  if (value.memory !== undefined) {
+    if (!isRecord(value.memory)) invalid('patch.memory')
+    requirePatchKeys(value.memory, MEMORY_PATCH_KEYS, 'patch.memory')
+    const readMemory = (candidate: unknown, field: string): number | undefined => {
+      if (candidate === undefined) return undefined
+      if (
+        typeof candidate !== 'number' ||
+        !Number.isInteger(candidate) ||
+        candidate < 256 ||
+        candidate > 65536
+      ) {
+        invalid(field)
+      }
+      return candidate
+    }
+    const minMb = readMemory(value.memory.minMb, 'patch.memory.minMb')
+    const maxMb = readMemory(value.memory.maxMb, 'patch.memory.maxMb')
+    patch.memory = {
+      ...(minMb !== undefined ? { minMb } : {}),
+      ...(maxMb !== undefined ? { maxMb } : {})
+    }
+  }
+  if (value.manualSteps !== undefined) {
+    if (!isRecord(value.manualSteps)) invalid('patch.manualSteps')
+    requirePatchKeys(value.manualSteps, MANUAL_STEP_PATCH_KEYS, 'patch.manualSteps')
+    const confirmed = value.manualSteps.registrationConfirmed
+    if (confirmed !== undefined && typeof confirmed !== 'boolean') {
+      invalid('patch.manualSteps.registrationConfirmed')
+    }
+    patch.manualSteps = { ...(confirmed !== undefined ? { registrationConfirmed: confirmed } : {}) }
+  }
+  if (value.lastInstanceId !== undefined) {
+    if (value.lastInstanceId === null) {
+      patch.lastInstanceId = null
+    } else if (
+      typeof value.lastInstanceId === 'string' &&
+      UUID_PATTERN.test(value.lastInstanceId)
+    ) {
+      patch.lastInstanceId = value.lastInstanceId
+    } else {
       invalid('patch.lastInstanceId')
     }
   }
-  return value as SettingsPatch
+  return patch
 }
 
 function assertTrustedSender(event: IpcMainInvokeEvent, window: BrowserWindow | null): void {
@@ -138,7 +312,7 @@ export function registerIpc(context: IpcContext): IpcRegistration {
         assertTrustedSender(event, getWindow())
         return { ok: true, value: await handler(event, args) }
       } catch (error) {
-        return { ok: false, error: errorFromUnknown(error) }
+        return { ok: false, error: sanitizeIpcError(error) }
       }
     })
   }
@@ -164,14 +338,42 @@ export function registerIpc(context: IpcContext): IpcRegistration {
   )
   handle(IPC.authRestore, () => service.restoreSession())
   handle(IPC.authLogout, () => service.logout())
+  handle(IPC.authlibInjectorGetStatus, () => service.getAuthlibInjectorStatus())
+  handle(IPC.authlibInjectorCheckMetadata, () => service.checkAuthlibInjectorMetadata())
+  handle(IPC.authlibInjectorRepair, () => service.repairAuthlibInjector())
   handle(IPC.instancesList, () => service.listInstances())
   handle(IPC.instancesGet, (_event, [instanceId]) =>
     service.getInstance(requireUuid(instanceId, 'instanceId'))
   )
+  handle(IPC.instancesCatalogGames, () => service.listGameCatalog())
+  handle(IPC.instancesCatalogLoaders, (_event, [minecraftVersion, loader]) =>
+    service.listLoaderCatalog(requireGameVersion(minecraftVersion), requireLoaderType(loader))
+  )
+  handle(IPC.instancesCreate, (_event, [input]) =>
+    service.createInstance(requireCreateInstanceInput(input))
+  )
   handle(IPC.instancesImportLocal, () => service.importLocal(getWindow() ?? undefined))
+  handle(IPC.instancesImportLitemod, (_event, [instanceId]) =>
+    service.importLitemod(requireUuid(instanceId, 'instanceId'), getWindow() ?? undefined)
+  )
   handle(IPC.instancesInstallFeatured, () => service.installFeatured())
   handle(IPC.instancesLaunch, (_event, [instanceId]) =>
     service.launch(requireUuid(instanceId, 'instanceId'))
+  )
+  handle(IPC.instancesScanJava, (_event, [instanceId, selection]) =>
+    service.scanInstanceJava(
+      requireUuid(instanceId, 'instanceId'),
+      selection === undefined ? undefined : requireJavaSelection(selection)
+    )
+  )
+  handle(IPC.instancesSelectJava, (_event, [instanceId, selection]) =>
+    service.selectInstanceJava(
+      requireUuid(instanceId, 'instanceId'),
+      requireJavaSelection(selection)
+    )
+  )
+  handle(IPC.instancesInstallJava, (_event, [instanceId]) =>
+    service.installInstanceJava(requireUuid(instanceId, 'instanceId'))
   )
   handle(IPC.gameGetRun, () => service.getRun())
   handle(IPC.tasksList, () => service.listTasks())

@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { readdir, readFile, rename, rm, stat } from 'node:fs/promises'
-import { basename, join, relative } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import type { DownloadStrategy, ManagedJavaRuntime } from '../../shared/dto'
 import { businessError, errorFromUnknown } from '../../shared/errors'
+import { isSafePathSegment } from '../../shared/paths'
 import type { DownloadExpected, DownloaderOptions } from '../download/downloader'
 import { downloadFiles } from '../download/downloader'
 import { ensureDirectory, writeJsonAtomic } from '../fs/atomic'
 import { extractTarGzSafe, extractZipEntries, removePathRecursively } from '../fs/extract'
 import { isWithin } from '../fs/paths'
+import { withFileLock } from '../locks'
 import { probeJava, type SpawnLike } from './detect'
 
 export interface ManagedRuntimeDescriptor {
@@ -53,11 +55,58 @@ export interface InstallManagedRuntimeOptions {
   onProgress?: DownloaderOptions['onProgress']
 }
 
-export async function installManagedRuntime(
+const runtimeInstallQueues = new Map<string, Promise<unknown>>()
+
+export function runtimeInstallLockPath(downloadsRoot: string, runtimeId: string): string {
+  return join(downloadsRoot, `.runtime-install-${runtimeId}.lock`)
+}
+
+function serializeRuntimeInstall<T>(runtimeId: string, action: () => Promise<T>): Promise<T> {
+  const previous = runtimeInstallQueues.get(runtimeId) ?? Promise.resolve()
+  const next = previous.catch(() => undefined).then(action)
+  runtimeInstallQueues.set(runtimeId, next)
+  const cleanup = (): void => {
+    if (runtimeInstallQueues.get(runtimeId) === next) runtimeInstallQueues.delete(runtimeId)
+  }
+  void next.then(cleanup, cleanup)
+  return next
+}
+
+export function installManagedRuntime(
+  options: InstallManagedRuntimeOptions
+): Promise<ManagedJavaRuntime> {
+  const runtimeId = options.descriptor.id
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(runtimeId) || !isSafePathSegment(runtimeId)) {
+    return Promise.reject(
+      businessError('JAVA_INSTALL_FAILED', { context: { reason: 'runtime-id' } })
+    )
+  }
+  if (options.signal?.aborted) {
+    return Promise.reject(businessError('DOWNLOAD_CANCELLED', { context: { reason: 'signal' } }))
+  }
+  const queueKey = `${resolve(options.runtimesRoot)}\0${runtimeId}`
+  return serializeRuntimeInstall(queueKey, () => {
+    // A queued install may receive its cancellation while waiting behind a
+    // previous install of the same runtime.
+    if (options.signal?.aborted) {
+      throw businessError('DOWNLOAD_CANCELLED', { context: { reason: 'signal' } })
+    }
+    // The in-process queue only covers this launcher instance; runtimes are
+    // shared on disk, so a second process must not extract or replace the
+    // same runtime directory concurrently.
+    return withFileLock(
+      runtimeInstallLockPath(options.downloadsRoot, runtimeId),
+      () => installManagedRuntimeOnce(options),
+      { purpose: 'java-runtime-install', staleAfterMs: 30 * 60 * 1000 }
+    )
+  })
+}
+
+async function installManagedRuntimeOnce(
   options: InstallManagedRuntimeOptions
 ): Promise<ManagedJavaRuntime> {
   const { descriptor } = options
-  if (!/^[A-Za-z0-9._-]{1,80}$/.test(descriptor.id)) {
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(descriptor.id) || !isSafePathSegment(descriptor.id)) {
     throw businessError('JAVA_INSTALL_FAILED', { context: { reason: 'runtime-id' } })
   }
   if (

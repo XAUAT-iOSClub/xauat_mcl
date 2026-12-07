@@ -20,9 +20,12 @@ import {
   AdoptiumRuntimeProvider,
   installManagedRuntime,
   normalizeAdoptiumResponse,
+  runtimeInstallLockPath,
   type ManagedRuntimeDescriptor
 } from '../src/core/java/runtime'
+import { acquireFileLock } from '../src/core/locks'
 import type { BusinessError } from '../src/shared/errors'
+import { isJavaExecutablePath, isSafeJavaPathInput } from '../src/shared/paths'
 
 async function captureAsyncBusinessError(promise: Promise<unknown>): Promise<BusinessError> {
   try {
@@ -129,6 +132,17 @@ describe('resolveJavaExecutable', () => {
     // A directory itself is not executable java; only regular files count.
     await expect(resolveJavaExecutable(home)).resolves.toBe(homeBinary)
     await expect(resolveJavaExecutable(homeBinary)).resolves.toBe(homeBinary)
+  })
+
+  it('rejects UNC shares while keeping absolute JDK roots valid', async () => {
+    await expect(resolveJavaExecutable('\\\\server\\share\\bin\\java')).resolves.toBeUndefined()
+    await expect(resolveJavaExecutable('//server/share/jdk')).resolves.toBeUndefined()
+
+    expect(isJavaExecutablePath('\\\\server\\share\\java')).toBe(false)
+    expect(isJavaExecutablePath('//server/share/java.exe')).toBe(false)
+    expect(isSafeJavaPathInput('\\\\server\\share\\jdk')).toBe(false)
+    expect(isSafeJavaPathInput('//server/share/jdk')).toBe(false)
+    expect(isSafeJavaPathInput(join(tempDir, 'jdk-home'))).toBe(true)
   })
 })
 
@@ -774,29 +788,90 @@ describe('installManagedRuntime', () => {
     }
   })
 
-  it('rejects unsafe runtime ids and descriptors without an official download', async () => {
-    const unsafe = await captureAsyncBusinessError(
+  it('refuses to install while another process holds the runtime install lock', async () => {
+    const descriptor = makeDescriptor({
+      id: 'temurin-8137-arm64',
+      version: '8137.0.0',
+      major: 8137,
+      arch: 'arm64',
+      archiveName: 'OpenJDK8137-jdk.zip',
+      archiveType: 'zip',
+      url: 'http://127.0.0.1:1/none',
+      payload: Buffer.alloc(0)
+    })
+    const external = await acquireFileLock(runtimeInstallLockPath(downloadsRoot, descriptor.id), {
+      purpose: 'test-other-process'
+    })
+    try {
+      const error = await captureAsyncBusinessError(
+        installManagedRuntime({
+          runtimesRoot,
+          downloadsRoot,
+          descriptor,
+          strategy: 'official'
+        })
+      )
+      expect(error.code).toBe('LOCKED')
+      expect(await readdir(runtimesRoot).catch(() => [])).toEqual([])
+    } finally {
+      await external.release()
+    }
+  })
+
+  it('rejects an already-aborted signal before creating the runtime directory', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const descriptor = makeDescriptor({
+      id: 'temurin-8137-arm64',
+      version: '8137.0.0',
+      major: 8137,
+      arch: 'arm64',
+      archiveName: 'OpenJDK8137-jdk.zip',
+      archiveType: 'zip',
+      url: 'http://127.0.0.1:1/none',
+      payload: Buffer.alloc(0)
+    })
+
+    const error = await captureAsyncBusinessError(
       installManagedRuntime({
         runtimesRoot,
         downloadsRoot,
-        descriptor: {
-          ...makeDescriptor({
-            id: 'unsafe/id',
-            version: '8137.0.0',
-            major: 8137,
-            arch: 'arm64',
-            archiveName: 'jdk.zip',
-            archiveType: 'zip',
-            url: 'http://127.0.0.1:1/none',
-            payload: Buffer.alloc(0)
-          }),
-          id: 'unsafe/id'
-        },
-        strategy: 'official'
+        descriptor,
+        strategy: 'official',
+        signal: controller.signal
       })
     )
-    expect(unsafe.code).toBe('JAVA_INSTALL_FAILED')
-    expect(unsafe.context).toMatchObject({ reason: 'runtime-id' })
+    expect(error.code).toBe('DOWNLOAD_CANCELLED')
+    expect(error.context).toMatchObject({ reason: 'signal' })
+    expect(await readdir(runtimesRoot).catch(() => [])).toEqual([])
+  })
+
+  it('rejects unsafe runtime ids and descriptors without an official download', async () => {
+    for (const id of ['unsafe/id', '.', '..']) {
+      const unsafe = await captureAsyncBusinessError(
+        installManagedRuntime({
+          runtimesRoot,
+          downloadsRoot,
+          descriptor: {
+            ...makeDescriptor({
+              id: 'temurin-8137-arm64',
+              version: '8137.0.0',
+              major: 8137,
+              arch: 'arm64',
+              archiveName: 'jdk.zip',
+              archiveType: 'zip',
+              url: 'http://127.0.0.1:1/none',
+              payload: Buffer.alloc(0)
+            }),
+            id
+          },
+          strategy: 'official'
+        })
+      )
+      expect(unsafe.code).toBe('JAVA_INSTALL_FAILED')
+      expect(unsafe.context).toMatchObject({ reason: 'runtime-id' })
+    }
+    expect(await readdir(runtimesRoot).catch(() => [])).toEqual([])
 
     const unsafeArchive = await captureAsyncBusinessError(
       installManagedRuntime({

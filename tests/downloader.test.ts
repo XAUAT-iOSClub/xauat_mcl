@@ -317,6 +317,52 @@ describe('downloadFiles', () => {
     expect(await readdir(cacheRoot)).toEqual(['shared.bin'])
   })
 
+  it('materializes two distinct cache entries to one destination without truncation', async () => {
+    const firstData = syntheticBytes(4096, 3)
+    const secondData = syntheticBytes(4096, 9)
+    const firstRoot = join(workDir, 'cache-a')
+    const secondRoot = join(workDir, 'cache-b')
+    await mkdir(firstRoot, { recursive: true })
+    await mkdir(secondRoot, { recursive: true })
+    await writeFile(join(firstRoot, 'entry'), firstData)
+    await writeFile(join(secondRoot, 'entry'), secondData)
+    const destination = join(workDir, 'shared', 'artifact.bin')
+
+    const [first, second] = await Promise.all([
+      downloadFiles(
+        [
+          makeRequest({
+            id: 'first',
+            destination,
+            cache: { root: firstRoot, key: 'entry' },
+            expected: { size: firstData.length, sha256: sha256(firstData) }
+          })
+        ],
+        makeOptions()
+      ),
+      downloadFiles(
+        [
+          makeRequest({
+            id: 'second',
+            destination,
+            cache: { root: secondRoot, key: 'entry' },
+            expected: { size: secondData.length, sha256: sha256(secondData) }
+          })
+        ],
+        makeOptions()
+      )
+    ])
+
+    expect(first[0]).toMatchObject({ id: 'first', source: 'cache' })
+    expect(second[0]).toMatchObject({ id: 'second', source: 'cache' })
+    const materialized = await readFile(destination)
+    expect(materialized.equals(firstData) || materialized.equals(secondData)).toBe(true)
+    const leftovers = (await readdir(join(workDir, 'shared'))).filter((name) =>
+      name.includes('.materialize')
+    )
+    expect(leftovers).toEqual([])
+  })
+
   it('rejects cache keys containing path separators', async () => {
     await expect(
       downloadFiles(
@@ -772,5 +818,47 @@ describe('downloadFiles', () => {
       )
     ).rejects.toMatchObject({ code: 'DOWNLOAD_CANCELLED' })
     expect(server.requests).toHaveLength(0)
+  })
+
+  it('rechecks the destination after waiting in the shared download queue', async () => {
+    const data = syntheticBytes(4096)
+    const expected = { size: data.length, sha256: sha256(data) }
+    const destination = join(workDir, 'shared.bin')
+    let calls = 0
+    let release!: () => void
+    const gate = new Promise<void>((resolveGate) => {
+      release = resolveGate
+    })
+    const fetchImpl = (async () => {
+      calls += 1
+      await gate
+      return new Response(new Uint8Array(data), {
+        status: 200,
+        headers: { 'Content-Length': String(data.length) }
+      })
+    }) as typeof fetch
+
+    const first = downloadFiles(
+      [makeRequest({ id: 'first', destination, expected })],
+      makeOptions({ fetchImpl })
+    )
+    const second = downloadFiles(
+      [makeRequest({ id: 'second', destination, expected })],
+      makeOptions({ fetchImpl })
+    )
+    for (let attempt = 0; attempt < 100 && calls === 0; attempt += 1) {
+      await new Promise((resolveTick) => setTimeout(resolveTick, 5))
+    }
+    expect(calls).toBe(1)
+    // Both requests share the same temporary path, so the second one is waiting
+    // on the queue while the first fetch is still blocked on the gate.
+    await new Promise((resolveTick) => setTimeout(resolveTick, 50))
+    release()
+
+    const [firstOutcomes, secondOutcomes] = await Promise.all([first, second])
+    expect(calls).toBe(1)
+    expect(firstOutcomes[0]?.source).toBe('official')
+    expect(secondOutcomes[0]).toEqual({ id: 'second', source: 'cache', bytes: data.length })
+    expect((await readFile(destination)).equals(data)).toBe(true)
   })
 })

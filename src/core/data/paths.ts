@@ -45,6 +45,27 @@ export function instanceLockPath(paths: DataPaths, instanceId: string): string {
   return join(paths.locksDir, `instance-${instanceId}.lock`)
 }
 
+/**
+ * Short-lived cross-process lock for instance.json writes. It is separate from
+ * instanceLockPath because a game-launch lock legitimately lives for the whole
+ * session and must not block record maintenance.
+ */
+export function instanceRecordLockPath(paths: DataPaths, instanceId: string): string {
+  return join(paths.locksDir, `instance-record-${instanceId}.lock`)
+}
+
+export function loaderInstallLockPath(
+  paths: DataPaths,
+  loaderType: string,
+  minecraftVersion: string,
+  loaderVersion: string
+): string {
+  const key = [loaderType, minecraftVersion, loaderVersion]
+    .map((part) => part.replace(/[^A-Za-z0-9._+-]/g, '_'))
+    .join('-')
+  return join(paths.locksDir, `loader-${key}.lock`)
+}
+
 export function taskFilePath(paths: DataPaths, taskId: string): string {
   return join(paths.tasksDir, `${taskId}.json`)
 }

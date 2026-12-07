@@ -120,6 +120,7 @@ export async function readZipEntryText(
         return
       }
       const chunks: Buffer[] = []
+      let total = 0
       zip.openReadStream(entry, (error, stream) => {
         if (error || !stream) {
           settled = true
@@ -127,13 +128,26 @@ export async function readZipEntryText(
           reject(businessError('PACK_INVALID', { context: { entry: entryName } }))
           return
         }
-        stream.on('data', (chunk: Buffer) => chunks.push(chunk))
+        stream.on('data', (chunk: Buffer) => {
+          if (settled) return
+          total += chunk.length
+          if (total > maxBytes) {
+            settled = true
+            stream.destroy()
+            zip.close()
+            reject(businessError('PACK_LIMIT_EXCEEDED', { context: { entry: entryName } }))
+            return
+          }
+          chunks.push(chunk)
+        })
         stream.on('end', () => {
+          if (settled) return
           settled = true
           zip.close()
           resolve(Buffer.concat(chunks).toString('utf8'))
         })
         stream.on('error', (streamError) => {
+          if (settled) return
           settled = true
           zip.close()
           reject(zipBusinessError(streamError))
@@ -317,9 +331,11 @@ export async function readZipEntryBuffer(
           return
         }
         stream.on('data', (chunk: Buffer) => {
+          if (settled) return
           total += chunk.length
           if (total > maxBytes) {
             settled = true
+            stream.destroy()
             zip.close()
             reject(businessError('PACK_LIMIT_EXCEEDED', { context: { entry: entryName } }))
             return
@@ -327,11 +343,13 @@ export async function readZipEntryBuffer(
           chunks.push(chunk)
         })
         stream.on('end', () => {
+          if (settled) return
           settled = true
           zip.close()
           resolve(Buffer.concat(chunks))
         })
         stream.on('error', (streamError) => {
+          if (settled) return
           settled = true
           zip.close()
           reject(zipBusinessError(streamError))

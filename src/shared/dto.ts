@@ -2,6 +2,23 @@ import type { BusinessError } from './errors'
 
 export type DownloadStrategy = 'official' | 'mirror' | 'auto'
 export type JavaSelectionMode = 'auto' | 'manual' | 'managed'
+export type LoaderType = 'fabric' | 'forge' | 'neoforge' | 'quilt' | 'liteloader'
+
+export const LOADER_TYPES: readonly LoaderType[] = [
+  'fabric',
+  'forge',
+  'neoforge',
+  'quilt',
+  'liteloader'
+]
+
+export const LOADER_LABELS: Record<LoaderType, string> = {
+  fabric: 'Fabric',
+  forge: 'Forge',
+  neoforge: 'NeoForge',
+  quilt: 'Quilt',
+  liteloader: 'LiteLoader'
+}
 
 export interface Settings {
   schemaVersion: 1
@@ -99,22 +116,36 @@ export type PackSource =
   | { kind: 'local'; fileName: string; sha256: string }
   | { kind: 'featured'; packVersion: string; sha256: string }
 
+export type InstanceSource = PackSource | { kind: 'manual' }
+
+export interface InstanceLoader {
+  type: LoaderType
+  version: string
+  /** Actual version directory installed by the loader adapter. */
+  versionId: string
+}
+
 export interface InstanceRecord {
-  schemaVersion: 1
+  schemaVersion: 2
   id: string
   name: string
   directory: string
   minecraftVersion: string
-  loader: {
-    type: 'fabric'
-    version: string
-  }
+  loader: InstanceLoader
   java: {
     mode: JavaSelectionMode
     path?: string
     runtimeId?: string
   }
-  source: PackSource
+  /**
+   * Java major resolved from game/loader metadata or the verified version rules.
+   * Absent for legacy records whose metadata did not establish it; launch must
+   * then resolve it explicitly instead of guessing.
+   */
+  runtimeJavaMajor?: number
+  /** Java major required to run the loader installer/processors, when applicable. */
+  installerJavaMajor?: number
+  source: InstanceSource
   installedAt: string
   installTaskId: string
   modCount: number
@@ -125,7 +156,55 @@ export interface InstanceSummary extends InstanceRecord {
   issue?: BusinessError
 }
 
-export type TaskType = 'install-local' | 'install-featured' | 'java-install'
+export interface GameVersionInfo {
+  id: string
+  type: string
+}
+
+export interface LoaderVersionInfo {
+  version: string
+  gameVersion?: string
+  stable?: boolean
+}
+
+export interface LoaderCatalog {
+  game: GameVersionInfo
+  loader: LoaderType
+  versions: LoaderVersionInfo[]
+}
+
+export interface CreateInstanceInput {
+  name?: string
+  minecraftVersion: string
+  loader: LoaderType
+  loaderVersion: string
+  java: {
+    mode: JavaSelectionMode
+    path?: string
+    runtimeId?: string
+  }
+}
+
+export type InjectorState = 'not-configured' | 'missing' | 'ready' | 'error'
+
+export interface AuthlibInjectorStatus {
+  state: InjectorState
+  configuredVersion?: string
+  installedVersion?: string
+  installedSha256?: string
+  source?: 'official' | 'mirror' | 'cache'
+  updateAvailable?: {
+    version: string
+    buildNumber?: number
+    url: string
+    sha256: string
+  }
+  /** Remote metadata contradicts the pinned artifact; it is ignored for activation. */
+  metadataIssue?: BusinessError
+  error?: BusinessError
+}
+
+export type TaskType = 'install-local' | 'install-featured' | 'create-instance' | 'java-install'
 export type TaskStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 export type TaskStage =
   'queued' | 'resolving' | 'downloading' | 'verifying' | 'installing' | 'committing' | 'done'

@@ -1,8 +1,28 @@
+import type { LoaderType } from '../../shared/dto'
 import { businessError } from '../../shared/errors'
 import { DEFAULT_ZIP_LIMITS, listZipEntries, readZipEntryText } from '../fs/extract'
 import { normalizePackPath } from '../fs/paths'
 
 export type EnvironmentSupport = 'required' | 'optional' | 'unsupported'
+
+export type MrpackLoaderType = Exclude<LoaderType, 'liteloader'>
+
+const LOADER_DEPENDENCIES: Record<string, MrpackLoaderType> = {
+  'fabric-loader': 'fabric',
+  forge: 'forge',
+  neoforge: 'neoforge',
+  'quilt-loader': 'quilt'
+}
+
+const KNOWN_DEPENDENCIES = new Set(['minecraft', ...Object.keys(LOADER_DEPENDENCIES)])
+
+export interface MrpackDependencies {
+  minecraft: string
+  'fabric-loader'?: string
+  forge?: string
+  neoforge?: string
+  'quilt-loader'?: string
+}
 
 export interface MrpackFile {
   path: string
@@ -25,9 +45,11 @@ export interface MrpackIndex {
   name: string
   summary?: string
   files: MrpackFile[]
-  dependencies: {
-    minecraft: string
-    'fabric-loader': string
+  dependencies: MrpackDependencies
+  /** Normalized single-loader selection from the standard dependency fields. */
+  loader: {
+    type: MrpackLoaderType
+    version: string
   }
 }
 
@@ -135,32 +157,59 @@ export function parseMrpackIndex(raw: unknown): MrpackIndex {
     throw businessError('PACK_UNSUPPORTED', { message: '整合包目标游戏不是 Minecraft。' })
   }
   const dependencies = raw.dependencies
-  if (
-    !isRecord(dependencies) ||
-    typeof dependencies.minecraft !== 'string' ||
-    dependencies.minecraft.length === 0 ||
-    typeof dependencies['fabric-loader'] !== 'string' ||
-    dependencies['fabric-loader'].length === 0
-  ) {
+  if (!isRecord(dependencies)) {
     throw businessError('PACK_UNSUPPORTED', {
-      message: '整合包必须锁定 Minecraft 与 Fabric Loader。'
+      message: '整合包缺少依赖声明。',
+      context: { reason: 'missing-dependencies' }
     })
   }
-  if (
-    !/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(dependencies.minecraft) ||
-    !/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(dependencies['fabric-loader'])
-  ) {
-    throw businessError('PACK_INVALID', {
-      message: '整合包的游戏或加载器版本格式无效。'
-    })
-  }
-  for (const loader of ['forge', 'neoforge', 'quilt', 'liteloader']) {
-    if (typeof dependencies[loader] === 'string' && dependencies[loader]) {
+  for (const name of Object.keys(dependencies)) {
+    if (!KNOWN_DEPENDENCIES.has(name)) {
       throw businessError('PACK_UNSUPPORTED', {
-        message: '暂不支持该整合包使用的加载器。',
-        context: { loader }
+        message: `整合包依赖 ${name} 不受支持。`,
+        context: { dependency: name }
       })
     }
+  }
+  if (typeof dependencies.minecraft !== 'string' || dependencies.minecraft.length === 0) {
+    throw businessError('PACK_UNSUPPORTED', {
+      message: '整合包必须锁定 Minecraft 版本。',
+      context: { reason: 'missing-minecraft' }
+    })
+  }
+  const versionPattern = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/
+  if (!versionPattern.test(dependencies.minecraft)) {
+    throw businessError('PACK_INVALID', {
+      message: '整合包的游戏版本格式无效。',
+      context: { field: 'dependencies.minecraft' }
+    })
+  }
+  const declaredLoaders = Object.keys(LOADER_DEPENDENCIES).filter(
+    (field) => dependencies[field] !== undefined
+  )
+  if (declaredLoaders.length === 0) {
+    throw businessError('PACK_UNSUPPORTED', {
+      message: '整合包必须锁定一个受支持的加载器。',
+      context: { reason: 'missing-loader' }
+    })
+  }
+  if (declaredLoaders.length > 1) {
+    throw businessError('PACK_UNSUPPORTED', {
+      message: '整合包同时声明了多个加载器，无法确定安装方式。',
+      context: { reason: 'conflicting-loaders', loaders: declaredLoaders.join(',') }
+    })
+  }
+  const loaderField = declaredLoaders[0]
+  const loaderVersion = dependencies[loaderField]
+  if (typeof loaderVersion !== 'string' || !versionPattern.test(loaderVersion)) {
+    throw businessError('PACK_INVALID', {
+      message: '整合包的加载器版本格式无效。',
+      context: { field: `dependencies.${loaderField}` }
+    })
+  }
+  const normalizedDependencies: MrpackDependencies = { minecraft: dependencies.minecraft }
+  for (const field of declaredLoaders) {
+    normalizedDependencies[field as keyof MrpackDependencies] = loaderVersion
   }
   if (!Array.isArray(raw.files)) {
     throw businessError('PACK_INVALID', { message: '整合包文件清单无效。' })
@@ -221,10 +270,8 @@ export function parseMrpackIndex(raw: unknown): MrpackIndex {
     name: requireString(raw.name, 'name', 120),
     ...(typeof raw.summary === 'string' ? { summary: raw.summary.slice(0, 500) } : {}),
     files,
-    dependencies: {
-      minecraft: dependencies.minecraft,
-      'fabric-loader': dependencies['fabric-loader']
-    }
+    dependencies: normalizedDependencies,
+    loader: { type: LOADER_DEPENDENCIES[loaderField], version: loaderVersion }
   }
 }
 
@@ -334,44 +381,224 @@ export function findPathConflicts(index: MrpackIndex, overrides: OverrideInspect
   return conflicts
 }
 
-export async function verifyFabricModIds(
+interface ModMetadataFormat {
+  file: string
+  parse(content: string): string[]
+}
+
+function metadataInvalid(file: string, path: string): never {
+  throw businessError('PACK_INVALID', {
+    message: `Mod 的 ${file} 格式无效。`,
+    context: { path, metadata: file }
+  })
+}
+
+function parseJsonIds(
+  content: string,
+  file: string,
+  path: string,
+  readIds: (metadata: unknown) => string[]
+): string[] {
+  let metadata: unknown
+  try {
+    metadata = JSON.parse(content)
+  } catch {
+    metadataInvalid(file, path)
+  }
+  const ids = readIds(metadata)
+  if (ids.length === 0) metadataInvalid(file, path)
+  return ids
+}
+
+function readLegacyForgeIds(metadata: unknown): string[] {
+  const entries = Array.isArray(metadata)
+    ? metadata
+    : isRecord(metadata) && Array.isArray(metadata.modList)
+      ? metadata.modList
+      : []
+  return entries
+    .map((entry) => (isRecord(entry) && typeof entry.modid === 'string' ? entry.modid : undefined))
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+}
+
+type TomlMultiline = '"""' | "'''" | undefined
+
+function findMultilineClose(line: string, delimiter: string, start: number): number {
+  for (let index = start; index <= line.length - delimiter.length; index += 1) {
+    if (delimiter === '"""' && line[index] === '\\') {
+      index += 1
+      continue
+    }
+    if (line.startsWith(delimiter, index)) return index
+  }
+  return -1
+}
+
+/**
+ * Strips a TOML comment while respecting single-line strings and carries any
+ * open multi-line string across lines, so section-looking text inside a
+ * `'''...'''` description cannot be mistaken for real structure.
+ */
+function stripTomlLine(line: string, open: TomlMultiline): { text: string; open: TomlMultiline } {
+  let index = 0
+  const delimiter = open
+  if (delimiter) {
+    const close = findMultilineClose(line, delimiter, 0)
+    if (close === -1) return { text: '', open: delimiter }
+    index = close + delimiter.length
+  }
+  let quote: '"' | "'" | undefined
+  let text = ''
+  for (; index < line.length; index += 1) {
+    const char = line[index]
+    if (quote) {
+      text += char
+      if (quote === '"' && char === '\\' && index + 1 < line.length) {
+        index += 1
+        text += line[index]
+      } else if (char === quote) {
+        quote = undefined
+      }
+      continue
+    }
+    if (line.startsWith('"""', index) || line.startsWith("'''", index)) {
+      const multiline = line.startsWith('"""', index) ? '"""' : "'''"
+      const close = findMultilineClose(line, multiline, index + 3)
+      if (close === -1) return { text, open: multiline }
+      text += line.slice(index, close + multiline.length)
+      index = close + multiline.length - 1
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      text += char
+      continue
+    }
+    if (char === '#') break
+    text += char
+  }
+  return { text, open: undefined }
+}
+
+function readTomlModIds(content: string): string[] {
+  const ids: string[] = []
+  let inModsSection = false
+  let multiline: TomlMultiline
+  for (const rawLine of content.split(/\r?\n/)) {
+    const stripped = stripTomlLine(rawLine, multiline)
+    multiline = stripped.open
+    const line = stripped.text.trim()
+    if (line.length === 0) continue
+    const section = /^\[\[?\s*([^\]]+?)\s*\]\]?$/.exec(line)
+    if (section) {
+      inModsSection = /^\[\[/.test(line) && section[1]?.trim() === 'mods'
+      continue
+    }
+    if (!inModsSection) continue
+    const match = /^modId\s*=\s*(?:"((?:\\.|[^"\\])*)"|'([^']*)')\s*$/.exec(line)
+    const id = match?.[1] ?? match?.[2]
+    if (id && id.length > 0) ids.push(id)
+  }
+  return [...new Set(ids)]
+}
+
+const MOD_METADATA: ModMetadataFormat[] = [
+  {
+    file: 'fabric.mod.json',
+    parse: (content) =>
+      parseJsonIds(content, 'fabric.mod.json', '', (metadata) =>
+        isRecord(metadata) && typeof metadata.id === 'string' && metadata.id.length > 0
+          ? [metadata.id]
+          : []
+      )
+  },
+  {
+    file: 'quilt.mod.json',
+    parse: (content) =>
+      parseJsonIds(content, 'quilt.mod.json', '', (metadata) =>
+        isRecord(metadata) &&
+        isRecord(metadata.quilt_loader) &&
+        typeof metadata.quilt_loader.id === 'string' &&
+        metadata.quilt_loader.id.length > 0
+          ? [metadata.quilt_loader.id]
+          : []
+      )
+  },
+  {
+    file: 'META-INF/mods.toml',
+    parse: (content) => {
+      const ids = readTomlModIds(content)
+      if (ids.length === 0) metadataInvalid('META-INF/mods.toml', '')
+      return ids
+    }
+  },
+  {
+    file: 'META-INF/neoforge.mods.toml',
+    parse: (content) => {
+      const ids = readTomlModIds(content)
+      if (ids.length === 0) metadataInvalid('META-INF/neoforge.mods.toml', '')
+      return ids
+    }
+  },
+  {
+    file: 'mcmod.info',
+    parse: (content) => parseJsonIds(content, 'mcmod.info', '', readLegacyForgeIds)
+  },
+  {
+    file: 'litemod.json',
+    parse: (content) =>
+      parseJsonIds(content, 'litemod.json', '', (metadata) =>
+        isRecord(metadata) && typeof metadata.name === 'string' && metadata.name.length > 0
+          ? [metadata.name]
+          : []
+      )
+  }
+]
+
+export async function verifyModIds(
   modJarPaths: ReadonlyArray<{ path: string; absolutePath: string }>
 ): Promise<Map<string, string>> {
   const ids = new Map<string, string>()
   const seen = new Map<string, string>()
   for (const jar of modJarPaths) {
-    let content: string
+    let entries: Awaited<ReturnType<typeof listZipEntries>>
     try {
-      const entries = await listZipEntries(jar.absolutePath)
-      const metadata = entries.find((entry) => entry.name === 'fabric.mod.json')
-      if (!metadata) continue
-      content = await readZipEntryText(jar.absolutePath, 'fabric.mod.json', 4 * 1024 * 1024)
+      entries = await listZipEntries(jar.absolutePath)
     } catch {
       throw businessError('PACK_INVALID', {
         message: '整合包中的 Mod 文件无法读取。',
         context: { path: jar.path }
       })
     }
-    let metadata: unknown
-    try {
-      metadata = JSON.parse(content)
-    } catch {
-      throw businessError('PACK_INVALID', {
-        message: 'Mod 的 fabric.mod.json 格式无效。',
-        context: { path: jar.path }
-      })
+    for (const format of MOD_METADATA) {
+      if (!entries.some((entry) => entry.name === format.file)) continue
+      let content: string
+      try {
+        content = await readZipEntryText(jar.absolutePath, format.file, 4 * 1024 * 1024)
+      } catch {
+        throw businessError('PACK_INVALID', {
+          message: '整合包中的 Mod 文件无法读取。',
+          context: { path: jar.path, metadata: format.file }
+        })
+      }
+      let formatIds: string[]
+      try {
+        formatIds = format.parse(content)
+      } catch {
+        metadataInvalid(format.file, jar.path)
+      }
+      for (const id of formatIds) {
+        const previous = seen.get(id)
+        if (previous && previous !== jar.path) {
+          throw businessError('PACK_DUPLICATE_MOD', {
+            message: `整合包包含重复的 Mod ID：${id}。`,
+            context: { modId: id, first: previous, second: jar.path }
+          })
+        }
+        seen.set(id, jar.path)
+        ids.set(id, jar.path)
+      }
     }
-    const id = isRecord(metadata) && typeof metadata.id === 'string' ? metadata.id : undefined
-    if (!id) continue
-    const previous = seen.get(id)
-    if (previous) {
-      throw businessError('PACK_DUPLICATE_MOD', {
-        message: `整合包包含重复的 Mod ID：${id}。`,
-        context: { modId: id, first: previous, second: jar.path }
-      })
-    }
-    seen.set(id, jar.path)
-    ids.set(id, jar.path)
   }
   return ids
 }

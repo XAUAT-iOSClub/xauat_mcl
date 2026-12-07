@@ -15,6 +15,8 @@ import { normalizeArch, type SpawnLike } from '../src/core/java/detect'
 import type { BusinessError } from '../src/shared/errors'
 import type { InstanceRecord } from '../src/shared/dto'
 
+const launchOptions = vi.hoisted(() => [] as Array<Record<string, unknown>>)
+
 // This double isolates GameService orchestration (state, output, locks) from the real
 // @xmcl/core. Real package loading, inherited version resolution and argument generation
 // are covered against the unmocked package in tests/provision.test.ts.
@@ -54,7 +56,9 @@ vi.mock('@xmcl/core', async () => {
       minecraftVersion: root.id,
       mainClass: child.mainClass ?? root.mainClass,
       assets: root.assets,
-      javaVersion: root.javaVersion ?? child.javaVersion,
+      // Mirrors @xmcl/core: missing metadata defaults to the legacy Java 8
+      // runtime. Callers must not treat this fallback as explicit metadata.
+      javaVersion: root.javaVersion ?? child.javaVersion ?? { majorVersion: 8 },
       libraries,
       downloads: root.downloads ?? {},
       arguments: { jvm: [], game: [] }
@@ -62,6 +66,7 @@ vi.mock('@xmcl/core', async () => {
   }
 
   async function launch(options: Record<string, unknown>): Promise<unknown> {
+    launchOptions.push(options)
     const version = options.version as { mainClass: string }
     const spawn = options.spawn as (
       command: string,
@@ -142,8 +147,21 @@ class FakeChild extends EventEmitter {
     this.stdout.emit('data', Buffer.from(text))
   }
 
-  exit(code: number | null, signal: NodeJS.Signals | null = null): void {
+  pushStderr(text: string): void {
+    this.stderr.emit('data', Buffer.from(text))
+  }
+
+  exit(
+    code: number | null,
+    signal: NodeJS.Signals | null = null,
+    options: { deferClose?: boolean } = {}
+  ): void {
     this.emit('exit', code, signal)
+    if (!options.deferClose) this.close(code, signal)
+  }
+
+  close(code: number | null = null, signal: NodeJS.Signals | null = null): void {
+    this.emit('close', code, signal)
   }
 
   fail(error: Error): void {
@@ -176,6 +194,12 @@ interface LayoutOptions {
   withVersionFiles?: boolean
   withClientJar?: boolean
   withLibrary?: boolean
+  minecraftVersion?: string
+  loaderVersionId?: string
+  /** Parent version JSON java major; null removes the field entirely. */
+  metadataJavaMajor?: number | null
+  /** Recorded runtime Java major; null omits it from the record. */
+  recordedJavaMajor?: number | null
 }
 
 interface Layout {
@@ -184,15 +208,20 @@ interface Layout {
   record: InstanceRecord
 }
 
-function instanceRecord(): InstanceRecord {
+function instanceRecord(
+  minecraftVersion = MINECRAFT_VERSION,
+  loaderVersionId = FABRIC_VERSION_ID,
+  runtimeJavaMajor: number | null = REQUIRED_JAVA_MAJOR
+): InstanceRecord {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: INSTANCE_ID,
     name: '测试实例',
     directory: INSTANCE_ID,
-    minecraftVersion: MINECRAFT_VERSION,
-    loader: { type: 'fabric', version: LOADER_VERSION },
+    minecraftVersion,
+    loader: { type: 'fabric', version: LOADER_VERSION, versionId: loaderVersionId },
     java: { mode: 'auto' },
+    ...(runtimeJavaMajor !== null ? { runtimeJavaMajor } : {}),
     source: { kind: 'featured', packVersion: '8.1.0', sha256: 'a'.repeat(64) },
     installedAt: '2026-01-02T03:04:05.000Z',
     installTaskId: 'install-task-1',
@@ -200,18 +229,23 @@ function instanceRecord(): InstanceRecord {
   }
 }
 
-function parentVersionJson(): Record<string, unknown> {
+function parentVersionJson(
+  minecraftVersion: string,
+  metadataJavaMajor: number | null
+): Record<string, unknown> {
   return {
-    id: MINECRAFT_VERSION,
+    id: minecraftVersion,
     type: 'release',
     mainClass: 'net.minecraft.client.main.Main',
-    assets: MINECRAFT_VERSION,
+    assets: minecraftVersion,
     assetIndex: {
-      id: MINECRAFT_VERSION,
-      url: `https://piston-meta.invalid/${MINECRAFT_VERSION}.json`,
+      id: minecraftVersion,
+      url: `https://piston-meta.invalid/${minecraftVersion}.json`,
       sha1: 'b'.repeat(40)
     },
-    javaVersion: { majorVersion: REQUIRED_JAVA_MAJOR, component: 'java-runtime-delta' },
+    ...(metadataJavaMajor !== null
+      ? { javaVersion: { majorVersion: metadataJavaMajor, component: 'java-runtime-delta' } }
+      : {}),
     arguments: {
       game: ['--username', '${auth_player_name}', '--version', '${version_name}'],
       jvm: ['-Djava.library.path=${natives_directory}', '-cp', '${classpath}']
@@ -220,10 +254,10 @@ function parentVersionJson(): Record<string, unknown> {
   }
 }
 
-function fabricVersionJson(): Record<string, unknown> {
+function fabricVersionJson(minecraftVersion: string, versionId: string): Record<string, unknown> {
   return {
-    id: FABRIC_VERSION_ID,
-    inheritsFrom: MINECRAFT_VERSION,
+    id: versionId,
+    inheritsFrom: minecraftVersion,
     mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
     libraries: [
       {
@@ -240,12 +274,16 @@ async function createLayout(options: LayoutOptions = {}): Promise<Layout> {
     withMinecraftDir = true,
     withVersionFiles = true,
     withClientJar = true,
-    withLibrary = true
+    withLibrary = true,
+    minecraftVersion = MINECRAFT_VERSION,
+    loaderVersionId = FABRIC_VERSION_ID,
+    metadataJavaMajor = REQUIRED_JAVA_MAJOR,
+    recordedJavaMajor = REQUIRED_JAVA_MAJOR
   } = options
   const root = await mkdtemp(join(tmpdir(), 'xauatmcl-launch-'))
   tempRoots.push(root)
   const paths = createDataPaths(root)
-  const record = instanceRecord()
+  const record = instanceRecord(minecraftVersion, loaderVersionId, recordedJavaMajor)
 
   const instanceDir = instancePath(paths, record.id)
   if (withInstanceJson) {
@@ -256,25 +294,25 @@ async function createLayout(options: LayoutOptions = {}): Promise<Layout> {
     await mkdir(instanceMinecraftPath(paths, record.id), { recursive: true })
   }
 
-  const minecraftVersionDir = join(paths.gameDir, 'versions', MINECRAFT_VERSION)
-  const fabricVersionDir = join(paths.gameDir, 'versions', FABRIC_VERSION_ID)
+  const minecraftVersionDir = join(paths.gameDir, 'versions', minecraftVersion)
+  const fabricVersionDir = join(paths.gameDir, 'versions', loaderVersionId)
   if (withVersionFiles) {
     await mkdir(minecraftVersionDir, { recursive: true })
     await writeFile(
-      join(minecraftVersionDir, `${MINECRAFT_VERSION}.json`),
-      JSON.stringify(parentVersionJson()),
+      join(minecraftVersionDir, `${minecraftVersion}.json`),
+      JSON.stringify(parentVersionJson(minecraftVersion, metadataJavaMajor)),
       'utf8'
     )
     await mkdir(fabricVersionDir, { recursive: true })
     await writeFile(
-      join(fabricVersionDir, `${FABRIC_VERSION_ID}.json`),
-      JSON.stringify(fabricVersionJson()),
+      join(fabricVersionDir, `${loaderVersionId}.json`),
+      JSON.stringify(fabricVersionJson(minecraftVersion, loaderVersionId)),
       'utf8'
     )
   }
   if (withClientJar) {
     await mkdir(minecraftVersionDir, { recursive: true })
-    await writeFile(join(minecraftVersionDir, `${MINECRAFT_VERSION}.jar`), '')
+    await writeFile(join(minecraftVersionDir, `${minecraftVersion}.jar`), '')
   }
   if (withLibrary) {
     const libraryPath = join(paths.gameDir, 'libraries', ...FABRIC_LIBRARY_PATH.split('/'))
@@ -355,6 +393,61 @@ describe('GameService.launch prechecks', () => {
     expect(await fileExists(instanceLockPath(layout.paths, layout.record.id))).toBe(false)
   })
 
+  it('parses the recorded loader versionId instead of assuming Fabric naming', async () => {
+    const loaderVersionId = 'fabric-loader-0.19.5-26.2-custom'
+    const layout = await createLayout({ loaderVersionId })
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    const running = await service.launch(launchRequest(layout))
+    expect(running.state).toBe('running')
+    expect(spawn.children).toHaveLength(1)
+    spawn.children[0]!.exit(0)
+    await waitFor(() => service.get(running.runId)?.state === 'exited', 'custom version exit')
+  })
+
+  it('uses the recorded runtime Java when metadata omits javaVersion', async () => {
+    const layout = await createLayout({ metadataJavaMajor: null })
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    const running = await service.launch(launchRequest(layout))
+    expect(running.state).toBe('running')
+    spawn.children[0]!.exit(0)
+    await waitFor(() => service.get(running.runId)?.state === 'exited', 'recorded java exit')
+  })
+
+  it('falls back to verified version rules when metadata and record lack Java', async () => {
+    const layout = await createLayout({
+      minecraftVersion: '1.20.1',
+      metadataJavaMajor: null,
+      recordedJavaMajor: null
+    })
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn, { major: 17 })
+
+    const running = await service.launch(launchRequest(layout))
+    expect(running.state).toBe('running')
+    spawn.children[0]!.exit(0)
+    await waitFor(() => service.get(running.runId)?.state === 'exited', 'rules java exit')
+  })
+
+  it('fails explicitly when no source establishes the required Java major', async () => {
+    const layout = await createLayout({
+      minecraftVersion: '1.20.x',
+      metadataJavaMajor: null,
+      recordedJavaMajor: null
+    })
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn, { major: 17 })
+
+    const error = await captureAsyncBusinessError(service.launch(launchRequest(layout)))
+    expect(error.code).toBe('LAUNCH_PRECHECK_FAILED')
+    expect(error.context).toMatchObject({ reason: 'java-version-unknown' })
+    expect(spawn.calls).toEqual([])
+    expect(await fileExists(instanceLockPath(layout.paths, layout.record.id))).toBe(false)
+  })
+
   it('rejects an incompatible Java major before touching the lock', async () => {
     const layout = await createLayout()
     const spawn = fakeSpawn()
@@ -401,6 +494,116 @@ describe('GameService.launch prechecks', () => {
     expect(error.code).toBe('LAUNCH_PRECHECK_FAILED')
     expect(error.context).toMatchObject({ reason: 'library' })
     expect(await fileExists(instanceLockPath(layout.paths, layout.record.id))).toBe(false)
+  })
+
+  it('rejects a missing authlib agent file before acquiring the instance lock', async () => {
+    const layout = await createLayout()
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    const error = await captureAsyncBusinessError(
+      service.launch(
+        launchRequest(layout, {
+          yggdrasilAgent: {
+            jar: join(layout.root, 'agents', 'authlib-injector-1.2.8.jar'),
+            server: 'https://skin.test/api/yggdrasil'
+          }
+        })
+      )
+    )
+    expect(error.code).toBe('LAUNCH_PRECHECK_FAILED')
+    expect(error.context).toMatchObject({ reason: 'agent-missing' })
+    expect(spawn.calls).toEqual([])
+    expect(await fileExists(instanceLockPath(layout.paths, layout.record.id))).toBe(false)
+  })
+
+  it('rejects an agent jar path that would shift the javaagent server value', async () => {
+    const layout = await createLayout()
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+    const jar = join(layout.root, 'agents', 'authlib=injector.jar')
+    await mkdir(dirname(jar), { recursive: true })
+    await writeFile(jar, 'pinned-bytes')
+
+    const error = await captureAsyncBusinessError(
+      service.launch(
+        launchRequest(layout, {
+          yggdrasilAgent: { jar, server: 'https://skin.test/api/yggdrasil' }
+        })
+      )
+    )
+    expect(error.code).toBe('LAUNCH_PRECHECK_FAILED')
+    expect(error.context).toMatchObject({ reason: 'agent-missing' })
+    expect(spawn.calls).toEqual([])
+  })
+
+  it('rejects a non-HTTPS authlib endpoint before acquiring the instance lock', async () => {
+    const layout = await createLayout()
+    const jar = join(layout.root, 'agents', 'authlib-injector-1.2.8.jar')
+    await mkdir(dirname(jar), { recursive: true })
+    await writeFile(jar, 'pinned-bytes')
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    for (const server of ['http://skin.test/api/yggdrasil', 'not a url']) {
+      const error = await captureAsyncBusinessError(
+        service.launch(launchRequest(layout, { yggdrasilAgent: { jar, server } }))
+      )
+      expect(error.code).toBe('LAUNCH_PRECHECK_FAILED')
+      expect(error.context).toMatchObject({ reason: 'agent-endpoint' })
+    }
+    expect(spawn.calls).toEqual([])
+    expect(await fileExists(instanceLockPath(layout.paths, layout.record.id))).toBe(false)
+  })
+
+  it('forwards a verified authlib agent to the XMCL launch', async () => {
+    const layout = await createLayout()
+    const jar = join(layout.root, 'agents', 'authlib-injector-1.2.8.jar')
+    await mkdir(dirname(jar), { recursive: true })
+    await writeFile(jar, 'pinned-bytes')
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    const running = await service.launch(
+      launchRequest(layout, {
+        yggdrasilAgent: { jar, server: 'https://skin.test/api/yggdrasil' }
+      })
+    )
+    expect(running.state).toBe('running')
+    const options = launchOptions[launchOptions.length - 1]
+    expect(options?.yggdrasilAgent).toEqual({
+      jar,
+      server: 'https://skin.test/api/yggdrasil'
+    })
+
+    spawn.children[0]!.exit(0)
+    await waitFor(() => service.get(running.runId)?.state === 'exited', 'agent launch exit')
+  })
+
+  it('passes the normalized authlib endpoint to the game process', async () => {
+    const layout = await createLayout()
+    const jar = join(layout.root, 'agents', 'authlib-injector-1.2.8.jar')
+    await mkdir(dirname(jar), { recursive: true })
+    await writeFile(jar, 'pinned-bytes')
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    const running = await service.launch(
+      launchRequest(layout, {
+        yggdrasilAgent: { jar, server: '  HTTPS://Skin.Test/api/yggdrasil  ' }
+      })
+    )
+    const options = launchOptions[launchOptions.length - 1]
+    expect(options?.yggdrasilAgent).toEqual({
+      jar,
+      server: 'https://skin.test/api/yggdrasil'
+    })
+
+    spawn.children[0]!.exit(0)
+    await waitFor(
+      () => service.get(running.runId)?.state === 'exited',
+      'normalized agent launch exit'
+    )
   })
 
   it('validates memory and credentials before acquiring the instance lock', async () => {
@@ -520,6 +723,65 @@ describe('GameService.launch runtime lifecycle', () => {
     expect(output).toContain('[REDACTED]')
     expect(output).toContain('[Client thread/INFO] starting game')
     await waitFor(() => fileGone(lockPath), 'lock release after crash')
+    expect(service.getActive()).toEqual([])
+  })
+
+  it('redacts credentials split across stdout chunks before storing output', async () => {
+    const layout = await createLayout()
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    const running = await service.launch(launchRequest(layout))
+    const child = spawn.children[0]!
+    child.pushStdout('--accessToken leak')
+    child.pushStdout('ed-access-token\npassword=hun')
+    child.pushStdout('ter2\nok line\n')
+    child.exit(0)
+    await waitFor(() => service.get(running.runId)?.state === 'exited', 'split redaction exit')
+
+    const output = (service.get(running.runId)?.lastOutput ?? []).join('\n')
+    expect(output).not.toContain('leaked-access-token')
+    expect(output).not.toContain('hunter2')
+    expect(output).toContain('[REDACTED]')
+    expect(output).toContain('ok line')
+  })
+
+  it('redacts an over-long JSON line before truncating it', async () => {
+    const layout = await createLayout()
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    const running = await service.launch(launchRequest(layout))
+    const child = spawn.children[0]!
+    const secret = 'A'.repeat(2_000)
+    child.pushStdout(`{"accessToken":"${secret}"}${'B'.repeat(70_000)}`)
+    child.pushStdout('\nkept line\n')
+    child.exit(0)
+    await waitFor(() => service.get(running.runId)?.state === 'exited', 'long line exit')
+
+    const output = (service.get(running.runId)?.lastOutput ?? []).join('\n')
+    expect(output).not.toContain('AAAAAAAA')
+    expect(output).toContain('"accessToken":"[REDACTED]"')
+    expect(output).toContain('kept line')
+  })
+
+  it('drains stdout and stderr before finalizing on close', async () => {
+    const layout = await createLayout()
+    const spawn = fakeSpawn()
+    const { service } = createService(layout, spawn)
+
+    const running = await service.launch(launchRequest(layout))
+    const child = spawn.children[0]!
+    child.exit(0, null, { deferClose: true })
+    expect(service.get(running.runId)?.state).toBe('running')
+    child.pushStdout('drained out\n')
+    child.pushStderr('drained err\n')
+    child.close(0)
+    await waitFor(() => service.get(running.runId)?.state === 'exited', 'drained exit')
+
+    const output = service.get(running.runId)?.lastOutput ?? []
+    expect(output).toContain('drained out')
+    expect(output).toContain('drained err')
     expect(service.getActive()).toEqual([])
   })
 

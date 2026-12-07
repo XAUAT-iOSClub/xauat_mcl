@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Plus, RefreshCw, Search } from 'lucide'
 import {
   LOADER_LABELS,
   LOADER_TYPES,
@@ -8,15 +9,22 @@ import {
   type LoaderType
 } from '../../../shared/dto'
 import { useIpcAction } from '../features/useIpcAction'
+import { StaticLucideIcon } from './ui/AppIcon'
 
 interface InstanceCreateFormProps {
   disabled?: boolean
+  autoLoad?: boolean
   onCreated: () => void
 }
 
-function InstanceCreateForm({ disabled, onCreated }: InstanceCreateFormProps): React.JSX.Element {
+function InstanceCreateForm({
+  disabled,
+  autoLoad = false,
+  onCreated
+}: InstanceCreateFormProps): React.JSX.Element {
   const action = useIpcAction()
   const [games, setGames] = useState<GameVersionInfo[] | null>(null)
+  const [gameSearch, setGameSearch] = useState('')
   const [onlyReleases, setOnlyReleases] = useState(true)
   const [minecraftVersion, setMinecraftVersion] = useState('')
   const [loader, setLoader] = useState<LoaderType>('fabric')
@@ -31,6 +39,7 @@ function InstanceCreateForm({ disabled, onCreated }: InstanceCreateFormProps): R
   const mounted = useRef(true)
   const selection = useRef({ minecraftVersion, loader })
   const submittingRef = useRef(false)
+  const autoLoadedRef = useRef(false)
 
   useEffect(() => {
     mounted.current = true
@@ -43,12 +52,17 @@ function InstanceCreateForm({ disabled, onCreated }: InstanceCreateFormProps): R
     selection.current = { minecraftVersion, loader }
   }, [minecraftVersion, loader])
 
-  const visibleGames = (games ?? []).filter((game) => !onlyReleases || game.type === 'release')
+  const normalizedQuery = gameSearch.trim().toLowerCase()
+  const visibleGames = (games ?? []).filter((game) => {
+    if (onlyReleases && game.type !== 'release') return false
+    if (normalizedQuery.length > 0 && !game.id.toLowerCase().includes(normalizedQuery)) return false
+    return true
+  })
 
-  const resetLoaderSelection = (): void => {
+  const resetLoaderSelection = useCallback((): void => {
     setCatalog(null)
     setLoaderVersion('')
-  }
+  }, [])
 
   const toggleOnlyReleases = (checked: boolean): void => {
     setOnlyReleases(checked)
@@ -59,7 +73,7 @@ function InstanceCreateForm({ disabled, onCreated }: InstanceCreateFormProps): R
     resetLoaderSelection()
   }
 
-  const loadGames = async (): Promise<void> => {
+  const loadGames = useCallback(async (): Promise<void> => {
     try {
       const value = await action.run(() => window.api.instances.catalogGames())
       if (!mounted.current) return
@@ -73,35 +87,42 @@ function InstanceCreateForm({ disabled, onCreated }: InstanceCreateFormProps): R
     } catch {
       if (mounted.current) setStatus('')
     }
-  }
+  }, [action, resetLoaderSelection])
 
-  const loadLoaders = async (): Promise<void> => {
-    if (minecraftVersion.length === 0) {
+  useEffect(() => {
+    if (!autoLoad || autoLoadedRef.current) return
+    autoLoadedRef.current = true
+    void loadGames()
+  }, [autoLoad, loadGames])
+
+  const loadLoaders = async (
+    targetGame: string = minecraftVersion,
+    targetLoader: LoaderType = loader
+  ): Promise<void> => {
+    if (targetGame.length === 0) {
       setStatus('请先选择游戏版本')
       return
     }
-    const requestedGame = minecraftVersion
-    const requestedLoader = loader
     try {
       const value = await action.run(() =>
-        window.api.instances.catalogLoaders(requestedGame, requestedLoader)
+        window.api.instances.catalogLoaders(targetGame, targetLoader)
       )
       if (
         !mounted.current ||
-        selection.current.minecraftVersion !== requestedGame ||
-        selection.current.loader !== requestedLoader
+        selection.current.minecraftVersion !== targetGame ||
+        selection.current.loader !== targetLoader
       ) {
         return
       }
       setCatalog(value)
       const preferred = value.versions.find((version) => version.stable) ?? value.versions[0]
       setLoaderVersion(preferred?.version ?? '')
-      setStatus(`已加载 ${LOADER_LABELS[requestedLoader]} ${value.versions.length} 个版本`)
+      setStatus(`已加载 ${LOADER_LABELS[targetLoader]} ${value.versions.length} 个版本`)
     } catch {
       if (
         !mounted.current ||
-        selection.current.minecraftVersion !== requestedGame ||
-        selection.current.loader !== requestedLoader
+        selection.current.minecraftVersion !== targetGame ||
+        selection.current.loader !== targetLoader
       ) {
         return
       }
@@ -157,141 +178,235 @@ function InstanceCreateForm({ disabled, onCreated }: InstanceCreateFormProps): R
   }
 
   return (
-    <details>
-      <summary>创建实例</summary>
-      {action.error ? <p role="alert">错误：{action.error}</p> : null}
-      {status ? <p>{status}</p> : null}
-      <button type="button" disabled={action.pending || disabled} onClick={() => void loadGames()}>
-        加载游戏版本
-      </button>
-      {games ? (
-        <label>
-          仅正式版{' '}
-          <input
-            type="checkbox"
-            checked={onlyReleases}
-            disabled={action.pending || disabled}
-            onChange={(event) => toggleOnlyReleases(event.target.checked)}
-          />
-        </label>
+    <div className="space-y-6 max-w-[680px]">
+      {action.error ? (
+        <p role="alert" className="rounded-[12px] bg-error/12 px-3.5 py-2.5 text-[13px] text-error">
+          错误：{action.error}
+        </p>
       ) : null}
-      <form onSubmit={(event) => void submit(event)}>
-        <label>
-          游戏版本{' '}
-          <select
-            value={minecraftVersion}
-            disabled={!games || action.pending || disabled}
-            onChange={(event) => {
-              setMinecraftVersion(event.target.value)
-              resetLoaderSelection()
-            }}
-          >
-            {visibleGames.length === 0 ? <option value="">暂无版本</option> : null}
-            {visibleGames.map((game) => (
-              <option key={game.id} value={game.id}>
-                {game.id}（{game.type}）
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          加载器{' '}
-          <select
-            value={loader}
-            disabled={action.pending || disabled}
-            onChange={(event) => {
-              setLoader(event.target.value as LoaderType)
-              resetLoaderSelection()
-            }}
-          >
-            {LOADER_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {LOADER_LABELS[type]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          disabled={action.pending || disabled || minecraftVersion.length === 0}
-          onClick={() => void loadLoaders()}
-        >
-          查询加载器版本
-        </button>
-        <label>
-          加载器版本{' '}
-          <select
-            value={loaderVersion}
-            disabled={!catalog || action.pending || disabled}
-            onChange={(event) => setLoaderVersion(event.target.value)}
-          >
-            {!catalog || catalog.versions.length === 0 ? <option value="">暂无版本</option> : null}
-            {catalog?.versions.map((version) => (
-              <option key={version.version} value={version.version}>
-                {version.version}
-                {version.stable === false ? '（测试）' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          实例名称{' '}
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={120}
-            disabled={action.pending || disabled}
-          />
-        </label>
-        <label>
-          Java{' '}
-          <select
-            value={javaMode}
-            disabled={action.pending || disabled}
-            onChange={(event) =>
-              setJavaMode(event.target.value as CreateInstanceInput['java']['mode'])
+
+      <form onSubmit={(event) => void submit(event)} className="space-y-6">
+        {/* Step 1: Minecraft Version */}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[16px] font-semibold">选择 Minecraft 版本</h2>
+              <p className="text-[13px] text-secondary-warm">
+                获取官方或镜像源版本清单，支持筛选正式版或快照版。
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {games ? (
+                <label className="inline-flex items-center gap-2 text-[13px] text-base-content cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={onlyReleases}
+                    disabled={action.pending || disabled}
+                    onChange={(event) => toggleOnlyReleases(event.target.checked)}
+                    className="toggle toggle-sm toggle-primary"
+                  />
+                  <span>仅正式版</span>
+                </label>
+              ) : null}
+              <button
+                type="button"
+                disabled={action.pending || disabled}
+                onClick={() => void loadGames()}
+                className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium gap-1.5"
+              >
+                <StaticLucideIcon icon={RefreshCw} size={14} />
+                加载游戏版本
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {games && games.length > 8 ? (
+              <div className="relative">
+                <StaticLucideIcon
+                  icon={Search}
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-secondary-warm"
+                />
+                <input
+                  type="text"
+                  value={gameSearch}
+                  disabled={action.pending || disabled}
+                  onChange={(event) => setGameSearch(event.target.value)}
+                  placeholder="搜索版本号，如 1.21.5"
+                  aria-label="搜索游戏版本"
+                  className="input input-bordered w-full h-10 pl-9 rounded-[12px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+                />
+              </div>
+            ) : null}
+
+            <label className="block space-y-1">
+              <span className="text-[13px] font-medium text-secondary-warm">游戏版本</span>
+              <select
+                value={minecraftVersion}
+                disabled={!games || action.pending || disabled}
+                onChange={(event) => {
+                  setMinecraftVersion(event.target.value)
+                  resetLoaderSelection()
+                }}
+                className="select select-bordered w-full h-10 min-h-0 rounded-[12px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none tabular-nums"
+              >
+                {visibleGames.length === 0 ? <option value="">暂无版本</option> : null}
+                {visibleGames.map((game) => (
+                  <option key={game.id} value={game.id}>
+                    {game.id}（{game.type}）
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </section>
+
+        {/* Step 2: Loader & Version */}
+        <section className="pt-5 border-t divider-warm space-y-3">
+          <div>
+            <h2 className="text-[16px] font-semibold">选择加载器与版本</h2>
+            <p className="text-[13px] text-secondary-warm">
+              支持 Fabric、Forge、NeoForge、Quilt 与 LiteLoader。
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
+            <label className="block space-y-1">
+              <span className="text-[13px] font-medium text-secondary-warm">加载器</span>
+              <select
+                value={loader}
+                disabled={action.pending || disabled}
+                onChange={(event) => {
+                  setLoader(event.target.value as LoaderType)
+                  resetLoaderSelection()
+                }}
+                className="select select-bordered w-full h-10 min-h-0 rounded-[12px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+              >
+                {LOADER_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {LOADER_LABELS[type]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="button"
+              disabled={action.pending || disabled || minecraftVersion.length === 0}
+              onClick={() => void loadLoaders()}
+              className="btn btn-sm btn-ghost surface-tint h-10 rounded-[12px] px-4 text-[13px] font-medium"
+            >
+              查询加载器版本
+            </button>
+          </div>
+
+          <label className="block space-y-1">
+            <span className="text-[13px] font-medium text-secondary-warm">加载器版本</span>
+            <select
+              value={loaderVersion}
+              disabled={!catalog || action.pending || disabled}
+              onChange={(event) => setLoaderVersion(event.target.value)}
+              className="select select-bordered w-full h-10 min-h-0 rounded-[12px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none tabular-nums"
+            >
+              {!catalog || catalog.versions.length === 0 ? (
+                <option value="">暂无版本</option>
+              ) : null}
+              {catalog?.versions.map((version) => (
+                <option key={version.version} value={version.version}>
+                  {version.version}
+                  {version.stable === false ? '（测试）' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+
+        {/* Step 3: Name & Java Policy */}
+        <section className="pt-5 border-t divider-warm space-y-3">
+          <div>
+            <h2 className="text-[16px] font-semibold">实例名称与 Java 策略</h2>
+            <p className="text-[13px] text-secondary-warm">
+              名称留空时将按游戏版本与加载器自动命名；Java 默认自动匹配兼容版本。
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-[13px] font-medium text-secondary-warm">实例名称</span>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={120}
+                placeholder="可选，例如 仙建生存 1.21.5"
+                disabled={action.pending || disabled}
+                className="input input-bordered w-full h-10 rounded-[12px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-[13px] font-medium text-secondary-warm">Java</span>
+              <select
+                value={javaMode}
+                disabled={action.pending || disabled}
+                onChange={(event) =>
+                  setJavaMode(event.target.value as CreateInstanceInput['java']['mode'])
+                }
+                className="select select-bordered w-full h-10 min-h-0 rounded-[12px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+              >
+                <option value="auto">自动</option>
+                <option value="manual">手动路径</option>
+                <option value="managed">受管运行时</option>
+              </select>
+            </label>
+          </div>
+
+          {javaMode === 'manual' ? (
+            <label className="block space-y-1">
+              <span className="text-[13px] font-medium text-secondary-warm">Java 路径</span>
+              <input
+                value={manualPath}
+                onChange={(event) => setManualPath(event.target.value)}
+                placeholder="/path/to/java"
+                disabled={action.pending || disabled}
+                className="input input-bordered w-full h-10 rounded-[12px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+              />
+            </label>
+          ) : null}
+
+          {javaMode === 'managed' ? (
+            <label className="block space-y-1">
+              <span className="text-[13px] font-medium text-secondary-warm">运行时 ID</span>
+              <input
+                value={managedRuntimeId}
+                onChange={(event) => setManagedRuntimeId(event.target.value)}
+                placeholder="例如 temurin-17-arm64"
+                disabled={action.pending || disabled}
+                className="input input-bordered w-full h-10 rounded-[12px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+              />
+            </label>
+          ) : null}
+        </section>
+
+        <div className="pt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-[13px] text-secondary-warm min-h-[20px]">{status}</div>
+          <button
+            type="submit"
+            disabled={
+              submitting ||
+              action.pending ||
+              disabled ||
+              minecraftVersion.length === 0 ||
+              loaderVersion.length === 0
             }
+            className="btn btn-primary h-10 min-h-0 rounded-[12px] px-5 text-[14px] font-medium gap-1.5"
           >
-            <option value="auto">自动</option>
-            <option value="manual">手动路径</option>
-            <option value="managed">受管运行时</option>
-          </select>
-        </label>
-        {javaMode === 'manual' ? (
-          <label>
-            Java 路径{' '}
-            <input
-              value={manualPath}
-              onChange={(event) => setManualPath(event.target.value)}
-              disabled={action.pending || disabled}
-            />
-          </label>
-        ) : null}
-        {javaMode === 'managed' ? (
-          <label>
-            运行时 ID{' '}
-            <input
-              value={managedRuntimeId}
-              onChange={(event) => setManagedRuntimeId(event.target.value)}
-              placeholder="例如 temurin-17-arm64"
-              disabled={action.pending || disabled}
-            />
-          </label>
-        ) : null}
-        <button
-          type="submit"
-          disabled={
-            submitting ||
-            action.pending ||
-            disabled ||
-            minecraftVersion.length === 0 ||
-            loaderVersion.length === 0
-          }
-        >
-          创建实例
-        </button>
+            <StaticLucideIcon icon={Plus} size={16} />
+            <span>创建实例</span>
+          </button>
+        </div>
       </form>
-    </details>
+    </div>
   )
 }
 

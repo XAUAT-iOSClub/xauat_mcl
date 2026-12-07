@@ -14,6 +14,7 @@ import type {
   LoaderCatalog,
   LoaderType,
   OnboardingStatus,
+  ProfileTextures,
   SessionSummary,
   Settings,
   SettingsPatch,
@@ -31,6 +32,7 @@ import {
 } from '../../shared/ipc'
 import { AuthlibInjectorService } from '../../core/auth/injector'
 import { AuthService, type CredentialStore } from '../../core/auth/service'
+import { fetchProfileTextures, normalizeProfileUuid } from '../../core/auth/textures'
 import {
   createDataPaths,
   instanceLockPath,
@@ -861,6 +863,26 @@ export class ApplicationService {
 
   getSession(): SessionSummary {
     return this.auth.getSummary()
+  }
+
+  async getProfileTextures(profileId: string): Promise<ProfileTextures> {
+    const normalized = normalizeProfileUuid(profileId)
+    const summary = this.auth.getSummary()
+    const allowed = summary.profiles.some(
+      (profile) => profile.id.replace(/-/g, '').toLowerCase() === normalized
+    )
+    if (!summary.valid || !allowed) {
+      throw businessError('AUTH_PROFILE_INVALID', {
+        message: '仅允许查询当前登录账号的角色贴图。'
+      })
+    }
+    return fetchProfileTextures({
+      endpoint: PUBLIC_CONFIG.auth.endpoint,
+      allowedOrigin: PUBLIC_CONFIG.auth.skinSiteUrl,
+      profileId,
+      skinsDir: this.paths.skinsDir,
+      ...(this.options.fetchImpl ? { fetchImpl: this.options.fetchImpl } : {})
+    })
   }
 
   async login(username: string, password: string): Promise<SessionSummary> {

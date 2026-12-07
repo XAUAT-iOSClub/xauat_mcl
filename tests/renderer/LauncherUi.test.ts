@@ -1,0 +1,268 @@
+// @vitest-environment jsdom
+import { createElement } from 'react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../../src/renderer/src/App'
+import type { InstanceSummary, SessionSummary, Settings } from '../../src/shared/dto'
+
+function ok<T>(value: T): Promise<{ ok: true; value: T }> {
+  return Promise.resolve({ ok: true, value })
+}
+
+const INSTANCE: InstanceSummary = {
+  schemaVersion: 2,
+  id: '11111111-2222-4333-8444-555555555555',
+  name: '仙建世界 8.1.0',
+  directory: '11111111-2222-4333-8444-555555555555',
+  minecraftVersion: '26.2',
+  loader: { type: 'fabric', version: '0.19.5', versionId: 'fabric-loader-0.19.5-26.2' },
+  java: { mode: 'auto' },
+  runtimeJavaMajor: 25,
+  source: { kind: 'featured', packVersion: '8.1.0', sha256: '0'.repeat(64) },
+  installedAt: '2026-12-07T10:00:00.000Z',
+  installTaskId: 'task-1',
+  modCount: 21,
+  playable: true
+}
+
+const SETTINGS: Settings = {
+  schemaVersion: 1,
+  download: { strategy: 'auto' },
+  java: { mode: 'auto' },
+  memory: { minMb: 1024, maxMb: 4096 },
+  lastInstanceId: INSTANCE.id,
+  manualSteps: { registrationConfirmed: false }
+}
+
+const LOGGED_IN_SESSION: SessionSummary = {
+  accountId: 'acc-1',
+  accountName: 'builder@xauatcraft.com',
+  profiles: [
+    { id: '0123456789abcdef0123456789abcdef', name: 'XianjianBuilder' },
+    { id: 'fedcba9876543210fedcba9876543210', name: 'AltBuilder' }
+  ],
+  selectedProfileId: '0123456789abcdef0123456789abcdef',
+  valid: true,
+  persistence: 'secure'
+}
+
+function setupMockApi(session: SessionSummary = LOGGED_IN_SESSION): {
+  launch: ReturnType<typeof vi.fn>
+  login: ReturnType<typeof vi.fn>
+  updateSettings: ReturnType<typeof vi.fn>
+} {
+  const launch = vi.fn(() =>
+    ok({
+      runId: 'run-1',
+      instanceId: INSTANCE.id,
+      state: 'starting',
+      startedAt: '2026-12-07T10:00:00.000Z'
+    })
+  )
+  const login = vi.fn(() => ok(LOGGED_IN_SESSION))
+  const updateSettings = vi.fn((patch: Partial<Settings>) => ok({ ...SETTINGS, ...patch }))
+
+  Object.defineProperty(window, 'api', {
+    configurable: true,
+    value: {
+      app: {
+        getInfo: vi.fn(() =>
+          ok({
+            name: 'Xianjian Client',
+            version: '1.0.0',
+            appId: 'com.xauatmc.launcher',
+            platform: 'darwin',
+            arch: 'arm64',
+            electron: '44.7.2',
+            node: '24.14.1',
+            packaged: false,
+            dataRoot: '/tmp/xauat-data'
+          })
+        ),
+        openLink: vi.fn(() => ok(undefined))
+      },
+      settings: {
+        get: vi.fn(() => ok(SETTINGS)),
+        update: updateSettings
+      },
+      java: {
+        scan: vi.fn(() => ok({ candidates: [], requiredMajor: 25, systemArch: 'arm64' })),
+        select: vi.fn(() => ok(SETTINGS)),
+        install: vi.fn(() => ok({ id: 'task-java' }))
+      },
+      auth: {
+        getSession: vi.fn(() => ok(session)),
+        getProfileTextures: vi.fn(() =>
+          ok({
+            profileId: session.selectedProfileId ?? '0123456789abcdef0123456789abcdef',
+            model: 'classic',
+            fetchedAt: '2026-12-07T10:00:00.000Z',
+            fromCache: true
+          })
+        ),
+        login,
+        selectProfile: vi.fn(() => ok(session)),
+        restore: vi.fn(() => ok(session)),
+        logout: vi.fn(() => ok({ profiles: [], valid: false, persistence: 'none' }))
+      },
+      authlibInjector: {
+        getStatus: vi.fn(() => ok({ state: 'ready', configuredVersion: '1.2.8' })),
+        checkMetadata: vi.fn(() => ok({ state: 'ready', configuredVersion: '1.2.8' })),
+        repair: vi.fn(() => ok({ state: 'ready', configuredVersion: '1.2.8' }))
+      },
+      instances: {
+        list: vi.fn(() => ok([INSTANCE])),
+        get: vi.fn(() => ok(INSTANCE)),
+        catalogGames: vi.fn(() => ok([{ id: '26.2', type: 'release' }])),
+        catalogLoaders: vi.fn(() =>
+          ok({ game: { id: '26.2', type: 'release' }, loader: 'fabric', versions: [] })
+        ),
+        create: vi.fn(() => ok({ id: 'task-create' })),
+        importLocal: vi.fn(() => ok(null)),
+        importLitemod: vi.fn(() => ok(null)),
+        installFeatured: vi.fn(() => ok({ id: 'task-feat' })),
+        launch,
+        scanJava: vi.fn(() => ok({ candidates: [], requiredMajor: 25, systemArch: 'arm64' })),
+        selectJava: vi.fn(() => ok(INSTANCE)),
+        installJava: vi.fn(() => ok({ id: 'task-ijava' }))
+      },
+      tasks: {
+        list: vi.fn(() => ok([])),
+        get: vi.fn(() => ok(null)),
+        cancel: vi.fn(() => ok(null)),
+        retry: vi.fn(() => ok(null)),
+        subscribe: vi.fn(() => () => undefined)
+      },
+      game: {
+        getRun: vi.fn(() => ok(null)),
+        subscribe: vi.fn(() => () => undefined)
+      },
+      onboarding: {
+        getStatus: vi.fn(() =>
+          ok({
+            steps: [
+              { id: 'java', label: '准备兼容 Java 环境', status: 'complete' },
+              {
+                id: 'registration',
+                label: '在社团皮肤站注册账号',
+                status: 'manual-confirm',
+                action: 'open-skin-site'
+              },
+              { id: 'login', label: '登录仙建世界账号', status: 'complete' },
+              { id: 'instance', label: '安装仙建世界整合包', status: 'complete' }
+            ],
+            completed: 3,
+            total: 4
+          })
+        ),
+        confirmManualStep: vi.fn(() => ok({ steps: [], completed: 4, total: 4 }))
+      },
+      diagnostics: {
+        export: vi.fn(() => ok({ path: '/tmp/diag.txt' }))
+      },
+      updates: {
+        check: vi.fn(() => ok({ status: 'disabled', currentVersion: '1.0.0' })),
+        download: vi.fn(() => ok({ version: '1.0.0', path: '/tmp/app.dmg' })),
+        openDownload: vi.fn(() => ok(undefined))
+      }
+    }
+  })
+
+  return { launch, login, updateSettings }
+}
+
+beforeEach(() => {
+  window.localStorage.clear()
+})
+
+afterEach(() => {
+  cleanup()
+})
+
+describe('Launcher UI Shell & Pages', () => {
+  it('navigates across Home, Instances, and Settings via Dock tabs', async () => {
+    setupMockApi()
+    const view = render(createElement(App))
+
+    await waitFor(() => expect(view.getByText('XianjianBuilder')).toBeTruthy())
+    expect(view.getByRole('tab', { name: '首页' }).getAttribute('aria-selected')).toBe('true')
+
+    fireEvent.click(view.getByRole('tab', { name: '版本与整合包' }))
+    await waitFor(() => expect(view.getByRole('heading', { name: '版本与整合包' })).toBeTruthy())
+    expect(view.getByRole('tab', { name: '版本与整合包' }).getAttribute('aria-selected')).toBe(
+      'true'
+    )
+
+    fireEvent.click(view.getByRole('tab', { name: '设置' }))
+    await waitFor(() => expect(view.getByRole('heading', { name: '设置' })).toBeTruthy())
+    expect(view.getByRole('tab', { name: '设置' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('launches active instance from right Dock orb when logged in', async () => {
+    const { launch } = setupMockApi()
+    const view = render(createElement(App))
+
+    const launchButton = await waitFor(() =>
+      view.getByRole('button', { name: '启动 仙建世界 8.1.0' })
+    )
+    fireEvent.click(launchButton)
+
+    await waitFor(() => expect(launch).toHaveBeenCalledWith(INSTANCE.id))
+  })
+
+  it('opens account popover when clicking launch orb while logged out', async () => {
+    const { launch } = setupMockApi({ profiles: [], valid: false, persistence: 'none' })
+    const view = render(createElement(App))
+
+    const launchButton = await waitFor(() =>
+      view.getByRole('button', { name: '启动 仙建世界 8.1.0' })
+    )
+    fireEvent.click(launchButton)
+
+    await waitFor(() => expect(view.getByRole('dialog', { name: '账号与角色管理' })).toBeTruthy())
+    expect(launch).not.toHaveBeenCalled()
+  })
+
+  it('switches themes and validates memory bounds in Settings', async () => {
+    const { updateSettings } = setupMockApi()
+    const view = render(createElement(App))
+
+    fireEvent.click(view.getByRole('tab', { name: '设置' }))
+    await waitFor(() => expect(view.getByText('主题外观')).toBeTruthy())
+
+    fireEvent.click(view.getByRole('radio', { name: '暖色深色' }))
+    expect(document.documentElement.dataset.theme).toBe('xauat-warm-dark')
+
+    fireEvent.click(view.getByRole('button', { name: '游戏与 Java' }))
+    const minInput = (await waitFor(() => view.getByLabelText('最小内存 (MB)'))) as HTMLInputElement
+    const maxInput = view.getByLabelText('最大内存 (MB)') as HTMLInputElement
+
+    fireEvent.change(minInput, { target: { value: '8192' } })
+    fireEvent.change(maxInput, { target: { value: '2048' } })
+
+    const saveButton = view.getByRole('button', { name: '保存内存设置' }) as HTMLButtonElement
+    expect(saveButton.disabled).toBe(true)
+    expect(updateSettings).not.toHaveBeenCalled()
+
+    fireEvent.change(minInput, { target: { value: '2048' } })
+    fireEvent.change(maxInput, { target: { value: '4096' } })
+    expect(saveButton.disabled).toBe(false)
+    fireEvent.click(saveButton)
+
+    await waitFor(() =>
+      expect(updateSettings).toHaveBeenCalledWith({ memory: { minMb: 2048, maxMb: 4096 } })
+    )
+  })
+
+  it('toggles optional Home widgets via customizer', async () => {
+    setupMockApi()
+    const view = render(createElement(App))
+
+    await waitFor(() => expect(view.getByText('社团服务器')).toBeTruthy())
+    fireEvent.click(view.getByRole('button', { name: '自定义小组件' }))
+    const toggle = view.getByLabelText('社团服务器与动态') as HTMLInputElement
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(view.queryByText('社团服务器')).toBeNull())
+  })
+})

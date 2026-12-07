@@ -12,6 +12,7 @@ import type {
   LoaderType,
   ManualOnboardingStep,
   OnboardingStatus,
+  ProfileTextures,
   SessionSummary,
   Settings,
   SettingsPatch,
@@ -28,6 +29,7 @@ export const IPC = {
   javaSelect: 'java:select',
   javaInstall: 'java:install',
   authGetSession: 'auth:get-session',
+  authGetProfileTextures: 'auth:get-profile-textures',
   authLogin: 'auth:login',
   authSelectProfile: 'auth:select-profile',
   authRestore: 'auth:restore',
@@ -103,6 +105,7 @@ export interface LauncherApi {
   }
   auth: {
     getSession(): Promise<IpcResult<SessionSummary>>
+    getProfileTextures(profileId: string): Promise<IpcResult<ProfileTextures>>
     login(input: LoginInput): Promise<IpcResult<SessionSummary>>
     selectProfile(profileId: string): Promise<IpcResult<SessionSummary>>
     restore(): Promise<IpcResult<SessionSummary>>

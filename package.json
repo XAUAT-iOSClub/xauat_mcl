@@ -37,6 +37,7 @@
     "@xmcl/installer": "6.3.7",
     "lucide": "^1.88.0",
     "morphicons": "^2.0.2",
+    "skinview3d": "^3.4.2",
     "tar": "7.5.1",
     "yauzl": "3.2.0"
   },

@@ -29,6 +29,7 @@ const api: LauncherApi = {
   },
   auth: {
     getSession: () => invoke(IPC.authGetSession),
+    getProfileTextures: (profileId) => invoke(IPC.authGetProfileTextures, profileId),
     login: (input) => invoke(IPC.authLogin, input),
     selectProfile: (profileId) => invoke(IPC.authSelectProfile, profileId),
     restore: () => invoke(IPC.authRestore),

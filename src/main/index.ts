@@ -35,10 +35,18 @@ function isAllowedNavigation(url: string): boolean {
 
 function createWindow(): void {
   const window = new BrowserWindow({
-    width: 960,
-    height: 720,
+    width: 1120,
+    height: 740,
+    minWidth: 920,
+    minHeight: 640,
     show: false,
     autoHideMenuBar: true,
+    ...(process.platform === 'darwin'
+      ? {
+          titleBarStyle: 'hiddenInset' as const,
+          trafficLightPosition: { x: 16, y: 14 }
+        }
+      : {}),
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

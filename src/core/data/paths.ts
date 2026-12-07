@@ -12,6 +12,7 @@ export interface DataPaths {
   downloadsDir: string
   runtimesDir: string
   agentsDir: string
+  skinsDir: string
   locksDir: string
 }
 
@@ -29,6 +30,7 @@ export function createDataPaths(root: string): DataPaths {
     downloadsDir: join(cacheDir, 'downloads'),
     runtimesDir: join(cacheDir, 'runtimes'),
     agentsDir: join(cacheDir, 'agents'),
+    skinsDir: join(cacheDir, 'skins'),
     locksDir: join(root, 'locks')
   }
 }

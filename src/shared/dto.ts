@@ -103,6 +103,15 @@ export interface PlayerProfile {
   name: string
 }
 
+export interface ProfileTextures {
+  profileId: string
+  model: 'classic' | 'slim'
+  skinDataUrl?: string
+  capeDataUrl?: string
+  fetchedAt: string
+  fromCache: boolean
+}
+
 export interface SessionSummary {
   accountId?: string
   accountName?: string

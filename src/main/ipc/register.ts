@@ -329,6 +329,9 @@ export function registerIpc(context: IpcContext): IpcRegistration {
   )
   handle(IPC.javaInstall, () => service.installJava())
   handle(IPC.authGetSession, () => service.getSession())
+  handle(IPC.authGetProfileTextures, (_event, [profileId]) =>
+    service.getProfileTextures(requirePattern(profileId, PROFILE_ID_PATTERN, 'profileId'))
+  )
   handle(IPC.authLogin, (_event, [input]) => {
     const login = requireLoginInput(input)
     return service.login(login.username, login.password)

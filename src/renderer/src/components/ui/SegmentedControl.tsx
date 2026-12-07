@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string>({
     return () => observer.disconnect()
   }, [measure, options])
 
-  const heightClass = size === 'sm' ? 'h-8 px-3.5 text-[13px]' : 'h-9 px-4 text-[14px]'
+  const heightClass = size === 'sm' ? 'h-8 px-2.5 text-[13px]' : 'h-9 px-4 text-[14px]'
 
   return (
     <div

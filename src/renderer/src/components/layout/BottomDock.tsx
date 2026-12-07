@@ -162,7 +162,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
 
   return (
     <footer className="relative z-30 shrink-0 px-6 pb-[18px] pt-1 flex items-center justify-center">
-      <div className="glass-dock flex items-center gap-1.5 rounded-[22px] px-2.5 py-2">
+      <div className="glass-dock flex items-center gap-1.5 rounded-full px-2.5 py-2">
         {/* 1. User Account IconButton */}
         <div className="dock-item flex flex-col items-center" data-tooltip={userShortTooltip}>
           <button
@@ -232,7 +232,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActivePage(item.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`flex h-[44px] w-[44px] items-center justify-center rounded-[14px] transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 cursor-pointer ${
+                  className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 cursor-pointer ${
                     selected
                       ? 'bg-[var(--xauat-pill-bg)] text-primary'
                       : 'text-secondary-warm hover:bg-[var(--xauat-surface-hover)] hover:text-base-content'

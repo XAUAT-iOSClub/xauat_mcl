@@ -31,18 +31,18 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
 
       {list.length === 0 ? (
         <div className="py-6 text-center space-y-3">
-          <p className="text-[13px] text-secondary-warm">尚未安装任何游戏实例</p>
+          <p className="text-[13px] text-secondary-warm">暂无实例</p>
           <button
             type="button"
             onClick={() => navigateToInstances('list')}
-            className="btn btn-sm btn-primary rounded-[10px] gap-1.5"
+            className="btn btn-sm btn-primary rounded-full px-4 gap-1.5"
           >
             <StaticLucideIcon icon={Plus} size={15} />
-            <span>导入整合包或新建版本</span>
+            <span>前往安装</span>
           </button>
         </div>
       ) : (
-        <ul className="mt-3 space-y-1.5 max-h-[240px] overflow-y-auto warm-scroll pr-1">
+        <ul className="mt-2 space-y-0.5 max-h-[240px] overflow-y-auto warm-scroll pr-1">
           {list.map((instance) => {
             const selected = activeInstance?.id === instance.id
             return (
@@ -53,10 +53,8 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
                   onClick={() => {
                     void selectActiveInstance(instance.id).then(() => closeOverlay())
                   }}
-                  className={`w-full flex items-center justify-between gap-2.5 rounded-[12px] px-3 py-2.5 text-left transition-[background-color,border-color] duration-150 cursor-pointer border ${
-                    selected
-                      ? 'border-[var(--xauat-pill-border)] bg-[var(--xauat-pill-bg)]'
-                      : 'border-transparent surface-tint surface-tint-hover'
+                  className={`w-full flex items-center justify-between gap-2.5 rounded-[11px] px-3 py-2 text-left transition-[background-color] duration-150 cursor-pointer ${
+                    selected ? 'bg-[var(--xauat-pill-bg)]' : 'surface-tint-hover'
                   }`}
                 >
                   <div className="min-w-0 flex items-center gap-2.5">
@@ -66,7 +64,7 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
                       }`}
                     />
                     <div className="min-w-0">
-                      <div className="text-[14px] font-medium truncate">{instance.name}</div>
+                      <div className="text-[14px] font-semibold truncate">{instance.name}</div>
                       <div className="text-[13px] text-secondary-warm truncate tabular-nums">
                         MC {instance.minecraftVersion} · {LOADER_LABELS[instance.loader.type]}{' '}
                         {instance.loader.version}

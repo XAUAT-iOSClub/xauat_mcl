@@ -89,8 +89,8 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
   const loginForm = (
     <form onSubmit={(event) => void handleLogin(event)} className="space-y-3">
       {currentSession?.accountName && !currentSession.valid ? (
-        <div className="flex items-center justify-between gap-2 rounded-[11px] bg-warning/12 px-4 py-2.5 text-[13px] text-base-content">
-          <span>上次会话已过期，可尝试恢复或重新登录。</span>
+        <div className="flex items-center justify-between gap-2 rounded-[11px] bg-warning/12 px-3.5 py-2 text-[13px] text-base-content">
+          <span>会话已过期</span>
           <button
             type="button"
             disabled={action.pending}
@@ -142,8 +142,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
         {action.pending ? '登录中…' : adding ? '添加并切换' : '登录'}
       </button>
 
-      <div className="flex items-center justify-between text-[13px]">
-        <span className="text-secondary-warm">还没有社团账号？</span>
+      <div className="flex justify-end text-[13px]">
         <button
           type="button"
           disabled={action.pending}
@@ -152,7 +151,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
           }
           className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline"
         >
-          <span>前往皮肤站注册</span>
+          <span>注册账号</span>
           <StaticLucideIcon icon={ExternalLink} size={13} />
         </button>
       </div>
@@ -174,25 +173,23 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
       {isLoggedIn && currentSession ? (
         <>
           {/* 当前账号 */}
-          <div className="flex items-center gap-3.5 rounded-[18px] surface-tint px-4 py-3.5">
-            <AccountAvatar name={activeName} src={avatarDataUrl} size={52} />
+          <div className="flex items-center gap-3.5 border-b divider-warm px-3 pb-3.5 pt-1.5">
+            <AccountAvatar name={activeName} src={avatarDataUrl} size={46} />
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-[17px] font-semibold tracking-tight">{activeName}</h2>
+              <h2 className="truncate text-[16px] font-semibold tracking-tight">{activeName}</h2>
               <p className="mt-0.5 truncate text-[13px] text-secondary-warm">
-                仙建世界账号 · {PERSISTENCE_LABELS[currentSession.persistence]}
+                {PERSISTENCE_LABELS[currentSession.persistence]}
               </p>
             </div>
           </div>
 
           {/* 游戏角色 */}
           <div className="mt-3 px-1">
-            <div className="px-2 pb-1.5 text-[12px] font-semibold text-secondary-warm">
+            <div className="px-2 pb-1.5 text-[13px] font-semibold text-secondary-warm">
               游戏角色
             </div>
             {currentSession.profiles.length === 0 ? (
-              <p className="px-2 py-1 text-[13px] text-warning">
-                当前账号下还没有角色，请先前往皮肤站创建角色。
-              </p>
+              <p className="px-2 py-1 text-[13px] text-warning">暂无角色，请前往皮肤站创建</p>
             ) : (
               <ul className="warm-scroll max-h-[144px] space-y-0.5 overflow-y-auto">
                 {currentSession.profiles.map((profile) => {
@@ -212,7 +209,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
                             }
                           )
                         }
-                        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[11px] px-3 py-2.5 text-left text-[14px] transition-[background-color] duration-150 ${
+                        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[11px] px-3 py-2 text-left text-[14px] transition-[background-color] duration-150 ${
                           selected
                             ? 'bg-[var(--xauat-pill-bg)] font-semibold'
                             : 'surface-tint-hover'
@@ -236,7 +233,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
 
           {/* 其他账号 */}
           <div className="mt-3 border-t divider-warm px-1 pt-3">
-            <div className="px-2 pb-1.5 text-[12px] font-semibold text-secondary-warm">
+            <div className="px-2 pb-1.5 text-[13px] font-semibold text-secondary-warm">
               其他账号
             </div>
             <ul className="space-y-0.5">
@@ -262,8 +259,8 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
                       <span className="block truncate text-[14px] font-semibold">
                         {account.name}
                       </span>
-                      <span className="block text-[12px] text-secondary-warm">
-                        {account.profileCount} 个角色 · 点击切换
+                      <span className="block text-[13px] text-secondary-warm tabular-nums">
+                        {account.profileCount} 个角色
                       </span>
                     </span>
                   </button>
@@ -315,7 +312,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
                 className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium"
               >
                 <StaticLucideIcon icon={RefreshCw} size={14} />
-                <span>刷新会话</span>
+                <span>刷新</span>
               </button>
               <button
                 type="button"
@@ -345,18 +342,18 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
               className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium text-error hover:bg-error/10"
             >
               <StaticLucideIcon icon={LogOut} size={14} />
-              <span>退出当前账号</span>
+              <span>退出</span>
             </button>
           </div>
         </>
       ) : (
         <div className="px-3 pb-2 pt-2">
           <div className="mb-4 flex items-center gap-3.5">
-            <AccountAvatar name="" size={52} />
+            <AccountAvatar name="" size={46} />
             <div className="min-w-0">
-              <h2 className="text-[17px] font-semibold tracking-tight">登录仙建世界账号</h2>
+              <h2 className="text-[16px] font-semibold tracking-tight">登录账号</h2>
               <p className="mt-0.5 text-[13px] text-secondary-warm">
-                使用社团皮肤站（{new URL(PUBLIC_CONFIG.auth.skinSiteUrl).host}）账号登录
+                {new URL(PUBLIC_CONFIG.auth.skinSiteUrl).host}
               </p>
             </div>
           </div>

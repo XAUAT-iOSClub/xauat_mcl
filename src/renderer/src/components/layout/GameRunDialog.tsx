@@ -79,44 +79,39 @@ export function GameRunDialog(): React.JSX.Element | null {
         {run?.error ? (
           <div
             role="alert"
-            className="mt-3 rounded-[12px] bg-error/12 px-3.5 py-2.5 text-[13px] text-error"
+            className="mt-3 rounded-[11px] bg-error/12 px-3.5 py-2.5 text-[13px] text-error"
           >
             {run.error.message}
           </div>
         ) : null}
 
-        <div className="mt-3 flex-1 min-h-[200px] overflow-auto warm-scroll rounded-[14px] bg-base-200/75 p-3.5 border border-[var(--xauat-border-subtle)]">
+        <div className="mt-3 flex-1 min-h-[200px] overflow-auto warm-scroll rounded-[11px] bg-base-200/75 p-3.5">
           {run?.lastOutput && run.lastOutput.length > 0 ? (
             <pre className="m-0 whitespace-pre-wrap break-all font-mono text-[12px] leading-relaxed text-base-content">
               {run.lastOutput.join('\n')}
             </pre>
           ) : (
-            <p className="text-[13px] text-secondary-warm">暂无游戏输出日志。</p>
+            <p className="text-[13px] text-secondary-warm">暂无日志</p>
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <span className="text-[13px] text-secondary-warm">
-            日志已自动脱敏，不包含账号密码与登录令牌。
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={action.pending}
-              onClick={() => void handleExportDiagnostics()}
-              className="btn btn-sm btn-ghost rounded-[10px] gap-1.5 text-[13px]"
-            >
-              <StaticLucideIcon icon={Download} size={14} />
-              <span>导出诊断包</span>
-            </button>
-            <button
-              type="button"
-              onClick={closeOverlay}
-              className="btn btn-sm btn-primary rounded-[10px] px-4 text-[13px]"
-            >
-              关闭
-            </button>
-          </div>
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            disabled={action.pending}
+            onClick={() => void handleExportDiagnostics()}
+            className="btn btn-sm btn-ghost surface-tint rounded-full px-3.5 gap-1.5 text-[13px]"
+          >
+            <StaticLucideIcon icon={Download} size={14} />
+            <span>导出诊断包</span>
+          </button>
+          <button
+            type="button"
+            onClick={closeOverlay}
+            className="btn btn-sm btn-primary rounded-full px-5 text-[13px]"
+          >
+            关闭
+          </button>
         </div>
       </div>
     </div>

@@ -204,7 +204,7 @@ textarea,
 }
 
 .divider-warm,
-.divider-warm > :not(:first-child) {
+.divider-warm > * {
   border-color: var(--xauat-divider);
 }
 

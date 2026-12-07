@@ -84,18 +84,15 @@ export function TaskCenterPopover(): React.JSX.Element | null {
       ) : null}
 
       {list.length === 0 ? (
-        <p className="py-8 text-center text-[13px] text-secondary-warm">当前没有后台任务</p>
+        <p className="py-8 text-center text-[13px] text-secondary-warm">暂无后台任务</p>
       ) : (
-        <ul className="mt-3 space-y-2.5 max-h-[340px] overflow-y-auto warm-scroll pr-1">
+        <ul className="mt-1 divide-y divider-warm max-h-[340px] overflow-y-auto warm-scroll pr-1">
           {list.map((task) => {
             const isActive = task.status === 'queued' || task.status === 'running'
             const canRetry = task.status === 'failed' || task.status === 'cancelled'
             const hasPercent = typeof task.progress.percent === 'number'
             return (
-              <li
-                key={task.id}
-                className="rounded-[14px] surface-tint p-3 space-y-2 border border-transparent"
-              >
+              <li key={task.id} className="py-3 last:pb-1 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[14px] font-medium truncate">

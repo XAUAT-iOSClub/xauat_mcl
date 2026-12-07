@@ -146,22 +146,18 @@ export function SkinCapeWidget({
           <h2 className="text-[16px] font-semibold tracking-tight truncate">
             {selectedProfile ? selectedProfile.name : isLoggedIn ? '请选择角色' : '访客预览'}
           </h2>
-          <p className="text-[13px] text-secondary-warm truncate">
-            {selectedProfile
-              ? loadingTextures
-                ? '正在同步社团皮肤与披风…'
-                : '拖拽 360° 旋转查看角色'
-              : isLoggedIn
-                ? `账号 ${currentSession?.accountName}`
-                : '登录社团账号以展示你的角色'}
-          </p>
+          {selectedProfile && loadingTextures ? (
+            <p className="text-[13px] text-secondary-warm truncate">同步皮肤中…</p>
+          ) : !selectedProfile && isLoggedIn && currentSession?.accountName ? (
+            <p className="text-[13px] text-secondary-warm truncate">{currentSession.accountName}</p>
+          ) : null}
         </div>
 
         <button
           type="button"
-          title="前往皮肤站管理皮肤与披风"
+          title="皮肤站"
           onClick={() => void execute('已打开皮肤站', () => window.api.app.openLink('skinSite'))}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-medium text-secondary-warm hover:text-base-content surface-tint surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-secondary-warm hover:text-base-content surface-tint surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
         >
           <span>皮肤站</span>
           <StaticLucideIcon icon={ExternalLink} size={13} />
@@ -173,22 +169,10 @@ export function SkinCapeWidget({
         ref={stageRef}
         className="relative my-2 flex flex-1 min-h-[220px] items-center justify-center overflow-hidden"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-1/2 h-10 w-44 -translate-x-1/2 rounded-full blur-xl"
-          style={{
-            background:
-              'radial-gradient(ellipse at center, rgba(180,123,62,0.32) 0%, rgba(180,123,62,0) 72%)'
-          }}
-        />
         {webglFailed ? (
           <div className="flex flex-col items-center gap-2 text-center px-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-[18px] surface-tint text-primary">
-              <StaticLucideIcon icon={Sparkles} size={28} />
-            </div>
-            <p className="text-[13px] text-secondary-warm">
-              当前环境不支持 3D 画布，已保留角色信息展示
-            </p>
+            <StaticLucideIcon icon={Sparkles} size={24} className="text-secondary-warm" />
+            <p className="text-[13px] text-secondary-warm">暂不支持 3D 预览</p>
           </div>
         ) : (
           <canvas
@@ -200,7 +184,7 @@ export function SkinCapeWidget({
       </div>
 
       {/* Micro Controls & Login CTA */}
-      <div className="space-y-3 pt-2 border-t divider-warm">
+      <div className="space-y-3 pt-3 border-t divider-warm">
         <div className="flex items-center justify-between gap-2">
           <SegmentedControl
             size="sm"
@@ -212,14 +196,14 @@ export function SkinCapeWidget({
           <button
             type="button"
             disabled={!capeDataUrl}
-            title={capeDataUrl ? '切换披风显示' : '当前角色未佩戴披风'}
+            title={capeDataUrl ? '切换披风显示' : '未佩戴披风'}
             onClick={() => setShowCape((value) => !value)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] font-medium border transition-[background-color,color,border-color] duration-150 ${
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-[background-color,color] duration-150 ${
               capeDataUrl
                 ? showCape
-                  ? 'border-[var(--xauat-pill-border)] bg-[var(--xauat-pill-bg)] text-base-content cursor-pointer'
-                  : 'border-transparent surface-tint text-secondary-warm hover:text-base-content cursor-pointer'
-                : 'border-transparent surface-tint text-secondary-warm opacity-50 cursor-not-allowed'
+                  ? 'bg-[var(--xauat-pill-bg)] text-primary cursor-pointer'
+                  : 'surface-tint text-secondary-warm hover:text-base-content cursor-pointer'
+                : 'surface-tint text-secondary-warm opacity-50 cursor-not-allowed'
             }`}
           >
             <StaticLucideIcon icon={Flag} size={14} />
@@ -231,10 +215,10 @@ export function SkinCapeWidget({
           <button
             type="button"
             onClick={() => openOverlay('account')}
-            className="btn btn-primary w-full h-9 min-h-0 rounded-[12px] text-[14px] font-medium gap-2"
+            className="btn btn-primary w-full h-9 min-h-0 rounded-full text-[14px] font-medium gap-2"
           >
             <StaticLucideIcon icon={LogIn} size={16} />
-            <span>登录查看你的皮肤</span>
+            <span>登录账号</span>
           </button>
         ) : null}
       </div>

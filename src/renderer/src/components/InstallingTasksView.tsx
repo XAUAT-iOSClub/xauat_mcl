@@ -96,119 +96,111 @@ export function InstallingTasksHero({
   onCreateAnother
 }: InstallingTasksHeroProps): React.JSX.Element {
   return (
-    <div className="flex flex-1 min-h-0 flex-col items-center justify-center overflow-y-auto warm-scroll px-6 py-10">
-      <div className="w-full max-w-[500px] space-y-8">
-        <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/12 text-primary">
-            <StaticLucideIcon icon={Download} size={22} />
-          </div>
-          <h2 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.374px] text-base-content">
+    <section className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <StaticLucideIcon icon={Download} size={18} className="shrink-0 text-primary" />
+          <h2 className="text-[18px] font-semibold tracking-tight text-base-content">
             正在下载并安装游戏实例
           </h2>
-          <p className="mt-2 max-w-[380px] text-[14px] leading-[1.5] text-secondary-warm">
-            正在拉取游戏核心、加载器与依赖资源，完成后将自动出现在已安装列表中。
-          </p>
         </div>
 
-        <ul className="space-y-3" aria-label="正在安装的实例">
-          {tasks.map((task) => {
-            const hasPercent = typeof task.progress.percent === 'number'
-            const rank = STAGE_RANK[task.stage]
-            const metrics = formatMetrics(task)
-            return (
-              <li
-                key={task.id}
-                className="xauat-card-enter rounded-[18px] border border-[var(--xauat-border-subtle)] bg-[var(--xauat-surface-tint)] px-5 py-4 space-y-3.5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <StaticLucideIcon
-                        icon={LoaderCircle}
-                        size={15}
-                        className="animate-spin shrink-0 text-primary"
-                      />
-                      <span className="truncate text-[16px] font-semibold tracking-tight text-base-content">
-                        {task.target.instanceName || TASK_TYPE_LABELS[task.type]}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-secondary-warm">
-                      <span>{TASK_TYPE_LABELS[task.type]}</span>
-                      <span>·</span>
-                      <span className="text-primary font-semibold">
-                        {TASK_STAGE_LABELS[task.stage]}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[15px] font-semibold tabular-nums text-base-content">
-                      {hasPercent ? `${Math.round(task.progress.percent ?? 0)}%` : '准备中'}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      aria-label={`取消 ${task.target.instanceName || '安装任务'}`}
-                      title="取消任务"
-                      onClick={() => onCancel(task.id)}
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
-                    >
-                      <StaticLucideIcon icon={X} size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                <ProgressBar percent={task.progress.percent} heightClass="h-1.5" />
-
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[12px]">
-                  <div className="flex items-center gap-2">
-                    {PIPELINE_STAGES.map((step, index) => {
-                      const done = rank > index
-                      const active = rank === index
-                      return (
-                        <span
-                          key={step.stage}
-                          className={`transition-colors duration-200 ${
-                            active
-                              ? 'font-semibold text-primary'
-                              : done
-                                ? 'text-base-content/75'
-                                : 'text-secondary-warm/45'
-                          }`}
-                        >
-                          {step.label}
-                        </span>
-                      )
-                    })}
-                  </div>
-                  {metrics ? (
-                    <span className="text-secondary-warm tabular-nums">{metrics}</span>
-                  ) : null}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenTaskCenter}
-            className="btn btn-ghost surface-tint h-9 min-h-0 rounded-full px-5 text-[13px] font-medium text-base-content"
+            className="btn btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium text-base-content"
           >
             查看任务队列
           </button>
           <button
             type="button"
             onClick={onCreateAnother}
-            className="btn btn-primary h-9 min-h-0 rounded-full px-5 text-[13px] font-medium gap-1.5"
+            className="btn btn-primary h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium gap-1"
           >
             <StaticLucideIcon icon={Plus} size={14} />
             <span>新建其他版本</span>
           </button>
         </div>
       </div>
-    </div>
+
+      <ul className="divide-y divider-warm" aria-label="正在安装的实例">
+        {tasks.map((task) => {
+          const hasPercent = typeof task.progress.percent === 'number'
+          const rank = STAGE_RANK[task.stage]
+          const metrics = formatMetrics(task)
+          return (
+            <li key={task.id} className="xauat-card-enter py-4 first:pt-1 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <StaticLucideIcon
+                      icon={LoaderCircle}
+                      size={15}
+                      className="animate-spin shrink-0 text-primary"
+                    />
+                    <span className="truncate text-[16px] font-semibold tracking-tight text-base-content">
+                      {task.target.instanceName || TASK_TYPE_LABELS[task.type]}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-secondary-warm">
+                    <span>{TASK_TYPE_LABELS[task.type]}</span>
+                    <span>·</span>
+                    <span className="text-primary font-semibold">
+                      {TASK_STAGE_LABELS[task.stage]}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[14px] font-semibold tabular-nums text-base-content">
+                    {hasPercent ? `${Math.round(task.progress.percent ?? 0)}%` : '准备中'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label={`取消 ${task.target.instanceName || '安装任务'}`}
+                    title="取消任务"
+                    onClick={() => onCancel(task.id)}
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
+                  >
+                    <StaticLucideIcon icon={X} size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <ProgressBar percent={task.progress.percent} heightClass="h-1.5" />
+
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[13px]">
+                <div className="flex items-center gap-2">
+                  {PIPELINE_STAGES.map((step, index) => {
+                    const done = rank > index
+                    const active = rank === index
+                    return (
+                      <span
+                        key={step.stage}
+                        className={`transition-colors duration-200 ${
+                          active
+                            ? 'font-semibold text-primary'
+                            : done
+                              ? 'text-base-content/75'
+                              : 'text-secondary-warm/45'
+                        }`}
+                      >
+                        {step.label}
+                      </span>
+                    )
+                  })}
+                </div>
+                {metrics ? (
+                  <span className="text-secondary-warm tabular-nums">{metrics}</span>
+                ) : null}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -222,10 +214,10 @@ export function InstallingTasksSidebarList({
   onOpenTaskCenter
 }: InstallingTasksSidebarListProps): React.JSX.Element {
   return (
-    <div className="mb-3 space-y-2 shrink-0" aria-label="正在下载的实例">
-      <div className="flex items-center justify-between px-1 text-[12px] font-semibold text-secondary-warm">
-        <span className="inline-flex items-center gap-1.5">
-          <StaticLucideIcon icon={LoaderCircle} size={12} className="animate-spin text-primary" />
+    <div className="mb-3 pb-3 border-b divider-warm space-y-2 shrink-0" aria-label="正在下载的实例">
+      <div className="flex items-center justify-between px-1 text-[13px] font-semibold text-secondary-warm">
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <StaticLucideIcon icon={LoaderCircle} size={13} className="animate-spin text-primary" />
           <span>正在下载（{tasks.length}）</span>
         </span>
         <button
@@ -236,7 +228,7 @@ export function InstallingTasksSidebarList({
           详情
         </button>
       </div>
-      <ul className="space-y-1.5">
+      <ul className="divide-y divider-warm">
         {tasks.map((task) => {
           const hasPercent = typeof task.progress.percent === 'number'
           return (
@@ -244,7 +236,7 @@ export function InstallingTasksSidebarList({
               <button
                 type="button"
                 onClick={onOpenTaskCenter}
-                className="w-full rounded-[14px] border border-[var(--xauat-border-subtle)] bg-[var(--xauat-surface-tint)] px-3.5 py-2.5 text-left transition-colors duration-150 surface-tint-hover cursor-pointer space-y-2"
+                className="w-full rounded-[11px] px-2.5 py-2 text-left transition-[background-color] duration-150 surface-tint-hover cursor-pointer space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-base-content">
@@ -252,14 +244,14 @@ export function InstallingTasksSidebarList({
                       {task.target.instanceName || TASK_TYPE_LABELS[task.type]}
                     </span>
                   </span>
-                  <span className="shrink-0 text-[12px] font-semibold tabular-nums text-primary">
+                  <span className="shrink-0 text-[13px] font-semibold tabular-nums text-primary">
                     {hasPercent
                       ? `${Math.round(task.progress.percent ?? 0)}%`
                       : TASK_STAGE_LABELS[task.stage]}
                   </span>
                 </div>
                 <ProgressBar percent={task.progress.percent} heightClass="h-1" />
-                <div className="flex items-center justify-between gap-2 text-[11px] text-secondary-warm tabular-nums">
+                <div className="flex items-center justify-between gap-2 text-[13px] text-secondary-warm tabular-nums">
                   <span>{TASK_STAGE_LABELS[task.stage]}</span>
                   {typeof task.progress.totalFiles === 'number' && task.progress.totalFiles > 0 ? (
                     <span>

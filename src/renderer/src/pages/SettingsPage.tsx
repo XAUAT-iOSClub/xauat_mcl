@@ -63,6 +63,12 @@ const DOWNLOAD_STRATEGY_OPTIONS = [
   { value: 'mirror', label: 'BMCLAPI 镜像' }
 ] as const
 
+const JAVA_MODE_LABELS = {
+  auto: '自动',
+  manual: '手动',
+  managed: '受管'
+} as const
+
 const INJECTOR_STATE_LABELS: Record<AuthlibInjectorStatus['state'], string> = {
   'not-configured': '未配置',
   missing: '未下载',
@@ -77,11 +83,11 @@ const UPDATE_STATUS_LABELS: Record<UpdateCheckResult['status'], string> = {
   available: '发现可用新版本'
 }
 
-const COMMUNITY_LINKS: ReadonlyArray<{ id: FixedLinkId; label: string; description: string }> = [
-  { id: 'website', label: '社团官网', description: '了解服务器玩法与活动信息' },
-  { id: 'skinSite', label: '皮肤站', description: '注册账号、管理角色与上传皮肤披风' },
-  { id: 'qqGroup', label: '社团 QQ 群', description: '加入玩家交流群获取帮助' },
-  { id: 'feedback', label: '问题反馈', description: '提交客户端 Bug 或改进建议' }
+const COMMUNITY_LINKS: ReadonlyArray<{ id: FixedLinkId; label: string }> = [
+  { id: 'website', label: '社团官网' },
+  { id: 'skinSite', label: '皮肤站' },
+  { id: 'qqGroup', label: '社团 QQ 群' },
+  { id: 'feedback', label: '问题反馈' }
 ]
 
 export function SettingsPage(): React.JSX.Element {
@@ -199,10 +205,10 @@ export function SettingsPage(): React.JSX.Element {
                 type="button"
                 aria-current={selected ? 'page' : undefined}
                 onClick={() => setSettingsSection(section.id)}
-                className={`w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2.5 text-left text-[14px] font-medium transition-[background-color,color] duration-150 cursor-pointer border ${
+                className={`w-full flex items-center gap-2.5 rounded-[11px] px-3 py-2.5 text-left text-[14px] font-medium transition-[background-color,color] duration-150 cursor-pointer ${
                   selected
-                    ? 'border-[var(--xauat-pill-border)] bg-[var(--xauat-pill-bg)] text-base-content'
-                    : 'border-transparent text-secondary-warm hover:text-base-content hover:bg-[var(--xauat-surface-tint)]'
+                    ? 'bg-[var(--xauat-pill-bg)] text-base-content'
+                    : 'text-secondary-warm hover:text-base-content hover:bg-[var(--xauat-surface-tint)]'
                 }`}
               >
                 <StaticLucideIcon
@@ -224,16 +230,13 @@ export function SettingsPage(): React.JSX.Element {
           {settingsSection === 'appearance' ? (
             <>
               <section className="space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-[16px] font-semibold">主题外观</h2>
-                    <p className="mt-0.5 text-[13px] text-secondary-warm">
-                      切换暖色浅色、暖色深色或跟随系统外观，并联动默认壁纸。
-                    </p>
-                  </div>
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface-tint text-primary">
-                    <AppMorphIcon icon={resolvedTheme === 'dark' ? Moon : Sun} size={18} />
-                  </div>
+                <div className="flex items-center gap-2">
+                  <AppMorphIcon
+                    icon={resolvedTheme === 'dark' ? Moon : Sun}
+                    size={16}
+                    className="text-primary"
+                  />
+                  <h2 className="text-[16px] font-semibold">主题外观</h2>
                 </div>
 
                 <SegmentedControl<ThemeMode>
@@ -245,46 +248,37 @@ export function SettingsPage(): React.JSX.Element {
               </section>
 
               <section className="pt-5 border-t divider-warm space-y-3">
-                <div>
-                  <h2 className="text-[16px] font-semibold">壁纸预览</h2>
-                  <p className="mt-0.5 text-[13px] text-secondary-warm">
-                    当前使用开发阶段临时默认壁纸（Florwyn），正式版将提供社团自制壁纸与自定义壁纸功能。
-                  </p>
-                </div>
+                <h2 className="text-[16px] font-semibold">壁纸预览</h2>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div
-                    className={`overflow-hidden rounded-[16px] border-2 transition-[border-color] duration-150 ${
-                      resolvedTheme === 'light'
-                        ? 'border-primary'
-                        : 'border-[var(--xauat-border-subtle)] opacity-75'
-                    }`}
-                  >
+                <div className="grid grid-cols-2 gap-4">
+                  <figure className="space-y-1.5">
                     <img
                       src={wallpaperLightUrl}
                       alt="浅色默认壁纸"
-                      className="h-24 w-full object-cover"
+                      className={`h-24 w-full rounded-[8px] object-cover transition-[outline-color,opacity] duration-150 ${
+                        resolvedTheme === 'light'
+                          ? 'outline-2 outline-primary outline-offset-2'
+                          : 'opacity-70'
+                      }`}
                     />
-                    <div className="px-3 py-2 text-[13px] font-medium surface-tint">
-                      暖色浅色壁纸（临时默认）
-                    </div>
-                  </div>
-                  <div
-                    className={`overflow-hidden rounded-[16px] border-2 transition-[border-color] duration-150 ${
-                      resolvedTheme === 'dark'
-                        ? 'border-primary'
-                        : 'border-[var(--xauat-border-subtle)] opacity-75'
-                    }`}
-                  >
+                    <figcaption className="text-[13px] font-medium text-secondary-warm">
+                      暖色浅色
+                    </figcaption>
+                  </figure>
+                  <figure className="space-y-1.5">
                     <img
                       src={wallpaperDarkUrl}
                       alt="深色默认壁纸"
-                      className="h-24 w-full object-cover"
+                      className={`h-24 w-full rounded-[8px] object-cover transition-[outline-color,opacity] duration-150 ${
+                        resolvedTheme === 'dark'
+                          ? 'outline-2 outline-primary outline-offset-2'
+                          : 'opacity-70'
+                      }`}
                     />
-                    <div className="px-3 py-2 text-[13px] font-medium surface-tint">
-                      暖色深色壁纸（临时默认）
-                    </div>
-                  </div>
+                    <figcaption className="text-[13px] font-medium text-secondary-warm">
+                      暖色深色
+                    </figcaption>
+                  </figure>
                 </div>
               </section>
             </>
@@ -294,12 +288,7 @@ export function SettingsPage(): React.JSX.Element {
           {settingsSection === 'game-java' ? (
             <>
               <section className="space-y-4">
-                <div>
-                  <h2 className="text-[16px] font-semibold">JVM 内存分配</h2>
-                  <p className="mt-0.5 text-[13px] text-secondary-warm">
-                    建议将最大内存设为 4096 MB 或更高以流畅运行整合包（范围 256 ~ 65536 MB）。
-                  </p>
-                </div>
+                <h2 className="text-[16px] font-semibold">JVM 内存分配</h2>
 
                 {settings.error ? (
                   <p role="alert" className="text-[13px] text-error">
@@ -369,12 +358,12 @@ export function SettingsPage(): React.JSX.Element {
 
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[13px] text-secondary-warm">
-                      {!memoryValid ? '请确保最小内存不超过最大内存（256–65536 MB）' : ''}
+                      {!memoryValid ? '最小内存需不大于最大内存（256–65536 MB）' : ''}
                     </span>
                     <button
                       type="submit"
                       disabled={action.pending || !memoryValid}
-                      className="btn btn-primary btn-sm h-9 rounded-[11px] px-4 text-[13px] font-medium"
+                      className="btn btn-primary btn-sm h-9 rounded-full px-5 text-[13px] font-medium"
                     >
                       保存内存设置
                     </button>
@@ -385,9 +374,9 @@ export function SettingsPage(): React.JSX.Element {
               <section className="pt-5 border-t divider-warm space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-[16px] font-semibold">全局默认 Java 环境</h2>
+                    <h2 className="text-[16px] font-semibold">全局 Java</h2>
                     <p className="mt-0.5 text-[13px] text-secondary-warm tabular-nums">
-                      当前模式：{settings.value?.java.mode ?? 'auto'}
+                      {JAVA_MODE_LABELS[settings.value?.java.mode ?? 'auto']}
                       {settings.value?.java.path ? ` · ${settings.value.java.path}` : ''}
                     </p>
                   </div>
@@ -397,10 +386,10 @@ export function SettingsPage(): React.JSX.Element {
                       type="button"
                       disabled={action.pending}
                       onClick={() => void handleScanJava()}
-                      className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium gap-1.5"
+                      className="btn btn-sm btn-ghost surface-tint rounded-full text-[13px] font-medium gap-1.5"
                     >
                       <StaticLucideIcon icon={RefreshCw} size={14} />
-                      <span>扫描 Java</span>
+                      <span>扫描</span>
                     </button>
                     <button
                       type="button"
@@ -412,7 +401,7 @@ export function SettingsPage(): React.JSX.Element {
                           refreshAll
                         )
                       }
-                      className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium"
+                      className="btn btn-sm btn-ghost surface-tint rounded-full text-[13px] font-medium"
                     >
                       自动选择
                     </button>
@@ -426,7 +415,7 @@ export function SettingsPage(): React.JSX.Element {
                           () => tasks.reload()
                         )
                       }
-                      className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium gap-1.5"
+                      className="btn btn-sm btn-ghost surface-tint rounded-full text-[13px] font-medium gap-1.5"
                     >
                       <StaticLucideIcon icon={Download} size={14} />
                       <span>安装受管 Java</span>
@@ -435,9 +424,9 @@ export function SettingsPage(): React.JSX.Element {
                 </div>
 
                 {javaScan ? (
-                  <div className="rounded-[14px] surface-tint p-3.5 space-y-2.5">
+                  <div className="pt-3 border-t divider-warm space-y-2.5">
                     <p className="text-[13px] text-secondary-warm tabular-nums">
-                      默认需要 Java {javaScan.requiredMajor}（{javaScan.systemArch}），已选择：
+                      需 Java {javaScan.requiredMajor}（{javaScan.systemArch}）· 已选：
                       {javaScan.selected?.path ?? '无'}
                     </p>
                     <ul className="divide-y divider-warm">
@@ -476,7 +465,7 @@ export function SettingsPage(): React.JSX.Element {
                                   refreshAll
                                 )
                               }
-                              className="btn btn-xs btn-ghost surface-tint rounded-[8px] h-7 px-2.5 text-[13px] gap-1 shrink-0"
+                              className="btn btn-xs btn-ghost surface-tint rounded-full h-7 px-3 text-[13px] gap-1 shrink-0"
                             >
                               <StaticLucideIcon icon={Check} size={13} />
                               <span>选用</span>
@@ -501,7 +490,7 @@ export function SettingsPage(): React.JSX.Element {
                 >
                   <label className="flex-1 min-w-[240px] space-y-1">
                     <span className="text-[13px] font-medium text-secondary-warm">
-                      手动 Java 可执行文件路径
+                      手动 Java 路径
                     </span>
                     <input
                       value={manualJavaPath}
@@ -513,9 +502,9 @@ export function SettingsPage(): React.JSX.Element {
                   <button
                     type="submit"
                     disabled={action.pending || manualJavaPath.trim().length === 0}
-                    className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-4 text-[13px] font-medium"
+                    className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
                   >
-                    使用该路径
+                    应用
                   </button>
                 </form>
               </section>
@@ -526,12 +515,7 @@ export function SettingsPage(): React.JSX.Element {
           {settingsSection === 'download-auth' ? (
             <>
               <section className="space-y-3">
-                <div>
-                  <h2 className="text-[16px] font-semibold">下载源策略</h2>
-                  <p className="mt-0.5 text-[13px] text-secondary-warm">
-                    自动模式优先使用高速镜像并在失败时回退官方源，可按网络环境手动指定。
-                  </p>
-                </div>
+                <h2 className="text-[16px] font-semibold">下载源策略</h2>
 
                 <SegmentedControl<DownloadStrategy>
                   ariaLabel="下载源策略"
@@ -544,13 +528,9 @@ export function SettingsPage(): React.JSX.Element {
 
               <section className="pt-5 border-t divider-warm space-y-3.5">
                 <div className="flex items-center gap-2">
-                  <StaticLucideIcon icon={Shield} size={17} className="text-primary" />
-                  <h2 className="text-[16px] font-semibold">authlib-injector 认证组件</h2>
+                  <StaticLucideIcon icon={Shield} size={16} className="text-primary" />
+                  <h2 className="text-[16px] font-semibold">authlib-injector</h2>
                 </div>
-                <p className="text-[13px] text-secondary-warm">
-                  让游戏使用社团皮肤站账号登录的必备组件（启动时自动加载，非 Mojang
-                  正版验证）。显示「未下载」时，请点击「下载或修复组件」，客户端会校验后安装；否则无法以社团账号启动游戏。
-                </p>
 
                 {injector.error ? (
                   <p role="alert" className="text-[13px] text-error">
@@ -559,60 +539,64 @@ export function SettingsPage(): React.JSX.Element {
                 ) : null}
 
                 {injector.value ? (
-                  <div className="rounded-[14px] surface-tint p-4 space-y-2 text-[13px]">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-                      <span>
-                        状态：<strong>{INJECTOR_STATE_LABELS[injector.value.state]}</strong>
+                  <div className="space-y-1.5 text-[13px]">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-secondary-warm tabular-nums">
+                      <span className="font-semibold text-base-content">
+                        {INJECTOR_STATE_LABELS[injector.value.state]}
                       </span>
                       <span>·</span>
-                      <span>固定版本：{injector.value.configuredVersion ?? '未配置'}</span>
+                      <span>v{injector.value.configuredVersion ?? '未配置'}</span>
                       {injector.value.installedVersion ? (
                         <>
                           <span>·</span>
-                          <span>已安装：{injector.value.installedVersion}</span>
+                          <span>已安装 {injector.value.installedVersion}</span>
                         </>
                       ) : null}
                       {injector.value.source ? (
                         <>
                           <span>·</span>
-                          <span>来源：{injector.value.source}</span>
+                          <span>{injector.value.source}</span>
                         </>
                       ) : null}
                     </div>
 
                     {injector.value.updateAvailable ? (
-                      <p className="text-secondary-warm">
-                        官方元数据报告新版本 {injector.value.updateAvailable.version}
-                        ；客户端当前固定使用 {injector.value.configuredVersion ?? '受信任版本'}
-                        ，不会自动切换。
+                      <p className="text-secondary-warm tabular-nums">
+                        上游新版本 {injector.value.updateAvailable.version}（当前固定{' '}
+                        {injector.value.configuredVersion ?? '受信任版本'}）
                       </p>
                     ) : null}
 
                     {injector.value.metadataIssue ? (
                       <p role="alert" className="text-warning">
-                        元数据完整性异常：{injector.value.metadataIssue.message} 已忽略该元数据。
+                        元数据异常：{injector.value.metadataIssue.message}
                       </p>
                     ) : null}
 
                     {injector.value.error ? (
                       <p role="alert" className="text-error">
-                        组件异常：{injector.value.error.message}
+                        {injector.value.error.message}
                       </p>
                     ) : null}
                   </div>
                 ) : injector.loading ? (
-                  <p className="text-[13px] text-secondary-warm">正在读取认证组件状态…</p>
+                  <p className="text-[13px] text-secondary-warm">读取中…</p>
                 ) : null}
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={action.pending}
-                    onClick={() => injector.reload()}
-                    className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium gap-1.5"
+                    onClick={() =>
+                      void execute(
+                        '认证组件已校验并就绪',
+                        () => window.api.authlibInjector.repair(),
+                        injector.reload
+                      )
+                    }
+                    className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium"
                   >
-                    <StaticLucideIcon icon={RefreshCw} size={14} />
-                    <span>刷新状态</span>
+                    下载或修复组件
                   </button>
                   <button
                     type="button"
@@ -624,23 +608,18 @@ export function SettingsPage(): React.JSX.Element {
                         injector.reload
                       )
                     }
-                    className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium"
+                    className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium"
                   >
-                    检查官方元数据
+                    检查元数据
                   </button>
                   <button
                     type="button"
                     disabled={action.pending}
-                    onClick={() =>
-                      void execute(
-                        '认证组件已校验并就绪',
-                        () => window.api.authlibInjector.repair(),
-                        injector.reload
-                      )
-                    }
-                    className="btn btn-primary btn-sm rounded-[10px] text-[13px] font-medium"
+                    onClick={() => injector.reload()}
+                    className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
                   >
-                    下载或修复组件
+                    <StaticLucideIcon icon={RefreshCw} size={14} />
+                    <span>刷新</span>
                   </button>
                 </div>
               </section>
@@ -651,25 +630,19 @@ export function SettingsPage(): React.JSX.Element {
           {settingsSection === 'diagnostics-updates' ? (
             <>
               <section className="space-y-3.5">
-                <div>
-                  <h2 className="text-[16px] font-semibold">客户端更新</h2>
-                  <p className="mt-0.5 text-[13px] text-secondary-warm">
-                    检查仙建世界客户端新版本，下载并校验官方安装包。
-                  </p>
-                </div>
+                <h2 className="text-[16px] font-semibold">客户端更新</h2>
 
                 {updateResult ? (
-                  <div className="rounded-[14px] surface-tint p-4 space-y-1.5 text-[13px]">
-                    <div className="font-medium text-base-content">
-                      {UPDATE_STATUS_LABELS[updateResult.status]}（当前版本{' '}
-                      <span className="tabular-nums">{updateResult.currentVersion}</span>）
+                  <div className="space-y-1 text-[13px]">
+                    <div className="font-semibold text-base-content tabular-nums">
+                      {UPDATE_STATUS_LABELS[updateResult.status]} · v{updateResult.currentVersion}
                     </div>
                     {updateResult.reason ? (
                       <p className="text-secondary-warm">{updateResult.reason}</p>
                     ) : null}
                     {updateResult.artifact ? (
                       <p className="text-secondary-warm tabular-nums">
-                        新版本 {updateResult.artifact.version} · {updateResult.artifact.platform}/
+                        v{updateResult.artifact.version} · {updateResult.artifact.platform}/
                         {updateResult.artifact.arch}
                         {updateResult.artifact.notes ? ` · ${updateResult.artifact.notes}` : ''}
                       </p>
@@ -682,7 +655,7 @@ export function SettingsPage(): React.JSX.Element {
                     type="button"
                     disabled={action.pending}
                     onClick={() => void handleCheckUpdate()}
-                    className="btn btn-primary btn-sm rounded-[10px] text-[13px] font-medium gap-1.5"
+                    className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                   >
                     <StaticLucideIcon icon={RefreshCw} size={14} />
                     <span>检查更新</span>
@@ -695,7 +668,7 @@ export function SettingsPage(): React.JSX.Element {
                         onClick={() =>
                           void execute('更新安装包已下载', () => window.api.updates.download())
                         }
-                        className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium gap-1.5"
+                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                       >
                         <StaticLucideIcon icon={Download} size={14} />
                         <span>下载更新</span>
@@ -706,7 +679,7 @@ export function SettingsPage(): React.JSX.Element {
                         onClick={() =>
                           void execute('已打开更新文件', () => window.api.updates.openDownload())
                         }
-                        className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium gap-1.5"
+                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                       >
                         <StaticLucideIcon icon={FolderOpen} size={14} />
                         <span>打开更新文件</span>
@@ -717,17 +690,12 @@ export function SettingsPage(): React.JSX.Element {
               </section>
 
               <section className="pt-5 border-t divider-warm flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-[16px] font-semibold">导出脱敏诊断包</h2>
-                  <p className="mt-0.5 text-[13px] text-secondary-warm">
-                    打包客户端运行日志与环境摘要用于排查问题，自动移除所有密码与访问令牌。
-                  </p>
-                </div>
+                <h2 className="text-[16px] font-semibold">脱敏诊断包</h2>
                 <button
                   type="button"
                   disabled={action.pending}
                   onClick={() => void handleExportDiagnostics()}
-                  className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-4 text-[13px] font-medium gap-1.5 shrink-0"
+                  className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5 shrink-0"
                 >
                   <StaticLucideIcon icon={Download} size={14} />
                   <span>导出诊断信息</span>
@@ -735,16 +703,11 @@ export function SettingsPage(): React.JSX.Element {
               </section>
 
               <section className="pt-5 border-t divider-warm flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-[16px] font-semibold">新手入服引导</h2>
-                  <p className="mt-0.5 text-[13px] text-secondary-warm">
-                    在首页重新打开带遮罩的分步引导，逐一了解账号、整合包与启动入口。
-                  </p>
-                </div>
+                <h2 className="text-[16px] font-semibold">新手引导</h2>
                 <button
                   type="button"
                   onClick={startTour}
-                  className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-4 text-[13px] font-medium gap-1.5 shrink-0"
+                  className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5 shrink-0"
                 >
                   <StaticLucideIcon icon={Compass} size={14} />
                   <span>重新打开引导</span>
@@ -760,32 +723,30 @@ export function SettingsPage(): React.JSX.Element {
                 <img
                   src={brandLogoUrl}
                   alt="仙建世界客户端 Logo"
-                  className="h-16 w-16 rounded-[18px] object-cover border border-[var(--xauat-border-subtle)]"
+                  className="h-14 w-14 rounded-[11px] object-cover"
                   draggable={false}
                 />
                 <div className="min-w-0">
-                  <h2 className="text-[18px] font-semibold tracking-tight">
-                    仙建世界客户端（Xianjian Client）
-                  </h2>
+                  <h2 className="text-[18px] font-semibold tracking-tight">仙建世界客户端</h2>
                   {appInfo.value ? (
-                    <p className="mt-1 text-[13px] text-secondary-warm tabular-nums">
-                      版本 {appInfo.value.version} · {appInfo.value.platform}-{appInfo.value.arch} ·
+                    <p className="mt-0.5 text-[13px] text-secondary-warm tabular-nums">
+                      v{appInfo.value.version} · {appInfo.value.platform}-{appInfo.value.arch} ·
                       Electron {appInfo.value.electron}
                     </p>
                   ) : (
-                    <p className="mt-1 text-[13px] text-secondary-warm">正在读取版本信息…</p>
+                    <p className="mt-0.5 text-[13px] text-secondary-warm">读取中…</p>
                   )}
                 </div>
               </section>
 
               {appInfo.value ? (
-                <section className="pt-5 border-t divider-warm space-y-1.5 text-[13px] text-secondary-warm">
-                  <div className="font-medium text-base-content">数据目录</div>
+                <section className="pt-5 border-t divider-warm space-y-1 text-[13px] text-secondary-warm">
+                  <div className="font-semibold text-base-content">数据目录</div>
                   <div className="break-all select-text">{appInfo.value.dataRoot}</div>
                 </section>
               ) : null}
 
-              <section className="pt-5 border-t divider-warm space-y-3">
+              <section className="pt-5 border-t divider-warm space-y-2.5">
                 <h2 className="text-[16px] font-semibold">社团链接</h2>
                 <ul className="divide-y divider-warm">
                   {COMMUNITY_LINKS.map((link) => {
@@ -795,10 +756,7 @@ export function SettingsPage(): React.JSX.Element {
                         key={link.id}
                         className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                       >
-                        <div>
-                          <div className="text-[14px] font-medium">{link.label}</div>
-                          <div className="text-[13px] text-secondary-warm">{link.description}</div>
-                        </div>
+                        <span className="text-[14px] font-medium">{link.label}</span>
                         <button
                           type="button"
                           disabled={action.pending || !configured}
@@ -807,7 +765,7 @@ export function SettingsPage(): React.JSX.Element {
                               window.api.app.openLink(link.id)
                             )
                           }
-                          className="btn btn-sm btn-ghost surface-tint rounded-[10px] text-[13px] font-medium gap-1.5 shrink-0"
+                          className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium gap-1.5 shrink-0"
                         >
                           <span>{configured ? '打开' : '暂未配置'}</span>
                           {configured ? <StaticLucideIcon icon={ExternalLink} size={13} /> : null}

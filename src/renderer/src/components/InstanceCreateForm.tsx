@@ -204,15 +204,10 @@ function InstanceCreateForm({
       <form onSubmit={(event) => void submit(event)} className="space-y-7">
         {/* Step 1: Minecraft Version */}
         <section className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="text-[17px] font-semibold leading-[1.24] tracking-[-0.374px] text-base-content">
-                选择 Minecraft 版本
-              </h2>
-              <p className="mt-1 text-[14px] leading-[1.43] text-secondary-warm">
-                获取官方或镜像源版本清单，支持筛选正式版或快照版。
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="text-[16px] font-semibold tracking-tight text-base-content">
+              选择 Minecraft 版本
+            </h2>
             <div className="flex items-center gap-3 shrink-0">
               {games ? (
                 <label className="inline-flex items-center gap-2.5 text-[14px] text-base-content cursor-pointer select-none">
@@ -288,15 +283,10 @@ function InstanceCreateForm({
         </section>
 
         {/* Step 2: Loader & Version */}
-        <section className="pt-7 border-t divider-warm space-y-4">
-          <div>
-            <h2 className="text-[17px] font-semibold leading-[1.24] tracking-[-0.374px] text-base-content">
-              选择加载器与版本
-            </h2>
-            <p className="mt-1 text-[14px] leading-[1.43] text-secondary-warm">
-              支持 Fabric、Forge、NeoForge、Quilt 与 LiteLoader。
-            </p>
-          </div>
+        <section className="pt-6 border-t divider-warm space-y-4">
+          <h2 className="text-[16px] font-semibold tracking-tight text-base-content">
+            选择加载器与版本
+          </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
             <label className="block space-y-1.5">
@@ -357,15 +347,10 @@ function InstanceCreateForm({
         </section>
 
         {/* Step 3: Name & Java Policy */}
-        <section className="pt-7 border-t divider-warm space-y-4">
-          <div>
-            <h2 className="text-[17px] font-semibold leading-[1.24] tracking-[-0.374px] text-base-content">
-              实例名称与 Java 策略
-            </h2>
-            <p className="mt-1 text-[14px] leading-[1.43] text-secondary-warm">
-              名称留空时将按游戏版本与加载器自动命名；Java 默认自动匹配兼容版本。
-            </p>
-          </div>
+        <section className="pt-6 border-t divider-warm space-y-4">
+          <h2 className="text-[16px] font-semibold tracking-tight text-base-content">
+            实例名称与 Java 策略
+          </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block space-y-1.5">
@@ -376,7 +361,7 @@ function InstanceCreateForm({
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 maxLength={120}
-                placeholder="可选，例如 仙建生存 1.21.5"
+                placeholder="可选，留空自动命名"
                 disabled={action.pending || disabled}
                 className={`input input-bordered ${fieldBaseClass}`}
               />

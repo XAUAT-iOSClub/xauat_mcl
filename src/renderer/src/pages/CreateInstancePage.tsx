@@ -17,7 +17,7 @@ export function CreateInstancePage(): React.JSX.Element {
             type="button"
             onClick={() => setInstancesView('list')}
             aria-label="返回版本与整合包"
-            className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-[11px] px-3 text-[13px] font-medium gap-1.5"
+            className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={ArrowLeft} size={15} />
             <span>返回</span>

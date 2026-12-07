@@ -11,27 +11,27 @@ interface TourStep {
 const TOUR_STEPS: readonly TourStep[] = [
   {
     title: '欢迎来到仙建世界',
-    body: '只需几步，就能完成账号登录、整合包安装并进入服务器。接下来带你认识各个入口。'
+    body: '三步完成登录、安装整合包并启动游戏。'
   },
   {
     target: 'account',
     title: '登录你的社团账号',
-    body: '点击这里使用皮肤站账号登录并选择游戏角色。支持添加多个账号，随时切换。'
+    body: '使用皮肤站账号登录并选择角色，支持多账号切换。'
   },
   {
     target: 'nav',
     title: '版本与整合包',
-    body: '在「版本与整合包」导入社团 .mrpack 整合包或新建 MC 版本；Java、下载源等选项在「设置」中。'
+    body: '在此导入 .mrpack 整合包或新建 MC 版本。'
   },
   {
     target: 'launch',
     title: '一键启动游戏',
-    body: '准备就绪后点击这里启动。右键该按钮，或点击上方的小箭头，可以快速切换实例。'
+    body: '点击启动；右键或点击上方箭头快速切换实例。'
   },
   {
     target: 'tab-settings',
     title: '随时重新查看引导',
-    body: '想再看一遍？前往「设置 → 诊断与更新」，即可重新打开这份新手引导。'
+    body: '可在「设置 → 诊断与更新」随时重新打开。'
   }
 ]
 

@@ -81,9 +81,7 @@ export function InstancesPage(): React.JSX.Element {
         version: pack.version,
         minecraftVersion: PUBLIC_CONFIG.game.minecraftVersion,
         loaderLabel: `Fabric ${PUBLIC_CONFIG.game.fabricLoader}`,
-        summary: ready
-          ? '一键下载、校验并安装仙建世界官方预配置整合包。'
-          : '远端下载地址尚未发布，当前可直接点击右上角「导入 .mrpack」安装本地整合包。',
+        summary: '',
         sizeBytes: pack.sizeBytes,
         ready,
         installed,
@@ -140,7 +138,7 @@ export function InstancesPage(): React.JSX.Element {
             type="button"
             disabled={action.pending}
             onClick={handleImportLocal}
-            className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-[11px] px-3.5 text-[13px] font-medium gap-1.5"
+            className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-full px-4 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={FolderUp} size={15} />
             <span>导入 .mrpack</span>
@@ -149,7 +147,7 @@ export function InstancesPage(): React.JSX.Element {
             type="button"
             disabled={action.pending}
             onClick={() => setInstancesView('create')}
-            className="btn btn-primary btn-sm h-9 min-h-0 rounded-[11px] px-3.5 text-[13px] font-medium gap-1.5"
+            className="btn btn-primary btn-sm h-9 min-h-0 rounded-full px-4 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={Plus} size={15} />
             <span>新建 MC 版本</span>
@@ -160,7 +158,7 @@ export function InstancesPage(): React.JSX.Element {
       {/* Main Content: Installed Instances + Cloud Modpacks */}
       {list.length === 0 && !instances.loading ? (
         <div className="flex-1 min-h-0 overflow-y-auto warm-scroll px-6 py-7">
-          <div className="mx-auto w-full max-w-[760px] space-y-8">
+          <div className="mx-auto w-full max-w-[720px] space-y-7">
             {installingTasks.length > 0 ? (
               <InstallingTasksHero
                 tasks={installingTasks}
@@ -176,47 +174,23 @@ export function InstancesPage(): React.JSX.Element {
                 onCreateAnother={() => setInstancesView('create')}
               />
             ) : (
-              <section aria-label="已安装实例" className="space-y-3">
-                <h2 className="text-[16px] font-semibold text-base-content">已安装实例</h2>
-                <div className="flex flex-col items-center rounded-[18px] border border-[var(--xauat-border-subtle)] surface-tint px-6 py-8 text-center">
-                  <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-[14px] bg-primary/12 text-primary">
-                    <StaticLucideIcon icon={Layers} size={22} />
-                  </div>
-                  <h3 className="text-[16px] font-semibold">尚未安装游戏实例</h3>
-                  <p className="mt-1.5 max-w-[420px] text-[13px] leading-[1.5] text-secondary-warm">
-                    可直接从下方云整合包列表下载安装，或导入本地 `.mrpack` 整合包、新建自定义
-                    Minecraft 版本。
-                  </p>
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                    <button
-                      type="button"
-                      disabled={action.pending}
-                      onClick={handleImportLocal}
-                      className="btn btn-primary btn-sm h-9 min-h-0 rounded-[11px] px-4 text-[13px] font-medium gap-1.5"
-                    >
-                      <StaticLucideIcon icon={FolderUp} size={14} />
-                      <span>导入本地 .mrpack</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={action.pending}
-                      onClick={() => setInstancesView('create')}
-                      className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-[11px] border border-[var(--xauat-border-subtle)] px-4 text-[13px] font-medium gap-1.5"
-                    >
-                      <StaticLucideIcon icon={Plus} size={14} />
-                      <span>新建 MC 版本</span>
-                    </button>
-                  </div>
-                </div>
+              <section
+                aria-label="已安装实例"
+                className="flex flex-col items-center py-6 text-center"
+              >
+                <StaticLucideIcon icon={Layers} size={24} className="mb-2.5 text-secondary-warm" />
+                <h2 className="text-[16px] font-semibold text-base-content">尚未安装游戏实例</h2>
               </section>
             )}
 
-            <CloudModpacksSection
-              variant="full"
-              packs={cloudPacks}
-              disabled={action.pending}
-              onDownload={handleDownloadCloudPack}
-            />
+            <div className="pt-6 border-t divider-warm">
+              <CloudModpacksSection
+                variant="full"
+                packs={cloudPacks}
+                disabled={action.pending}
+                onDownload={handleDownloadCloudPack}
+              />
+            </div>
           </div>
         </div>
       ) : (
@@ -232,7 +206,7 @@ export function InstancesPage(): React.JSX.Element {
               ) : null}
 
               <div className="mb-2 flex items-center justify-between px-1 shrink-0">
-                <h2 className="text-[12px] font-semibold text-secondary-warm">
+                <h2 className="text-[13px] font-semibold text-secondary-warm tabular-nums">
                   已安装实例（{list.length}）
                 </h2>
               </div>
@@ -242,15 +216,15 @@ export function InstancesPage(): React.JSX.Element {
                   <StaticLucideIcon
                     icon={Search}
                     size={15}
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-secondary-warm"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary-warm"
                   />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="筛选实例名称或版本"
+                    placeholder="筛选实例"
                     aria-label="筛选实例"
-                    className="input input-bordered w-full h-9 pl-9 rounded-[11px] bg-base-100/70 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+                    className="input input-bordered w-full h-9 pl-9 pr-4 rounded-full bg-base-100/70 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
                   />
                 </div>
               ) : null}
@@ -263,7 +237,7 @@ export function InstancesPage(): React.JSX.Element {
 
               <ul
                 aria-label="已安装实例列表"
-                className="flex-1 min-h-0 space-y-1.5 overflow-y-auto warm-scroll pr-1"
+                className="flex-1 min-h-0 space-y-0.5 overflow-y-auto warm-scroll pr-1"
               >
                 {filteredList.map((instance) => {
                   const isSelected = selectedInstance?.id === instance.id
@@ -273,14 +247,14 @@ export function InstancesPage(): React.JSX.Element {
                       <button
                         type="button"
                         onClick={() => setSelectedId(instance.id)}
-                        className={`w-full rounded-[14px] px-3.5 py-3 text-left transition-[background-color,border-color] duration-150 cursor-pointer border ${
+                        className={`w-full rounded-[11px] px-3 py-2.5 text-left transition-[background-color] duration-150 cursor-pointer ${
                           isSelected
-                            ? 'border-[var(--xauat-pill-border)] bg-[var(--xauat-pill-bg)]'
-                            : 'border-transparent hover:bg-[var(--xauat-surface-tint)]'
+                            ? 'bg-[var(--xauat-pill-bg)]'
+                            : 'hover:bg-[var(--xauat-surface-tint)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[14px] font-medium truncate text-base-content">
+                          <span className="text-[14px] font-semibold truncate text-base-content">
                             {instance.name}
                           </span>
                           <span
@@ -290,12 +264,12 @@ export function InstancesPage(): React.JSX.Element {
                             title={instance.playable ? '可启动' : '需修复'}
                           />
                         </div>
-                        <div className="mt-1 flex items-center justify-between gap-2 text-[13px] text-secondary-warm tabular-nums">
+                        <div className="mt-0.5 flex items-center justify-between gap-2 text-[13px] text-secondary-warm tabular-nums">
                           <span className="truncate">
                             MC {instance.minecraftVersion} · {LOADER_LABELS[instance.loader.type]}
                           </span>
                           {isDefault ? (
-                            <span className="shrink-0 text-primary font-medium">默认</span>
+                            <span className="shrink-0 text-primary font-semibold">默认</span>
                           ) : null}
                         </div>
                       </button>
@@ -338,7 +312,7 @@ export function InstancesPage(): React.JSX.Element {
                         type="button"
                         disabled={action.pending}
                         onClick={() => void selectActiveInstance(selectedInstance.id)}
-                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-3 text-[13px] font-medium gap-1.5"
+                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
                       >
                         <StaticLucideIcon icon={Check} size={14} />
                         <span>设为默认</span>
@@ -348,7 +322,7 @@ export function InstancesPage(): React.JSX.Element {
                       type="button"
                       disabled={action.pending || !selectedInstance.playable || isRunning}
                       onClick={() => handleLaunchInstance(selectedInstance)}
-                      className="btn btn-primary btn-sm h-9 rounded-[11px] px-4 text-[13px] font-medium gap-1.5"
+                      className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                     >
                       <StaticLucideIcon icon={Play} size={14} />
                       <span>{isRunning ? '游戏运行中' : '启动该实例'}</span>
@@ -359,19 +333,18 @@ export function InstancesPage(): React.JSX.Element {
                 {!selectedInstance.playable ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-[14px] bg-warning/15 px-4 py-3 text-[13px] text-base-content"
+                    className="flex items-start gap-2.5 rounded-[11px] bg-warning/15 px-4 py-3 text-[13px] text-base-content"
                   >
                     <StaticLucideIcon
                       icon={AlertTriangle}
                       size={16}
                       className="mt-0.5 shrink-0 text-warning"
                     />
-                    <div>
-                      <div className="font-medium">该实例暂不可启动</div>
-                      <p className="mt-0.5 text-secondary-warm">
-                        {selectedInstance.issue?.message ??
-                          '请检查下方 Java 配置或重新导入整合包。'}
-                      </p>
+                    <div className="min-w-0">
+                      <span className="font-semibold">暂不可启动</span>
+                      <span className="ml-2 text-secondary-warm">
+                        {selectedInstance.issue?.message ?? '请检查 Java 配置或重新导入。'}
+                      </span>
                     </div>
                   </div>
                 ) : null}
@@ -386,12 +359,7 @@ export function InstancesPage(): React.JSX.Element {
 
                 {selectedInstance.loader.type === 'liteloader' ? (
                   <section className="pt-5 border-t divider-warm flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-[16px] font-semibold">LiteLoader 模组</h2>
-                      <p className="mt-0.5 text-[13px] text-secondary-warm">
-                        选择本地 `.litemod` 文件并安全导入该实例的模组目录。
-                      </p>
-                    </div>
+                    <h2 className="text-[16px] font-semibold">LiteLoader 模组</h2>
                     <button
                       type="button"
                       disabled={action.pending || !selectedInstance.playable}
@@ -402,7 +370,7 @@ export function InstancesPage(): React.JSX.Element {
                           instances.reload
                         )
                       }
-                      className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-3.5 text-[13px] font-medium gap-1.5"
+                      className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                     >
                       <StaticLucideIcon icon={FolderUp} size={14} />
                       <span>导入 .litemod</span>
@@ -412,7 +380,7 @@ export function InstancesPage(): React.JSX.Element {
 
                 <section className="pt-5 border-t divider-warm flex items-center gap-2 text-[13px] text-secondary-warm">
                   <StaticLucideIcon icon={FolderOpen} size={15} className="shrink-0" />
-                  <span className="truncate">实例目录标识：{selectedInstance.directory}</span>
+                  <span className="truncate">{selectedInstance.directory}</span>
                 </section>
               </div>
             ) : (

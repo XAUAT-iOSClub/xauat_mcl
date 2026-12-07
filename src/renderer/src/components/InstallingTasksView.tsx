@@ -160,9 +160,9 @@ export function InstallingTasksHero({
                     type="button"
                     disabled={disabled}
                     aria-label={`取消 ${task.target.instanceName || '安装任务'}`}
-                    title="取消任务"
+                    data-tip="取消任务"
                     onClick={() => onCancel(task.id)}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
+                    className="tooltip tooltip-left flex h-7 w-7 items-center justify-center rounded-full text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
                   >
                     <StaticLucideIcon icon={X} size={14} />
                   </button>

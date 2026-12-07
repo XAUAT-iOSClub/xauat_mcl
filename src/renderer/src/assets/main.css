@@ -278,35 +278,6 @@ textarea,
   position: relative;
 }
 
-.dock-item[data-tooltip]::before {
-  content: attr(data-tooltip);
-  pointer-events: none;
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 50%;
-  z-index: 20;
-  transform: translate(-50%, 4px);
-  white-space: nowrap;
-  border-radius: 9999px;
-  border: 1px solid var(--xauat-border-subtle);
-  background: var(--xauat-popover-bg);
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--color-base-content);
-  opacity: 0;
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
-}
-
-.dock-item[data-tooltip]:hover::before,
-.dock-item[data-tooltip]:focus-within::before {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
 .launch-orb-ready {
   background: #b87e42;
   color: #fffaf2;

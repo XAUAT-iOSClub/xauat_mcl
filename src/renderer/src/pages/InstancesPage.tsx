@@ -258,10 +258,10 @@ export function InstancesPage(): React.JSX.Element {
                             {instance.name}
                           </span>
                           <span
-                            className={`h-2 w-2 shrink-0 rounded-full ${
+                            className={`tooltip h-2 w-2 shrink-0 rounded-full ${
                               instance.playable ? 'bg-success' : 'bg-warning'
                             }`}
-                            title={instance.playable ? '可启动' : '需修复'}
+                            data-tip={instance.playable ? '可启动' : '需修复'}
                           />
                         </div>
                         <div className="mt-0.5 flex items-center justify-between gap-2 text-[13px] text-secondary-warm tabular-nums">

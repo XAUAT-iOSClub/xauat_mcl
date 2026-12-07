@@ -9,6 +9,7 @@ import {
 } from 'react'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
+export type LightWallpaper = 'florwyn' | 'xauat'
 export type ResolvedTheme = 'light' | 'dark'
 export type ActivePage = 'home' | 'instances' | 'settings'
 export type InstancesView = 'list' | 'create'
@@ -17,6 +18,7 @@ export type SettingsSection =
 export type GlobalOverlay = 'none' | 'account' | 'quick-switch' | 'tasks' | 'game-run'
 
 const THEME_STORAGE_KEY = 'xauat.ui.themeMode'
+const LIGHT_WALLPAPER_STORAGE_KEY = 'xauat.ui.lightWallpaper'
 const TOUR_SEEN_STORAGE_KEY = 'xauat.ui.tourSeen'
 
 function readStoredThemeMode(): ThemeMode {
@@ -27,6 +29,15 @@ function readStoredThemeMode(): ThemeMode {
     // Ignore storage access errors in restricted environments
   }
   return 'light'
+}
+
+function readStoredLightWallpaper(): LightWallpaper {
+  try {
+    if (window.localStorage.getItem(LIGHT_WALLPAPER_STORAGE_KEY) === 'xauat') return 'xauat'
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+  return 'florwyn'
 }
 
 function readTourSeen(): boolean {
@@ -46,6 +57,8 @@ function getSystemDarkPreference(): boolean {
 export interface UiPreferencesContextValue {
   themeMode: ThemeMode
   resolvedTheme: ResolvedTheme
+  lightWallpaper: LightWallpaper
+  setLightWallpaper: (wallpaper: LightWallpaper) => void
   setThemeMode: (mode: ThemeMode) => void
   activePage: ActivePage
   setActivePage: (page: ActivePage) => void
@@ -68,6 +81,8 @@ const UiPreferencesContext = createContext<UiPreferencesContextValue | null>(nul
 
 export function UiPreferencesProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const [themeMode, setThemeModeState] = useState<ThemeMode>(readStoredThemeMode)
+  const [lightWallpaper, setLightWallpaperState] =
+    useState<LightWallpaper>(readStoredLightWallpaper)
   const [systemDark, setSystemDark] = useState<boolean>(getSystemDarkPreference)
   const [activePage, setActivePageState] = useState<ActivePage>('home')
   const [instancesView, setInstancesView] = useState<InstancesView>('list')
@@ -95,6 +110,15 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
     setThemeModeState(mode)
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, mode)
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [])
+
+  const setLightWallpaper = useCallback((wallpaper: LightWallpaper) => {
+    setLightWallpaperState(wallpaper)
+    try {
+      window.localStorage.setItem(LIGHT_WALLPAPER_STORAGE_KEY, wallpaper)
     } catch {
       // Ignore storage write errors
     }
@@ -168,6 +192,8 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
     () => ({
       themeMode,
       resolvedTheme,
+      lightWallpaper,
+      setLightWallpaper,
       setThemeMode,
       activePage,
       setActivePage,
@@ -188,6 +214,8 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
     [
       themeMode,
       resolvedTheme,
+      lightWallpaper,
+      setLightWallpaper,
       setThemeMode,
       activePage,
       setActivePage,

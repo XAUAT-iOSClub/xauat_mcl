@@ -26,6 +26,7 @@ import type {
 } from '../../../shared/dto'
 import brandLogoUrl from '../assets/brand/logo.jpeg'
 import wallpaperDarkUrl from '../assets/wallpapers/Florwyn-dark.jpg'
+import wallpaperXauatUrl from '../assets/wallpapers/xauat.png'
 import wallpaperLightUrl from '../assets/wallpapers/Florwyn-light.jpg'
 import { AppMorphIcon, StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
@@ -91,8 +92,16 @@ const COMMUNITY_LINKS: ReadonlyArray<{ id: FixedLinkId; label: string }> = [
 ]
 
 export function SettingsPage(): React.JSX.Element {
-  const { settingsSection, setSettingsSection, themeMode, resolvedTheme, setThemeMode, startTour } =
-    useUiPreferences()
+  const {
+    settingsSection,
+    setSettingsSection,
+    themeMode,
+    resolvedTheme,
+    setThemeMode,
+    lightWallpaper,
+    setLightWallpaper,
+    startTour
+  } = useUiPreferences()
 
   const { appInfo, settings, injector, tasks, action, execute, refreshAll, showToast } =
     useLauncherData()
@@ -248,38 +257,47 @@ export function SettingsPage(): React.JSX.Element {
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-[16px] font-semibold">壁纸预览</h2>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <figure className="space-y-1.5">
-                    <img
-                      src={wallpaperLightUrl}
-                      alt="浅色默认壁纸"
-                      className={`h-24 w-full rounded-[8px] object-cover transition-[outline-color,opacity] duration-150 ${
-                        resolvedTheme === 'light'
-                          ? 'outline-2 outline-primary outline-offset-2'
-                          : 'opacity-70'
-                      }`}
-                    />
-                    <figcaption className="text-[13px] font-medium text-secondary-warm">
-                      暖色浅色
-                    </figcaption>
-                  </figure>
-                  <figure className="space-y-1.5">
-                    <img
-                      src={wallpaperDarkUrl}
-                      alt="深色默认壁纸"
-                      className={`h-24 w-full rounded-[8px] object-cover transition-[outline-color,opacity] duration-150 ${
-                        resolvedTheme === 'dark'
-                          ? 'outline-2 outline-primary outline-offset-2'
-                          : 'opacity-70'
-                      }`}
-                    />
-                    <figcaption className="text-[13px] font-medium text-secondary-warm">
-                      暖色深色
-                    </figcaption>
-                  </figure>
+                <h2 className="text-[16px] font-semibold">亮色主题壁纸</h2>
+                <p className="text-[13px] text-secondary-warm">
+                  在亮色主题下生效，深色主题继续使用默认壁纸。
+                </p>
+                <div role="group" aria-label="亮色主题壁纸" className="grid grid-cols-2 gap-4">
+                  {[
+                    { value: 'florwyn', label: 'Florwyn（默认）', src: wallpaperLightUrl },
+                    { value: 'xauat', label: '仙建世界', src: wallpaperXauatUrl }
+                  ].map((wallpaper) => (
+                    <button
+                      key={wallpaper.value}
+                      type="button"
+                      aria-pressed={lightWallpaper === wallpaper.value}
+                      onClick={() => setLightWallpaper(wallpaper.value as 'florwyn' | 'xauat')}
+                      className="cursor-pointer space-y-1.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-4"
+                    >
+                      <img
+                        src={wallpaper.src}
+                        alt=""
+                        className={`h-24 w-full rounded-lg object-cover ${
+                          lightWallpaper === wallpaper.value
+                            ? 'outline-2 outline-primary outline-offset-2'
+                            : 'opacity-70'
+                        }`}
+                      />
+                      <span className="block text-[13px] font-medium text-secondary-warm">
+                        {wallpaper.label}
+                      </span>
+                    </button>
+                  ))}
                 </div>
+                <figure className="max-w-[calc(50%-0.5rem)] space-y-1.5">
+                  <img
+                    src={wallpaperDarkUrl}
+                    alt="深色默认壁纸"
+                    className="h-24 w-full rounded-lg object-cover"
+                  />
+                  <figcaption className="text-[13px] text-secondary-warm">
+                    深色主题默认壁纸
+                  </figcaption>
+                </figure>
               </section>
             </>
           ) : null}
@@ -302,58 +320,73 @@ export function SettingsPage(): React.JSX.Element {
                 ) : null}
 
                 <form onSubmit={(event) => void handleSaveMemory(event)} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <label className="block space-y-1.5">
-                      <div className="flex items-center justify-between text-[13px]">
-                        <span className="font-medium text-secondary-warm">最小内存 (MB)</span>
-                        <span className="tabular-nums font-medium">{minMbInput} MB</span>
+                  <div className="space-y-6">
+                    {[
+                      {
+                        name: 'minMb',
+                        label: '最小内存',
+                        value: minMbInput,
+                        setValue: setMinMbInput
+                      },
+                      {
+                        name: 'maxMb',
+                        label: '最大内存',
+                        value: maxMbInput,
+                        setValue: setMaxMbInput
+                      }
+                    ].map(({ name, label, value, setValue }) => (
+                      <div key={name} className="space-y-3">
+                        <div className="flex items-center justify-between gap-3 text-[13px]">
+                          <label
+                            htmlFor={`${name}-slider`}
+                            className="font-medium text-secondary-warm"
+                          >
+                            {label}
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              name={name}
+                              type="number"
+                              min={256}
+                              max={65536}
+                              value={value}
+                              onChange={(event) => setValue(event.target.value)}
+                              aria-label={`${label} (MB)`}
+                              className="input input-sm w-24 rounded-lg bg-base-100/75 tabular-nums"
+                            />
+                            <span>MB</span>
+                          </div>
+                        </div>
+                        <div>
+                          <input
+                            id={`${name}-slider`}
+                            type="range"
+                            min={256}
+                            max={65536}
+                            step={256}
+                            value={Math.min(65536, Math.max(256, Number(value) || 256))}
+                            onChange={(event) => setValue(event.target.value)}
+                            aria-valuetext={`${value} MB`}
+                            className="range range-primary w-full"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="relative mx-2.5 mt-2 h-9 text-xs text-secondary-warm"
+                          >
+                            {[256, 16384, 32768, 49152, 65536].map((mark) => (
+                              <span
+                                key={mark}
+                                className="absolute flex -translate-x-1/2 flex-col items-center gap-1 whitespace-nowrap"
+                                style={{ left: `${((mark - 256) / (65536 - 256)) * 100}%` }}
+                              >
+                                <span>|</span>
+                                <span>{mark === 256 ? '256 MB' : `${mark / 1024} GB`}</span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                      <input
-                        type="range"
-                        min={256}
-                        max={16384}
-                        step={256}
-                        value={Math.min(16384, Math.max(256, Number(minMbInput) || 256))}
-                        onChange={(event) => setMinMbInput(event.target.value)}
-                        className="range range-xs range-primary w-full"
-                      />
-                      <input
-                        name="minMb"
-                        type="number"
-                        min={256}
-                        max={65536}
-                        value={minMbInput}
-                        onChange={(event) => setMinMbInput(event.target.value)}
-                        aria-label="最小内存 (MB)"
-                        className="input input-bordered w-full h-9 rounded-[11px] bg-base-100/75 text-[14px] tabular-nums border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
-                      />
-                    </label>
-
-                    <label className="block space-y-1.5">
-                      <div className="flex items-center justify-between text-[13px]">
-                        <span className="font-medium text-secondary-warm">最大内存 (MB)</span>
-                        <span className="tabular-nums font-medium">{maxMbInput} MB</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={512}
-                        max={32768}
-                        step={256}
-                        value={Math.min(32768, Math.max(512, Number(maxMbInput) || 512))}
-                        onChange={(event) => setMaxMbInput(event.target.value)}
-                        className="range range-xs range-primary w-full"
-                      />
-                      <input
-                        name="maxMb"
-                        type="number"
-                        min={256}
-                        max={65536}
-                        value={maxMbInput}
-                        onChange={(event) => setMaxMbInput(event.target.value)}
-                        aria-label="最大内存 (MB)"
-                        className="input input-bordered w-full h-9 rounded-[11px] bg-base-100/75 text-[14px] tabular-nums border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
-                      />
-                    </label>
+                    ))}
                   </div>
 
                   <div className="flex items-center justify-between gap-3">

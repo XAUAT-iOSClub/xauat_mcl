@@ -155,9 +155,9 @@ export function SkinCapeWidget({
 
         <button
           type="button"
-          title="皮肤站"
+          data-tip="皮肤站"
           onClick={() => void execute('已打开皮肤站', () => window.api.app.openLink('skinSite'))}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-secondary-warm hover:text-base-content surface-tint surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
+          className="tooltip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-secondary-warm hover:text-base-content surface-tint surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
         >
           <span>皮肤站</span>
           <StaticLucideIcon icon={ExternalLink} size={13} />
@@ -196,9 +196,9 @@ export function SkinCapeWidget({
           <button
             type="button"
             disabled={!capeDataUrl}
-            title={capeDataUrl ? '切换披风显示' : '未佩戴披风'}
+            data-tip={capeDataUrl ? '切换披风显示' : '未佩戴披风'}
             onClick={() => setShowCape((value) => !value)}
-            className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-[background-color,color] duration-150 ${
+            className={`tooltip inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-[background-color,color] duration-150 ${
               capeDataUrl
                 ? showCape
                   ? 'bg-[var(--xauat-pill-bg)] text-primary cursor-pointer'

@@ -267,7 +267,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
                   <button
                     type="button"
                     aria-label={`移除账号 ${account.name}`}
-                    title="移除该账号"
+                    data-tip="移除该账号"
                     disabled={action.pending}
                     onClick={() =>
                       void execute(
@@ -276,7 +276,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
                         refreshAll
                       )
                     }
-                    className="surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-error"
+                    className="tooltip tooltip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-error"
                   >
                     <StaticLucideIcon icon={X} size={14} />
                   </button>

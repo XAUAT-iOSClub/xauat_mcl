@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Activity, Gamepad2, LoaderCircle } from 'lucide'
 import brandLogoUrl from '../../assets/brand/logo.jpeg'
 import wallpaperDarkUrl from '../../assets/wallpapers/Florwyn-dark.jpg'
+import wallpaperXauatUrl from '../../assets/wallpapers/xauat.png'
 import wallpaperLightUrl from '../../assets/wallpapers/Florwyn-light.jpg'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
@@ -21,7 +22,7 @@ export interface AppShellProps {
 }
 
 export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.Element {
-  const { resolvedTheme, activeOverlay, closeOverlay, toggleOverlay, openOverlay } =
+  const { resolvedTheme, lightWallpaper, activeOverlay, closeOverlay, toggleOverlay, openOverlay } =
     useUiPreferences()
   const { appInfo, tasks, game, toast, dismissToast, isPreviewMock } = useLauncherData()
 
@@ -54,7 +55,13 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
       {/* L0 Full-bleed Wallpaper */}
       <div className="stage-wallpaper">
         <img
-          src={resolvedTheme === 'dark' ? wallpaperDarkUrl : wallpaperLightUrl}
+          src={
+            resolvedTheme === 'dark'
+              ? wallpaperDarkUrl
+              : lightWallpaper === 'xauat'
+                ? wallpaperXauatUrl
+                : wallpaperLightUrl
+          }
           alt=""
           aria-hidden="true"
           className="h-full w-full object-cover select-none"

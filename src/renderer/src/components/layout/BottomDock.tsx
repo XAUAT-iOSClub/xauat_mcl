@@ -153,12 +153,14 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
     <footer className="relative z-30 shrink-0 px-6 pb-[18px] pt-1 flex items-center justify-center">
       <div className="glass-dock flex items-center gap-3 rounded-full px-2.5 py-2">
         {/* 1. User Account IconButton */}
-        <div className="dock-item flex flex-col items-center" data-tooltip={userShortTooltip}>
+        <div
+          className="dock-item tooltip tooltip-top flex flex-col items-center"
+          data-tip={userShortTooltip}
+        >
           <button
             type="button"
             aria-label={userTooltip}
             aria-expanded={accountSelected}
-            title={userTooltip}
             data-tour="account"
             onClick={() => toggleOverlay('account')}
             className={`relative flex h-[44px] w-[44px] items-center justify-center overflow-hidden rounded-full transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 cursor-pointer ${
@@ -202,8 +204,8 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
             return (
               <div
                 key={item.id}
-                className="dock-item flex flex-col items-center"
-                data-tooltip={item.label}
+                className="dock-item tooltip tooltip-top flex flex-col items-center"
+                data-tip={item.label}
               >
                 <button
                   ref={(node) => {
@@ -215,7 +217,6 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
                   data-tour={`tab-${item.id}`}
                   aria-label={item.label}
                   aria-selected={selected}
-                  title={item.label}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActivePage(item.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
@@ -233,12 +234,14 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
         </nav>
 
         {/* 3. Game Launch IconButton + Quick Switch Trigger */}
-        <div className="dock-item flex flex-col items-center" data-tooltip={launchTooltip}>
+        <div
+          className="dock-item tooltip tooltip-top flex flex-col items-center"
+          data-tip={launchTooltip}
+        >
           <div className="relative">
             <button
               type="button"
               aria-label={launchLabel}
-              title={launchLabel}
               data-tour="launch"
               disabled={action.pending}
               onClick={handleLaunchClick}
@@ -261,9 +264,9 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
               type="button"
               aria-label="快速切换实例"
               aria-expanded={activeOverlay === 'quick-switch'}
-              title={activeInstance ? `切换实例（当前：${activeInstance.name}）` : '切换实例'}
+              data-tip={activeInstance ? `切换实例（当前：${activeInstance.name}）` : '切换实例'}
               onClick={() => toggleOverlay('quick-switch')}
-              className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--xauat-border-subtle)] bg-[var(--xauat-popover-bg)] text-secondary-warm hover:text-base-content transition-[transform,color] duration-150 hover:-translate-y-0.5 cursor-pointer"
+              className="tooltip tooltip-right absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--xauat-border-subtle)] bg-[var(--xauat-popover-bg)] text-secondary-warm hover:text-base-content transition-[transform,color] duration-150 hover:-translate-y-0.5 cursor-pointer"
             >
               <StaticLucideIcon icon={ChevronUp} size={11} />
             </button>

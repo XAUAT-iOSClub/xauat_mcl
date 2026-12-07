@@ -132,7 +132,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                         type="button"
                         disabled={action.pending}
                         aria-label="取消任务"
-                        title="取消任务"
+                        data-tip="取消任务"
                         onClick={() =>
                           void execute(
                             '已请求取消任务',
@@ -140,7 +140,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                             tasks.reload
                           )
                         }
-                        className="rounded-full p-1 text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
+                        className="tooltip tooltip-left rounded-full p-1 text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
                       >
                         <AppMorphIcon icon={X} size={15} />
                       </button>
@@ -151,7 +151,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                             type="button"
                             disabled={action.pending}
                             aria-label="重试任务"
-                            title="重试任务"
+                            data-tip="重试任务"
                             onClick={() =>
                               void execute(
                                 '已重新提交任务',
@@ -159,7 +159,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                                 tasks.reload
                               )
                             }
-                            className="rounded-full p-1 text-primary hover:bg-primary/12 cursor-pointer disabled:opacity-45"
+                            className="tooltip tooltip-left rounded-full p-1 text-primary hover:bg-primary/12 cursor-pointer disabled:opacity-45"
                           >
                             <AppMorphIcon icon={RotateCw} size={15} />
                           </button>
@@ -170,7 +170,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                           type="button"
                           disabled={action.pending}
                           aria-label="删除任务"
-                          title="删除任务"
+                          data-tip="删除任务"
                           onClick={() =>
                             void execute(
                               '已删除任务记录',
@@ -178,7 +178,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                               tasks.reload
                             )
                           }
-                          className="rounded-full p-1 text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
+                          className="tooltip tooltip-left rounded-full p-1 text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
                         >
                           <StaticLucideIcon icon={Trash2} size={14} />
                         </button>

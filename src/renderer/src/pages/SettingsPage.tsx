@@ -833,7 +833,7 @@ export function SettingsPage(): React.JSX.Element {
                 <img
                   src={brandLogoUrl}
                   alt="仙建世界客户端 Logo"
-                  className="h-16 w-16 rounded-[18px] object-cover shadow-md border border-[var(--xauat-border-subtle)]"
+                  className="h-16 w-16 rounded-[18px] object-cover border border-[var(--xauat-border-subtle)]"
                   draggable={false}
                 />
                 <div className="min-w-0">

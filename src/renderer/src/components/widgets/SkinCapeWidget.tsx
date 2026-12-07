@@ -183,7 +183,7 @@ export function SkinCapeWidget({
         />
         {webglFailed ? (
           <div className="flex flex-col items-center gap-2 text-center px-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl surface-tint text-primary">
+            <div className="flex h-16 w-16 items-center justify-center rounded-[18px] surface-tint text-primary">
               <StaticLucideIcon icon={Sparkles} size={28} />
             </div>
             <p className="text-[13px] text-secondary-warm">

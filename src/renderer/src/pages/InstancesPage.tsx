@@ -115,7 +115,7 @@ export function InstancesPage(): React.JSX.Element {
       {instancesTab === 'installed' ? (
         list.length === 0 && !instances.loading ? (
           <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl surface-tint text-primary mb-4">
+            <div className="flex h-14 w-14 items-center justify-center rounded-[18px] surface-tint text-primary mb-4">
               <StaticLucideIcon icon={Layers} size={26} />
             </div>
             <h2 className="text-[16px] font-semibold">尚未安装游戏实例</h2>
@@ -381,7 +381,7 @@ export function InstancesPage(): React.JSX.Element {
               }
               className="w-full rounded-[20px] border-2 border-dashed border-[var(--xauat-pill-border)] surface-tint surface-tint-hover px-6 py-10 text-center transition-[background-color,border-color] duration-150 cursor-pointer disabled:opacity-60"
             >
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/14 text-primary mb-3">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[18px] bg-primary/14 text-primary mb-3">
                 <StaticLucideIcon icon={FolderUp} size={22} />
               </div>
               <div className="text-[15px] font-semibold text-base-content">

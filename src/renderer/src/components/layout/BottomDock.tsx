@@ -189,7 +189,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
               <img
                 src={avatarDataUrl}
                 alt={selectedProfile.name}
-                className="h-9 w-9 rounded-[10px] object-cover shadow-xs"
+                className="h-9 w-9 rounded-[10px] object-cover"
                 style={{ imageRendering: 'pixelated' }}
               />
             ) : selectedProfile ? (

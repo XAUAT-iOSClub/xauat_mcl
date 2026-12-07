@@ -73,7 +73,7 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
             <img
               src={brandLogoUrl}
               alt="仙建世界"
-              className="h-4.5 w-4.5 rounded-[5px] object-cover shadow-xs"
+              className="h-4.5 w-4.5 rounded-[5px] object-cover"
               draggable={false}
             />
             <span className="text-[13px] font-semibold tracking-tight text-base-content">

@@ -2,12 +2,13 @@ import { AppShell } from './components/layout/AppShell'
 import { LauncherDataProvider, useLauncherData } from './contexts/LauncherDataContext'
 import { UiPreferencesProvider, useUiPreferences } from './contexts/UiPreferencesContext'
 import { useProfileTextures } from './features/useProfileTextures'
+import { CreateInstancePage } from './pages/CreateInstancePage'
 import { HomePage } from './pages/HomePage'
 import { InstancesPage } from './pages/InstancesPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 function LauncherWorkspace(): React.JSX.Element {
-  const { activePage } = useUiPreferences()
+  const { activePage, instancesView } = useUiPreferences()
   const { session } = useLauncherData()
   const { textures, avatarDataUrl, loading } = useProfileTextures(session.value)
 
@@ -21,7 +22,13 @@ function LauncherWorkspace(): React.JSX.Element {
           loadingTextures={loading}
         />
       ) : null}
-      {activePage === 'instances' ? <InstancesPage /> : null}
+      {activePage === 'instances' ? (
+        instancesView === 'create' ? (
+          <CreateInstancePage />
+        ) : (
+          <InstancesPage />
+        )
+      ) : null}
       {activePage === 'settings' ? <SettingsPage /> : null}
     </AppShell>
   )

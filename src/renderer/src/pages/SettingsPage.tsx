@@ -287,13 +287,6 @@ export function SettingsPage(): React.JSX.Element {
                   </div>
                 </div>
               </section>
-
-              <section className="pt-5 border-t divider-warm">
-                <h2 className="text-[16px] font-semibold">无障碍与动效</h2>
-                <p className="mt-1 text-[13px] text-secondary-warm">
-                  客户端已自动响应操作系统的「减少动态效果」与「降低透明度」设置，在开启后自动切换为静态图标与不透明暖色底板。
-                </p>
-              </section>
             </>
           ) : null}
 

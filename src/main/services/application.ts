@@ -94,6 +94,9 @@ function toTaskProgress(update: DownloadProgressUpdate): TaskProgress {
         : 0
   }
   if (update.filesTotal > 0) progress.totalFiles = update.filesTotal
+  if (typeof update.bytesPerSecond === 'number' && Number.isFinite(update.bytesPerSecond)) {
+    progress.bytesPerSecond = Math.max(0, Math.round(update.bytesPerSecond))
+  }
   return progress
 }
 

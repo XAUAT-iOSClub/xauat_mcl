@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/renderer/src/App'
+import { CloudModpacksSection } from '../../src/renderer/src/components/CloudModpacksSection'
 import type { InstanceSummary, SessionSummary, Settings, TaskSnapshot } from '../../src/shared/dto'
 import { businessError } from '../../src/shared/errors'
 
@@ -348,5 +349,103 @@ describe('Launcher UI Shell & Pages', () => {
 
     fireEvent.click(view.getByRole('button', { name: '删除任务' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith(failedTask.id))
+  })
+
+  it('unifies InstancesPage with header actions, cloud modpack list, and separate CreateInstancePage', async () => {
+    setupMockApi()
+    const importLocal = vi.fn(() => ok(null))
+    const api = (window as unknown as { api: { instances: Record<string, unknown> } }).api
+    api.instances.importLocal = importLocal
+
+    const view = render(createElement(App))
+    fireEvent.click(view.getByRole('tab', { name: '版本与整合包' }))
+    await waitFor(() => expect(view.getByRole('heading', { name: '版本与整合包' })).toBeTruthy())
+
+    // Old 3-tab segmented control should be gone
+    expect(view.queryByRole('radiogroup', { name: '版本与整合包视图切换' })).toBeNull()
+
+    // Direct header actions + both lists on main page
+    expect(view.getByRole('list', { name: '已安装实例列表' })).toBeTruthy()
+    expect(view.getByRole('list', { name: '云整合包列表' })).toBeTruthy()
+
+    // Direct .mrpack import action
+    fireEvent.click(view.getByRole('button', { name: '导入 .mrpack' }))
+    await waitFor(() => expect(importLocal).toHaveBeenCalledTimes(1))
+
+    // Navigate to dedicated CreateInstancePage and return
+    fireEvent.click(view.getByRole('button', { name: '新建 MC 版本' }))
+    await waitFor(() => expect(view.getByRole('heading', { name: '新建 MC 版本' })).toBeTruthy())
+    expect(view.getByText('选择 Minecraft 版本')).toBeTruthy()
+
+    fireEvent.click(view.getByRole('button', { name: '返回版本与整合包' }))
+    await waitFor(() => expect(view.getByRole('heading', { name: '版本与整合包' })).toBeTruthy())
+  })
+
+  it('shows cloud modpack list directly on empty InstancesPage', async () => {
+    setupMockApi()
+    const api = (window as unknown as { api: { instances: Record<string, unknown> } }).api
+    api.instances.list = vi.fn(() => ok([]))
+
+    const view = render(createElement(App))
+    fireEvent.click(view.getByRole('tab', { name: '版本与整合包' }))
+
+    await waitFor(() => expect(view.getByText('尚未安装游戏实例')).toBeTruthy())
+    const cloudList = view.getByRole('list', { name: '云整合包列表' })
+    expect(cloudList.textContent).toContain('仙建世界 8.1.0')
+    expect(
+      view.getByRole('button', { name: '仙建世界 8.1.0 暂未发布' }).hasAttribute('disabled')
+    ).toBe(true)
+  })
+})
+
+describe('CloudModpacksSection', () => {
+  it('triggers download for ready cloud packs and reflects downloading or unpublished states', () => {
+    const onDownload = vi.fn()
+    const readyPack = {
+      id: 'featured:8.1.0',
+      name: '仙建世界 8.1.0',
+      version: '8.1.0',
+      minecraftVersion: '26.2',
+      loaderLabel: 'Fabric 0.19.5',
+      summary: '官方预配置整合包',
+      sizeBytes: 118 * 1024 * 1024,
+      ready: true,
+      installed: false,
+      downloading: false
+    }
+    const downloadingPack = {
+      ...readyPack,
+      id: 'featured:8.2.0',
+      name: '仙建世界 8.2.0',
+      version: '8.2.0',
+      downloading: true
+    }
+    const unpublishedPack = {
+      ...readyPack,
+      id: 'featured:8.3.0',
+      name: '仙建世界 8.3.0',
+      version: '8.3.0',
+      ready: false
+    }
+
+    const view = render(
+      createElement(CloudModpacksSection, {
+        variant: 'full',
+        packs: [readyPack, downloadingPack, unpublishedPack],
+        onDownload
+      })
+    )
+
+    const downloadBtn = view.getByRole('button', { name: '下载并安装 仙建世界 8.1.0' })
+    expect(downloadBtn.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(downloadBtn)
+    expect(onDownload).toHaveBeenCalledWith(readyPack)
+
+    expect(
+      view.getByRole('button', { name: '仙建世界 8.2.0 正在下载' }).hasAttribute('disabled')
+    ).toBe(true)
+    expect(
+      view.getByRole('button', { name: '仙建世界 8.3.0 暂未发布' }).hasAttribute('disabled')
+    ).toBe(true)
   })
 })

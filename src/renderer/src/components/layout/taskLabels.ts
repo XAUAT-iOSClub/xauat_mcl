@@ -46,3 +46,19 @@ export const SOURCE_LABELS: Record<'official' | 'mirror' | 'cache', string> = {
 export function getTaskStageLabel(stage: TaskStage): string {
   return TASK_STAGE_LABELS[stage]
 }
+
+export function formatTaskBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let value = bytes
+  let index = 0
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024
+    index += 1
+  }
+  return `${value >= 100 || index === 0 ? Math.round(value) : value.toFixed(1)} ${units[index]}`
+}
+
+export function formatTransferSpeed(bytesPerSecond: number): string {
+  return `${formatTaskBytes(bytesPerSecond)}/s`
+}

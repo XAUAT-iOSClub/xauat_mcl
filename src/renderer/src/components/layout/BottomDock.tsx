@@ -116,7 +116,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
     }
     if (!activeInstance) {
       showToast('info', '请先导入社团整合包或新建一个 MC 版本')
-      navigateToInstances('modpacks')
+      navigateToInstances('list')
       return
     }
     if (!isLoggedIn || !selectedProfile) {
@@ -126,7 +126,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
     }
     if (!activeInstance.playable) {
       showToast('error', activeInstance.issue?.message ?? '当前实例暂不可启动，请检查配置')
-      navigateToInstances('installed')
+      navigateToInstances('list')
       return
     }
     void execute(

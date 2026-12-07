@@ -240,6 +240,7 @@ export interface TaskProgress {
   completedFiles: number
   totalFiles?: number
   percent?: number
+  bytesPerSecond?: number
 }
 
 export interface TaskSnapshot {

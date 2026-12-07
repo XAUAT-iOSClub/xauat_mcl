@@ -11,7 +11,7 @@ import {
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type ResolvedTheme = 'light' | 'dark'
 export type ActivePage = 'home' | 'instances' | 'settings'
-export type InstancesTab = 'installed' | 'create' | 'modpacks'
+export type InstancesView = 'list' | 'create'
 export type SettingsSection =
   'appearance' | 'game-java' | 'download-auth' | 'diagnostics-updates' | 'about'
 export type GlobalOverlay = 'none' | 'account' | 'quick-switch' | 'tasks' | 'game-run'
@@ -49,9 +49,9 @@ export interface UiPreferencesContextValue {
   setThemeMode: (mode: ThemeMode) => void
   activePage: ActivePage
   setActivePage: (page: ActivePage) => void
-  instancesTab: InstancesTab
-  setInstancesTab: (tab: InstancesTab) => void
-  navigateToInstances: (tab?: InstancesTab) => void
+  instancesView: InstancesView
+  setInstancesView: (view: InstancesView) => void
+  navigateToInstances: (view?: InstancesView) => void
   settingsSection: SettingsSection
   setSettingsSection: (section: SettingsSection) => void
   navigateToSettings: (section?: SettingsSection) => void
@@ -70,7 +70,7 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
   const [themeMode, setThemeModeState] = useState<ThemeMode>(readStoredThemeMode)
   const [systemDark, setSystemDark] = useState<boolean>(getSystemDarkPreference)
   const [activePage, setActivePageState] = useState<ActivePage>('home')
-  const [instancesTab, setInstancesTab] = useState<InstancesTab>('installed')
+  const [instancesView, setInstancesView] = useState<InstancesView>('list')
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('appearance')
   const [tourOpen, setTourOpen] = useState<boolean>(() => !readTourSeen())
   const [activeOverlay, setActiveOverlay] = useState<GlobalOverlay>('none')
@@ -101,12 +101,15 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
   }, [])
 
   const setActivePage = useCallback((page: ActivePage) => {
+    if (page === 'instances') {
+      setInstancesView('list')
+    }
     setActivePageState(page)
     setActiveOverlay((current) => (current === 'game-run' ? current : 'none'))
   }, [])
 
-  const navigateToInstances = useCallback((tab: InstancesTab = 'installed') => {
-    setInstancesTab(tab)
+  const navigateToInstances = useCallback((view: InstancesView = 'list') => {
+    setInstancesView(view)
     setActivePageState('instances')
     setActiveOverlay('none')
   }, [])
@@ -168,8 +171,8 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
       setThemeMode,
       activePage,
       setActivePage,
-      instancesTab,
-      setInstancesTab,
+      instancesView,
+      setInstancesView,
       navigateToInstances,
       settingsSection,
       setSettingsSection,
@@ -188,7 +191,7 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
       setThemeMode,
       activePage,
       setActivePage,
-      instancesTab,
+      instancesView,
       navigateToInstances,
       settingsSection,
       navigateToSettings,

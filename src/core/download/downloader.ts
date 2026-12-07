@@ -1,6 +1,6 @@
 import { createHash, randomUUID, type Hash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { copyFile, link, mkdir, open, rename, rm, stat } from 'node:fs/promises'
+import { copyFile, link, mkdir, rename, rm, stat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -36,6 +36,7 @@ export interface DownloadProgressUpdate {
   totalBytes?: number
   filesDone: number
   filesTotal: number
+  bytesPerSecond?: number
   source?: DownloadSourceId
 }
 
@@ -45,6 +46,7 @@ export interface DownloaderOptions {
   fetchImpl?: typeof fetch
   timeoutMs?: number
   attemptsPerUrl?: number
+  concurrency?: number
   onProgress?: (update: DownloadProgressUpdate) => void
   progressIntervalMs?: number
 }
@@ -63,6 +65,10 @@ interface Hashes {
 }
 
 const HASH_KEYS = ['sha1', 'sha256', 'sha512'] as const
+const DEFAULT_CONCURRENCY = 16
+const SPEED_WINDOW_MS = 2_500
+const SPEED_MIN_ELAPSED_MS = 200
+const SPEED_SAMPLE_INTERVAL_MS = 100
 
 function hasStrongHash(expected: DownloadExpected | undefined): boolean {
   return Boolean(
@@ -121,19 +127,23 @@ async function matchesExpected(
   }
 }
 
-async function fsyncFile(filePath: string): Promise<void> {
-  const handle = await open(filePath, 'r+')
-  try {
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
+async function ensureDir(directory: string, ensuredDirs: Set<string>): Promise<void> {
+  const normalized = resolve(directory)
+  if (ensuredDirs.has(normalized)) return
+  await mkdir(normalized, { recursive: true })
+  ensuredDirs.add(normalized)
 }
 
 function validateCacheKey(key: string): void {
   if (!/^[A-Za-z0-9._-]{1,160}$/.test(key)) {
     throw businessError('INVALID_INPUT', { context: { field: 'cache.key' } })
   }
+}
+
+function normalizeConcurrency(value: number | undefined): number {
+  if (value === undefined) return DEFAULT_CONCURRENCY
+  if (!Number.isFinite(value) || value < 1) return 1
+  return Math.floor(value)
 }
 
 const downloadQueues = new Map<string, Promise<void>>()
@@ -154,9 +164,13 @@ async function withDownloadQueue<T>(key: string, action: () => Promise<T>): Prom
   }
 }
 
-async function materialize(cachePath: string, destination: string): Promise<void> {
+async function materialize(
+  cachePath: string,
+  destination: string,
+  ensuredDirs: Set<string>
+): Promise<void> {
   if (resolve(cachePath) === resolve(destination)) return
-  await mkdir(dirname(destination), { recursive: true })
+  await ensureDir(dirname(destination), ensuredDirs)
   const temporary = `${destination}.${process.pid}-${randomUUID()}.materialize`
   try {
     try {
@@ -164,7 +178,6 @@ async function materialize(cachePath: string, destination: string): Promise<void
     } catch {
       await copyFile(cachePath, temporary)
     }
-    await fsyncFile(temporary)
     await rename(temporary, destination)
   } finally {
     await rm(temporary, { force: true }).catch(() => undefined)
@@ -179,72 +192,166 @@ interface AttemptResult {
   error?: BusinessError
 }
 
+interface SpeedSample {
+  time: number
+  bytes: number
+}
+
+function createSpeedTracker(): {
+  recordNetworkBytes: (delta: number, now?: number) => void
+  bytesPerSecond: (now?: number) => number | undefined
+} {
+  let totalNetworkBytes = 0
+  let lastByteAt = 0
+  let lastSampleAt = 0
+  const samples: SpeedSample[] = []
+
+  const prune = (now: number): void => {
+    const cutoff = now - SPEED_WINDOW_MS
+    // Keep one anchor sample at or before the cutoff so elapsed time stays stable.
+    while (samples.length > 2 && samples[1]!.time <= cutoff) {
+      samples.shift()
+    }
+  }
+
+  return {
+    recordNetworkBytes(delta: number, now = Date.now()): void {
+      if (delta <= 0) return
+      if (samples.length === 0) {
+        samples.push({ time: now, bytes: 0 })
+        lastSampleAt = now
+      }
+      totalNetworkBytes += delta
+      lastByteAt = now
+      if (now - lastSampleAt >= SPEED_SAMPLE_INTERVAL_MS) {
+        samples.push({ time: now, bytes: totalNetworkBytes })
+        lastSampleAt = now
+      }
+      prune(now)
+    },
+    bytesPerSecond(now = Date.now()): number | undefined {
+      if (totalNetworkBytes === 0 || samples.length === 0) return undefined
+      if (now - lastByteAt > SPEED_WINDOW_MS) return 0
+      prune(now)
+      const anchor = samples[0]!
+      const elapsedMs = now - anchor.time
+      if (elapsedMs < SPEED_MIN_ELAPSED_MS) return undefined
+      const deltaBytes = totalNetworkBytes - anchor.bytes
+      if (deltaBytes <= 0) return 0
+      return Math.round((deltaBytes * 1000) / elapsedMs)
+    }
+  }
+}
+
 export async function downloadFiles(
   requests: readonly DownloadRequest[],
   options: DownloaderOptions
 ): Promise<DownloadOutcome[]> {
-  const fetchImpl = options.fetchImpl ?? fetch
-  const timeoutMs = options.timeoutMs ?? 30_000
-  const attemptsPerUrl = options.attemptsPerUrl ?? 2
-  const progressIntervalMs = options.progressIntervalMs ?? 150
-  const outcomes: DownloadOutcome[] = []
-  const totalBytes = requests.every((request) => typeof request.expected?.size === 'number')
-    ? requests.reduce((sum, request) => sum + (request.expected?.size ?? 0), 0)
-    : undefined
-  let completedBytes = 0
-  let filesDone = 0
-  let lastProgressAt = 0
+  if (options.signal?.aborted) throw businessError('DOWNLOAD_CANCELLED')
+  if (requests.length === 0) return []
 
-  const emitProgress = (
-    id: string,
-    currentBytes: number,
-    source?: DownloadSourceId,
-    force = false
-  ): void => {
-    if (!options.onProgress) return
-    const now = Date.now()
-    if (!force && now - lastProgressAt < progressIntervalMs) return
-    lastProgressAt = now
-    options.onProgress({
-      id,
-      completedBytes: completedBytes + currentBytes,
-      ...(totalBytes !== undefined ? { totalBytes } : {}),
-      filesDone,
-      filesTotal: requests.length,
-      ...(source ? { source } : {})
-    })
-  }
-
+  // Validate all requests upfront before issuing any network traffic.
   for (const request of requests) {
-    if (options.signal?.aborted) throw businessError('DOWNLOAD_CANCELLED')
     if (!request.expected || !hasStrongHash(request.expected)) {
       throw businessError('DOWNLOAD_FAILED', {
         message: '下载任务缺少校验信息，已拒绝下载。',
         context: { file: request.id }
       })
     }
-    const expected = request.expected
-
     if (request.cache) validateCacheKey(request.cache.key)
+  }
+
+  const fetchImpl = options.fetchImpl ?? fetch
+  const timeoutMs = options.timeoutMs ?? 30_000
+  const attemptsPerUrl = options.attemptsPerUrl ?? 2
+  const progressIntervalMs = options.progressIntervalMs ?? 150
+  const concurrency = Math.min(normalizeConcurrency(options.concurrency), requests.length)
+  const outcomes = new Array<DownloadOutcome>(requests.length)
+  const totalBytes = requests.every((request) => typeof request.expected?.size === 'number')
+    ? requests.reduce((sum, request) => sum + (request.expected?.size ?? 0), 0)
+    : undefined
+  const ensuredDirs = new Set<string>()
+  const inFlightBytes = new Map<number, number>()
+  const speedTracker = createSpeedTracker()
+  let activeBytes = 0
+  let completedBytes = 0
+  let filesDone = 0
+  let lastProgressAt = 0
+
+  const setInFlightBytes = (index: number, bytes: number): void => {
+    const prev = inFlightBytes.get(index) ?? 0
+    if (bytes <= 0) {
+      if (prev !== 0) {
+        activeBytes -= prev
+        inFlightBytes.delete(index)
+      }
+      return
+    }
+    if (bytes !== prev) {
+      activeBytes += bytes - prev
+      inFlightBytes.set(index, bytes)
+    }
+  }
+
+  const emitProgress = (id: string, source?: DownloadSourceId, force = false): void => {
+    if (!options.onProgress) return
+    const now = Date.now()
+    if (!force && lastProgressAt > 0 && now - lastProgressAt < progressIntervalMs) return
+    lastProgressAt = now
+    const rawCompleted = completedBytes + activeBytes
+    const boundedCompleted =
+      totalBytes !== undefined ? Math.min(rawCompleted, totalBytes) : rawCompleted
+    const speed = speedTracker.bytesPerSecond(now)
+    options.onProgress({
+      id,
+      completedBytes: boundedCompleted,
+      ...(totalBytes !== undefined ? { totalBytes } : {}),
+      filesDone,
+      filesTotal: requests.length,
+      ...(speed !== undefined ? { bytesPerSecond: speed } : {}),
+      ...(source ? { source } : {})
+    })
+  }
+
+  const batchAbort = new AbortController()
+  const onOuterAbort = (): void => batchAbort.abort()
+  options.signal?.addEventListener('abort', onOuterAbort, { once: true })
+
+  let nextIndex = 0
+  let firstError: unknown
+
+  const failBatch = (error: unknown): void => {
+    if (firstError === undefined) firstError = error
+    batchAbort.abort()
+  }
+
+  const processRequest = async (index: number): Promise<void> => {
+    const request = requests[index]!
+    const expected = request.expected!
+    if (batchAbort.signal.aborted) {
+      throw businessError('DOWNLOAD_CANCELLED')
+    }
+
+    const recordCompleted = (outcome: DownloadOutcome): void => {
+      setInFlightBytes(index, 0)
+      outcomes[index] = outcome
+      completedBytes += outcome.bytes
+      filesDone += 1
+      emitProgress(request.id, outcome.source, filesDone === requests.length)
+    }
 
     if (await matchesExpected(request.destination, expected)) {
-      outcomes.push({ id: request.id, source: 'cache', bytes: expected.size ?? 0 })
-      completedBytes += expected.size ?? 0
-      filesDone += 1
-      emitProgress(request.id, 0, 'cache', true)
-      continue
+      recordCompleted({ id: request.id, source: 'cache', bytes: expected.size ?? 0 })
+      return
     }
 
     let cachePath: string | undefined
     if (request.cache) {
       cachePath = `${request.cache.root}/${request.cache.key}`
       if (await matchesExpected(cachePath, expected)) {
-        await materialize(cachePath, request.destination)
-        outcomes.push({ id: request.id, source: 'cache', bytes: expected.size ?? 0 })
-        completedBytes += expected.size ?? 0
-        filesDone += 1
-        emitProgress(request.id, 0, 'cache', true)
-        continue
+        await materialize(cachePath, request.destination, ensuredDirs)
+        recordCompleted({ id: request.id, source: 'cache', bytes: expected.size ?? 0 })
+        return
       }
     }
 
@@ -259,22 +366,16 @@ export async function downloadFiles(
     // target the same destination or cache key so they never share partial data.
     const temporary = `${cachePath ?? request.destination}.part`
     await withDownloadQueue(resolve(temporary), async () => {
-      if (options.signal?.aborted) throw businessError('DOWNLOAD_CANCELLED')
+      if (batchAbort.signal.aborted) throw businessError('DOWNLOAD_CANCELLED')
       // A queued request may have waited for another writer of the same
       // destination or cache entry; re-check before downloading again.
       if (await matchesExpected(request.destination, expected)) {
-        outcomes.push({ id: request.id, source: 'cache', bytes: expected.size ?? 0 })
-        completedBytes += expected.size ?? 0
-        filesDone += 1
-        emitProgress(request.id, 0, 'cache', true)
+        recordCompleted({ id: request.id, source: 'cache', bytes: expected.size ?? 0 })
         return
       }
       if (cachePath && (await matchesExpected(cachePath, expected))) {
-        await materialize(cachePath, request.destination)
-        outcomes.push({ id: request.id, source: 'cache', bytes: expected.size ?? 0 })
-        completedBytes += expected.size ?? 0
-        filesDone += 1
-        emitProgress(request.id, 0, 'cache', true)
+        await materialize(cachePath, request.destination, ensuredDirs)
+        recordCompleted({ id: request.id, source: 'cache', bytes: expected.size ?? 0 })
         return
       }
       let sawHashMismatch = false
@@ -287,27 +388,29 @@ export async function downloadFiles(
             const result = await attemptDownload(request, candidate, {
               fetchImpl,
               timeoutMs,
-              signal: options.signal,
+              signal: batchAbort.signal,
               temporary,
               cachePath,
               expected,
-              onProgress: (bytes) =>
-                emitProgress(request.id, Math.min(bytes, expected.size ?? bytes), candidate.source)
+              ensuredDirs,
+              onProgress: (bytes, chunkBytes) => {
+                speedTracker.recordNetworkBytes(chunkBytes)
+                setInFlightBytes(index, Math.min(bytes, expected.size ?? bytes))
+                emitProgress(request.id, candidate.source)
+              }
             })
             if (result.ok) {
               succeeded = true
-              outcomes.push({
+              recordCompleted({
                 id: request.id,
                 source: candidate.source,
                 url: candidate.url,
                 bytes: result.bytes ?? expected.size ?? 0
               })
-              completedBytes += result.bytes ?? expected.size ?? 0
-              filesDone += 1
-              emitProgress(request.id, 0, candidate.source, true)
               break
             }
-            if (options.signal?.aborted) throw businessError('DOWNLOAD_CANCELLED')
+            setInFlightBytes(index, 0)
+            if (batchAbort.signal.aborted) throw businessError('DOWNLOAD_CANCELLED')
             if (result.hashMismatch) sawHashMismatch = true
             lastError = result.error
             if (result.error?.code === 'DOWNLOAD_CANCELLED') throw result.error
@@ -315,6 +418,7 @@ export async function downloadFiles(
           }
         }
       } finally {
+        setInFlightBytes(index, 0)
         await rm(temporary, { force: true }).catch(() => undefined)
       }
 
@@ -333,6 +437,28 @@ export async function downloadFiles(
     })
   }
 
+  const worker = async (): Promise<void> => {
+    while (!batchAbort.signal.aborted) {
+      const index = nextIndex
+      if (index >= requests.length) return
+      nextIndex += 1
+      try {
+        await processRequest(index)
+      } catch (error) {
+        failBatch(error)
+        return
+      }
+    }
+  }
+
+  try {
+    await Promise.all(Array.from({ length: concurrency }, () => worker()))
+  } finally {
+    options.signal?.removeEventListener('abort', onOuterAbort)
+  }
+
+  if (options.signal?.aborted) throw businessError('DOWNLOAD_CANCELLED')
+  if (firstError !== undefined) throw firstError
   return outcomes
 }
 
@@ -343,7 +469,8 @@ interface AttemptContext {
   temporary: string
   cachePath?: string
   expected: DownloadExpected
-  onProgress: (bytes: number) => void
+  ensuredDirs: Set<string>
+  onProgress: (bytes: number, chunkBytes: number) => void
 }
 
 const FILESYSTEM_ERROR_CODES = new Set([
@@ -372,7 +499,7 @@ async function attemptDownload(
 ): Promise<AttemptResult> {
   const temporary = context.temporary
   try {
-    await mkdir(dirname(temporary), { recursive: true })
+    await ensureDir(dirname(temporary), context.ensuredDirs)
   } catch (error) {
     return {
       ok: false,
@@ -420,6 +547,7 @@ async function attemptDownload(
     })
 
     if (response.status === 404 || response.status === 410) {
+      await response.body?.cancel().catch(() => undefined)
       return {
         ok: false,
         retryable: false,
@@ -429,6 +557,7 @@ async function attemptDownload(
       }
     }
     if (!response.ok && response.status !== 206) {
+      await response.body?.cancel().catch(() => undefined)
       return {
         ok: false,
         retryable: response.status >= 500 || response.status === 429,
@@ -448,12 +577,22 @@ async function attemptDownload(
     }
 
     const resuming = canResume && response.status === 206
+    const wantedHashes = HASH_KEYS.filter((key) => Boolean(context.expected[key]))
+    const streamHashers: Partial<Record<(typeof HASH_KEYS)[number], Hash>> = {}
+    if (!resuming) {
+      for (const key of wantedHashes) {
+        streamHashers[key] = createHash(key)
+      }
+    }
     let written = resuming ? existing : 0
     const counter = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
         written += chunk.length
+        if (!resuming) {
+          for (const key of wantedHashes) streamHashers[key]?.update(chunk)
+        }
         armTimeout()
-        context.onProgress(written)
+        context.onProgress(written, chunk.length)
         callback(null, chunk)
       }
     })
@@ -466,8 +605,7 @@ async function attemptDownload(
       counter,
       fileStream
     )
-    await fsyncFile(temporary)
-    const bytes = (await stat(temporary)).size
+    const bytes = written
     if (context.expected.size !== undefined && bytes !== context.expected.size) {
       return {
         ok: false,
@@ -482,7 +620,16 @@ async function attemptDownload(
         })
       }
     }
-    const actual = await hashFile(temporary, context.expected)
+    let actual: Hashes
+    if (!resuming) {
+      actual = {}
+      for (const key of wantedHashes) {
+        const value = streamHashers[key]?.digest('hex')
+        if (value) actual[key] = value
+      }
+    } else {
+      actual = await hashFile(temporary, context.expected)
+    }
     const mismatch = HASH_KEYS.some((key) => {
       const wanted = context.expected[key]
       return wanted ? actual[key]?.toLowerCase() !== wanted.toLowerCase() : false
@@ -499,13 +646,13 @@ async function attemptDownload(
       }
     }
     if (context.cachePath) {
-      await mkdir(dirname(context.cachePath), { recursive: true })
+      await ensureDir(dirname(context.cachePath), context.ensuredDirs)
       // rename replaces the entry atomically, so parallel writers publishing
       // the same verified content never expose a missing or partial cache file.
       await rename(temporary, context.cachePath)
-      await materialize(context.cachePath, request.destination)
+      await materialize(context.cachePath, request.destination, context.ensuredDirs)
     } else {
-      await mkdir(dirname(request.destination), { recursive: true })
+      await ensureDir(dirname(request.destination), context.ensuredDirs)
       // rename replaces an existing destination atomically, so a concurrent
       // download never observes a missing or partial target file.
       await rename(temporary, request.destination)

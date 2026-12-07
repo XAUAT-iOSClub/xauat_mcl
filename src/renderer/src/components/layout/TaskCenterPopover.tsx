@@ -4,6 +4,7 @@ import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
 import { AppMorphIcon, StaticLucideIcon } from '../ui/AppIcon'
 import {
+  formatTransferSpeed,
   SOURCE_LABELS,
   TASK_STAGE_LABELS,
   TASK_STATUS_LABELS,
@@ -106,6 +107,17 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                       <span>
                         {isActive ? TASK_STAGE_LABELS[task.stage] : TASK_STATUS_LABELS[task.status]}
                       </span>
+                      {isActive &&
+                      task.stage === 'downloading' &&
+                      typeof task.progress.bytesPerSecond === 'number' &&
+                      task.progress.bytesPerSecond > 0 ? (
+                        <>
+                          <span>·</span>
+                          <span className="tabular-nums">
+                            {formatTransferSpeed(task.progress.bytesPerSecond)}
+                          </span>
+                        </>
+                      ) : null}
                       {task.source ? (
                         <>
                           <span>·</span>

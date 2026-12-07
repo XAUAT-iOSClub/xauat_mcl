@@ -861,4 +861,137 @@ describe('downloadFiles', () => {
     expect(secondOutcomes[0]).toEqual({ id: 'second', source: 'cache', bytes: data.length })
     expect((await readFile(destination)).equals(data)).toBe(true)
   })
+
+  it('downloads multiple files concurrently up to the configured concurrency while preserving outcome order', async () => {
+    const fileCount = 6
+    const concurrency = 3
+    let active = 0
+    let maxActive = 0
+    const payloads = Array.from({ length: fileCount }, (_, index) =>
+      syntheticBytes(2048 + index * 256, index + 1)
+    )
+    for (let index = 0; index < fileCount; index += 1) {
+      const data = payloads[index]!
+      server.route(`/file-${index}.bin`, (req, res) => {
+        active += 1
+        maxActive = Math.max(maxActive, active)
+        setTimeout(() => {
+          active -= 1
+          serveBuffer(req, res, data)
+        }, 40)
+      })
+    }
+
+    const requests = payloads.map((data, index) =>
+      makeRequest({
+        id: `file-${index}`,
+        destination: join(workDir, `file-${index}.bin`),
+        sources: { official: [server.urlFor(`/file-${index}.bin`)], mirror: [] },
+        expected: { size: data.length, sha256: sha256(data) }
+      })
+    )
+
+    const outcomes = await downloadFiles(requests, makeOptions({ concurrency }))
+
+    expect(maxActive).toBeGreaterThan(1)
+    expect(maxActive).toBeLessThanOrEqual(concurrency)
+    expect(outcomes.map((outcome) => outcome.id)).toEqual(requests.map((request) => request.id))
+    for (let index = 0; index < fileCount; index += 1) {
+      expect((await readFile(requests[index]!.destination)).equals(payloads[index]!)).toBe(true)
+    }
+  })
+
+  it('aborts peer workers and surfaces the failing error when one file in a concurrent batch fails', async () => {
+    const slowData = syntheticBytes(64 * 1024, 11)
+    let slowAborted = false
+    server.route('/slow.bin', (_req, res) => {
+      res.on('error', () => undefined)
+      res.writeHead(200, { 'Content-Length': String(slowData.length) })
+      res.write(slowData.subarray(0, 1024))
+      res.on('close', () => {
+        if (!res.writableEnded) slowAborted = true
+      })
+    })
+    server.route('/missing.bin', serveStatus(404))
+
+    await expect(
+      downloadFiles(
+        [
+          makeRequest({
+            id: 'slow',
+            destination: join(workDir, 'slow.bin'),
+            sources: { official: [server.urlFor('/slow.bin')], mirror: [] },
+            expected: { size: slowData.length, sha256: sha256(slowData) }
+          }),
+          makeRequest({
+            id: 'missing',
+            destination: join(workDir, 'missing.bin'),
+            sources: { official: [server.urlFor('/missing.bin')], mirror: [] },
+            expected: { size: 16, sha256: sha256(syntheticBytes(16)) }
+          })
+        ],
+        makeOptions({ concurrency: 2, attemptsPerUrl: 1 })
+      )
+    ).rejects.toMatchObject({ code: 'DOWNLOAD_FAILED', context: { file: 'missing', status: 404 } })
+
+    expect(slowAborted).toBe(true)
+    await expect(stat(join(workDir, 'slow.bin'))).rejects.toThrow()
+  })
+
+  it('reports download speed for streamed network transfers and omits it for cache-only runs', async () => {
+    const data = syntheticBytes(24 * 1024, 21)
+    server.route('/stream.bin', (_req, res) => {
+      res.writeHead(200, { 'Content-Length': String(data.length) })
+      let offset = 0
+      const chunkSize = 4 * 1024
+      const timer = setInterval(() => {
+        const chunk = data.subarray(offset, offset + chunkSize)
+        offset += chunk.length
+        res.write(chunk)
+        if (offset >= data.length) {
+          clearInterval(timer)
+          res.end()
+        }
+      }, 50)
+    })
+
+    const destination = join(workDir, 'stream.bin')
+    const networkUpdates: number[] = []
+    await downloadFiles(
+      [
+        makeRequest({
+          id: 'stream',
+          destination,
+          sources: { official: [server.urlFor('/stream.bin')], mirror: [] },
+          expected: { size: data.length, sha256: sha256(data) }
+        })
+      ],
+      makeOptions({
+        progressIntervalMs: 50,
+        onProgress: (update) => {
+          if (typeof update.bytesPerSecond === 'number') networkUpdates.push(update.bytesPerSecond)
+        }
+      })
+    )
+    expect(networkUpdates.some((speed) => speed > 0)).toBe(true)
+
+    const cacheSpeeds: Array<number | undefined> = []
+    await downloadFiles(
+      [
+        makeRequest({
+          id: 'stream',
+          destination,
+          sources: { official: [server.urlFor('/stream.bin')], mirror: [] },
+          expected: { size: data.length, sha256: sha256(data) }
+        })
+      ],
+      makeOptions({
+        onProgress: (update) => {
+          cacheSpeeds.push(update.bytesPerSecond)
+        }
+      })
+    )
+    expect(cacheSpeeds.length).toBeGreaterThan(0)
+    expect(cacheSpeeds.every((speed) => speed === undefined)).toBe(true)
+  })
 })

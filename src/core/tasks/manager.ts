@@ -89,6 +89,14 @@ const TASK_STAGES: readonly TaskStage[] = [
 ]
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TASK_FILE_PATTERN = /^[0-9a-f-]{36}\.json$/i
+const PROGRESS_PERSIST_INTERVAL_MS = 2_000
+
+function clearSpeed(progress: TaskProgress): TaskProgress {
+  if (progress.bytesPerSecond === undefined) return progress
+  const next: TaskProgress = { ...progress }
+  delete next.bytesPerSecond
+  return next
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -128,6 +136,13 @@ function normalizeProgress(value: unknown): TaskProgress | undefined {
     value.percent <= 100
   ) {
     progress.percent = value.percent
+  }
+  if (
+    typeof value.bytesPerSecond === 'number' &&
+    Number.isFinite(value.bytesPerSecond) &&
+    value.bytesPerSecond >= 0
+  ) {
+    progress.bytesPerSecond = value.bytesPerSecond
   }
   return progress
 }
@@ -226,6 +241,9 @@ export class TaskManager {
   private readonly running = new Map<string, Promise<void>>()
   private readonly listeners = new Set<(snapshot: TaskSnapshot) => void>()
   private readonly writeChains = new Map<string, Promise<void>>()
+  private readonly pendingWrites = new Set<string>()
+  private readonly persistTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly lastPersistedAt = new Map<string, number>()
   private readonly cancelRequested = new Set<string>()
   private initialized = false
   private shuttingDown = false
@@ -334,7 +352,7 @@ export class TaskManager {
       metadata: { ...(definition.metadata ?? {}) }
     }
     this.tasks.set(snapshot.id, stored)
-    this.queuePersist(stored)
+    this.schedulePersist(snapshot.id)
     this.emit(snapshot)
     this.start(snapshot.id, definition.runner)
     return { snapshot, reused: false }
@@ -382,10 +400,13 @@ export class TaskManager {
     if (!isTerminal(task.snapshot.status)) {
       throw businessError('TASK_CONFLICT', { message: '进行中的任务无法删除，请先取消。' })
     }
+    this.clearPersistTimer(taskId)
+    this.pendingWrites.delete(taskId)
     const pending = this.writeChains.get(taskId)
     if (pending) await pending
     this.tasks.delete(taskId)
     this.writeChains.delete(taskId)
+    this.lastPersistedAt.delete(taskId)
     await rm(taskFilePath(this.paths, taskId), { force: true })
   }
 
@@ -418,11 +439,18 @@ export class TaskManager {
       signal: controller.signal,
       setStage: (stage) => {
         this.mutate(taskId, (snapshot) =>
-          snapshot.stage === stage ? snapshot : { ...snapshot, stage }
+          snapshot.stage === stage
+            ? snapshot
+            : {
+                ...snapshot,
+                stage,
+                progress:
+                  stage === 'downloading' ? snapshot.progress : clearSpeed(snapshot.progress)
+              }
         )
       },
       setProgress: (progress) => {
-        this.mutate(taskId, (snapshot) => ({ ...snapshot, progress: { ...progress } }))
+        this.mutate(taskId, (snapshot) => ({ ...snapshot, progress: { ...progress } }), 'throttled')
       },
       setSource: (source) => {
         this.mutate(taskId, (snapshot) =>
@@ -437,6 +465,7 @@ export class TaskManager {
         ...snapshot,
         status: 'succeeded',
         stage: 'done',
+        progress: clearSpeed(snapshot.progress),
         ...(result ? { result: { ...result } } : {})
       }))
     } catch (error) {
@@ -446,8 +475,13 @@ export class TaskManager {
         (controller.signal.aborted && mapped.code === 'TASK_CANCELLED')
       this.mutate(taskId, (snapshot) =>
         cancelled
-          ? { ...snapshot, status: 'cancelled' }
-          : { ...snapshot, status: 'failed', error: mapped }
+          ? { ...snapshot, status: 'cancelled', progress: clearSpeed(snapshot.progress) }
+          : {
+              ...snapshot,
+              status: 'failed',
+              progress: clearSpeed(snapshot.progress),
+              error: mapped
+            }
       )
     } finally {
       this.controllers.delete(taskId)
@@ -455,7 +489,11 @@ export class TaskManager {
     }
   }
 
-  private mutate(taskId: string, update: (snapshot: TaskSnapshot) => TaskSnapshot): void {
+  private mutate(
+    taskId: string,
+    update: (snapshot: TaskSnapshot) => TaskSnapshot,
+    persistMode: 'immediate' | 'throttled' = 'immediate'
+  ): void {
     const task = this.tasks.get(taskId)
     if (!task) return
     const next = update(task.snapshot)
@@ -466,7 +504,12 @@ export class TaskManager {
       updatedAt: new Date().toISOString()
     }
     task.snapshot = snapshot
-    this.queuePersist(task)
+    if (persistMode === 'throttled') {
+      this.scheduleThrottledPersist(taskId)
+    } else {
+      this.clearPersistTimer(taskId)
+      this.schedulePersist(taskId)
+    }
     this.emit(snapshot)
   }
 
@@ -480,24 +523,69 @@ export class TaskManager {
     }
   }
 
-  private queuePersist(task: StoredTask): void {
-    const payload: PersistedTask = {
-      schemaVersion: 1,
-      dedupeKey: task.dedupeKey,
-      metadata: { ...task.metadata },
-      snapshot: task.snapshot
+  private clearPersistTimer(taskId: string): void {
+    const timer = this.persistTimers.get(taskId)
+    if (!timer) return
+    clearTimeout(timer)
+    this.persistTimers.delete(taskId)
+  }
+
+  private scheduleThrottledPersist(taskId: string): void {
+    if (this.persistTimers.has(taskId)) return
+    const elapsed = Date.now() - (this.lastPersistedAt.get(taskId) ?? 0)
+    if (elapsed >= PROGRESS_PERSIST_INTERVAL_MS) {
+      this.schedulePersist(taskId)
+      return
     }
-    const previous = this.writeChains.get(task.snapshot.id) ?? Promise.resolve()
-    const next = previous
-      .then(() => writeJsonAtomic(taskFilePath(this.paths, task.snapshot.id), payload))
-      .catch((error: unknown) => {
-        this.onError?.(error)
-      })
-    this.writeChains.set(task.snapshot.id, next)
+    const timer = setTimeout(() => {
+      this.persistTimers.delete(taskId)
+      if (this.tasks.has(taskId)) this.schedulePersist(taskId)
+    }, PROGRESS_PERSIST_INTERVAL_MS - elapsed)
+    timer.unref?.()
+    this.persistTimers.set(taskId, timer)
+  }
+
+  private schedulePersist(taskId: string): void {
+    this.lastPersistedAt.set(taskId, Date.now())
+    this.pendingWrites.add(taskId)
+    if (this.writeChains.has(taskId)) return
+    const loop = (async () => {
+      while (this.pendingWrites.has(taskId)) {
+        this.pendingWrites.delete(taskId)
+        const current = this.tasks.get(taskId)
+        if (!current) break
+        const payload: PersistedTask = {
+          schemaVersion: 1,
+          dedupeKey: current.dedupeKey,
+          metadata: { ...current.metadata },
+          snapshot: current.snapshot
+        }
+        try {
+          await writeJsonAtomic(taskFilePath(this.paths, taskId), payload)
+        } catch (error: unknown) {
+          this.onError?.(error)
+        }
+      }
+    })().finally(() => {
+      if (this.writeChains.get(taskId) === loop) {
+        this.writeChains.delete(taskId)
+      }
+      if (this.pendingWrites.has(taskId) && this.tasks.has(taskId)) {
+        this.schedulePersist(taskId)
+      }
+    })
+    this.writeChains.set(taskId, loop)
   }
 
   private async flush(): Promise<void> {
-    await Promise.allSettled([...this.writeChains.values()])
+    for (const [taskId, timer] of [...this.persistTimers.entries()]) {
+      clearTimeout(timer)
+      this.persistTimers.delete(taskId)
+      if (this.tasks.has(taskId)) this.schedulePersist(taskId)
+    }
+    while (this.writeChains.size > 0) {
+      await Promise.allSettled([...this.writeChains.values()])
+    }
   }
 
   private async readPersistedTask(file: string): Promise<StoredTask | undefined> {

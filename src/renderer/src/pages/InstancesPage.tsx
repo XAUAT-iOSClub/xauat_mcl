@@ -1,33 +1,15 @@
 import { useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  Check,
-  FolderOpen,
-  FolderUp,
-  Layers,
-  Package,
-  Play,
-  Plus,
-  Search,
-  Sparkles
-} from 'lucide'
+import { AlertTriangle, Check, FolderOpen, FolderUp, Layers, Play, Plus, Search } from 'lucide'
 import { PUBLIC_CONFIG } from '../../../shared/config'
 import { LOADER_LABELS, type InstanceSource, type InstanceSummary } from '../../../shared/dto'
-import { InstanceCreateForm } from '../components/InstanceCreateForm'
+import { CloudModpacksSection, type CloudModpackEntry } from '../components/CloudModpacksSection'
 import { InstanceJavaControls } from '../components/InstanceJavaControls'
 import { InstallingTasksHero, InstallingTasksSidebarList } from '../components/InstallingTasksView'
 import { isActiveInstanceInstallTask } from '../components/layout/taskLabels'
 import { StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
-import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { useLauncherData } from '../contexts/LauncherDataContext'
-import { useUiPreferences, type InstancesTab } from '../contexts/UiPreferencesContext'
-
-const TAB_OPTIONS = [
-  { value: 'installed', label: '已安装实例', icon: Layers },
-  { value: 'create', label: '新建 MC 版本', icon: Plus },
-  { value: 'modpacks', label: '整合包导入', icon: Package }
-] as const
+import { useUiPreferences } from '../contexts/UiPreferencesContext'
 
 function describeSource(source: InstanceSource): string {
   switch (source.kind) {
@@ -41,7 +23,7 @@ function describeSource(source: InstanceSource): string {
 }
 
 export function InstancesPage(): React.JSX.Element {
-  const { instancesTab, setInstancesTab, openOverlay } = useUiPreferences()
+  const { setInstancesView, openOverlay } = useUiPreferences()
   const {
     instances,
     activeInstance,
@@ -84,7 +66,50 @@ export function InstancesPage(): React.JSX.Element {
   }, [selectedId, list, activeInstance])
 
   const isRunning = game.run?.state === 'starting' || game.run?.state === 'running'
-  const featuredReady = Boolean(PUBLIC_CONFIG.featuredPack.url && PUBLIC_CONFIG.featuredPack.sha256)
+
+  const cloudPacks = useMemo<CloudModpackEntry[]>(() => {
+    const pack = PUBLIC_CONFIG.featuredPack
+    const ready = Boolean(pack.url && pack.sha256)
+    const downloading = installingTasks.some((task) => task.type === 'install-featured')
+    const installed = list.some(
+      (item) => item.source.kind === 'featured' && item.source.packVersion === pack.version
+    )
+    return [
+      {
+        id: `featured:${pack.version}`,
+        name: pack.name,
+        version: pack.version,
+        minecraftVersion: PUBLIC_CONFIG.game.minecraftVersion,
+        loaderLabel: `Fabric ${PUBLIC_CONFIG.game.fabricLoader}`,
+        summary: ready
+          ? '一键下载、校验并安装仙建世界官方预配置整合包。'
+          : '远端下载地址尚未发布，当前可直接点击右上角「导入 .mrpack」安装本地整合包。',
+        sizeBytes: pack.sizeBytes,
+        ready,
+        installed,
+        downloading
+      }
+    ]
+  }, [installingTasks, list])
+
+  const handleImportLocal = (): void => {
+    void execute(
+      '本地整合包导入任务已创建',
+      () => window.api.instances.importLocal(),
+      () => {
+        tasks.reload()
+        instances.reload()
+      }
+    )
+  }
+
+  const handleDownloadCloudPack = (): void => {
+    void execute(
+      '已创建社团整合包安装任务',
+      () => window.api.instances.installFeatured(),
+      () => tasks.reload()
+    )
+  }
 
   const handleLaunchInstance = (instance: InstanceSummary): void => {
     const currentSession = session.value
@@ -107,68 +132,111 @@ export function InstancesPage(): React.JSX.Element {
 
   return (
     <GlassSheet variant="stage" className="flex h-full min-h-0 flex-col overflow-hidden">
-      {/* Compact Single-row Page Header */}
+      {/* Compact Single-row Page Header with Direct Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b divider-warm shrink-0">
         <h1 className="text-[22px] font-semibold tracking-[-0.02em]">版本与整合包</h1>
-        <SegmentedControl<InstancesTab>
-          ariaLabel="版本与整合包视图切换"
-          options={TAB_OPTIONS}
-          value={instancesTab}
-          onChange={setInstancesTab}
-        />
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={action.pending}
+            onClick={handleImportLocal}
+            className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-[11px] px-3.5 text-[13px] font-medium gap-1.5"
+          >
+            <StaticLucideIcon icon={FolderUp} size={15} />
+            <span>导入 .mrpack</span>
+          </button>
+          <button
+            type="button"
+            disabled={action.pending}
+            onClick={() => setInstancesView('create')}
+            className="btn btn-primary btn-sm h-9 min-h-0 rounded-[11px] px-3.5 text-[13px] font-medium gap-1.5"
+          >
+            <StaticLucideIcon icon={Plus} size={15} />
+            <span>新建 MC 版本</span>
+          </button>
+        </div>
       </div>
 
-      {/* Sub-view A: Installed Instances (Master-Detail) */}
-      {instancesTab === 'installed' ? (
-        list.length === 0 && !instances.loading ? (
-          installingTasks.length > 0 ? (
-            <InstallingTasksHero
-              tasks={installingTasks}
+      {/* Main Content: Installed Instances + Cloud Modpacks */}
+      {list.length === 0 && !instances.loading ? (
+        <div className="flex-1 min-h-0 overflow-y-auto warm-scroll px-6 py-7">
+          <div className="mx-auto w-full max-w-[760px] space-y-8">
+            {installingTasks.length > 0 ? (
+              <InstallingTasksHero
+                tasks={installingTasks}
+                disabled={action.pending}
+                onCancel={(taskId) =>
+                  void execute(
+                    '已请求取消任务',
+                    () => window.api.tasks.cancel(taskId),
+                    tasks.reload
+                  )
+                }
+                onOpenTaskCenter={() => openOverlay('tasks')}
+                onCreateAnother={() => setInstancesView('create')}
+              />
+            ) : (
+              <section aria-label="已安装实例" className="space-y-3">
+                <h2 className="text-[16px] font-semibold text-base-content">已安装实例</h2>
+                <div className="flex flex-col items-center rounded-[18px] border border-[var(--xauat-border-subtle)] surface-tint px-6 py-8 text-center">
+                  <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-[14px] bg-primary/12 text-primary">
+                    <StaticLucideIcon icon={Layers} size={22} />
+                  </div>
+                  <h3 className="text-[16px] font-semibold">尚未安装游戏实例</h3>
+                  <p className="mt-1.5 max-w-[420px] text-[13px] leading-[1.5] text-secondary-warm">
+                    可直接从下方云整合包列表下载安装，或导入本地 `.mrpack` 整合包、新建自定义
+                    Minecraft 版本。
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={action.pending}
+                      onClick={handleImportLocal}
+                      className="btn btn-primary btn-sm h-9 min-h-0 rounded-[11px] px-4 text-[13px] font-medium gap-1.5"
+                    >
+                      <StaticLucideIcon icon={FolderUp} size={14} />
+                      <span>导入本地 .mrpack</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={action.pending}
+                      onClick={() => setInstancesView('create')}
+                      className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-[11px] border border-[var(--xauat-border-subtle)] px-4 text-[13px] font-medium gap-1.5"
+                    >
+                      <StaticLucideIcon icon={Plus} size={14} />
+                      <span>新建 MC 版本</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            <CloudModpacksSection
+              variant="full"
+              packs={cloudPacks}
               disabled={action.pending}
-              onCancel={(taskId) =>
-                void execute('已请求取消任务', () => window.api.tasks.cancel(taskId), tasks.reload)
-              }
-              onOpenTaskCenter={() => openOverlay('tasks')}
-              onCreateAnother={() => setInstancesTab('create')}
+              onDownload={handleDownloadCloudPack}
             />
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-[18px] surface-tint text-primary mb-4">
-                <StaticLucideIcon icon={Layers} size={26} />
-              </div>
-              <h2 className="text-[16px] font-semibold">尚未安装游戏实例</h2>
-              <p className="mt-1.5 max-w-[360px] text-[13px] text-secondary-warm">
-                你可以直接导入仙建世界 `.mrpack` 整合包，或自由选择 Minecraft
-                版本与加载器创建新实例。
-              </p>
-              <div className="mt-5 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setInstancesTab('modpacks')}
-                  className="btn btn-primary h-10 min-h-0 rounded-[12px] px-5 text-[14px] font-medium"
-                >
-                  前往整合包导入
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInstancesTab('create')}
-                  className="btn btn-ghost surface-tint h-10 min-h-0 rounded-[12px] px-4 text-[14px] font-medium"
-                >
-                  新建 MC 版本
-                </button>
-              </div>
-            </div>
-          )
-        ) : (
-          <div className="grid flex-1 min-h-0 grid-cols-[minmax(230px,34%)_1fr]">
-            {/* Left Instance List */}
-            <aside className="flex min-h-0 flex-col border-r divider-warm p-4">
+          </div>
+        </div>
+      ) : (
+        <div className="grid flex-1 min-h-0 grid-cols-[minmax(270px,36%)_1fr]">
+          {/* Left Column: Installed Instances + Cloud Modpacks */}
+          <aside className="flex min-h-0 flex-col border-r divider-warm p-4">
+            <div className="flex flex-1 min-h-0 flex-col">
               {installingTasks.length > 0 ? (
                 <InstallingTasksSidebarList
                   tasks={installingTasks}
                   onOpenTaskCenter={() => openOverlay('tasks')}
                 />
               ) : null}
+
+              <div className="mb-2 flex items-center justify-between px-1 shrink-0">
+                <h2 className="text-[12px] font-semibold text-secondary-warm">
+                  已安装实例（{list.length}）
+                </h2>
+              </div>
+
               {list.length > 4 ? (
                 <div className="relative mb-3 shrink-0">
                   <StaticLucideIcon
@@ -193,7 +261,10 @@ export function InstancesPage(): React.JSX.Element {
                 </p>
               ) : null}
 
-              <ul className="flex-1 min-h-0 space-y-1.5 overflow-y-auto warm-scroll pr-1">
+              <ul
+                aria-label="已安装实例列表"
+                className="flex-1 min-h-0 space-y-1.5 overflow-y-auto warm-scroll pr-1"
+              >
                 {filteredList.map((instance) => {
                   const isSelected = selectedInstance?.id === instance.id
                   const isDefault = activeInstance?.id === instance.id
@@ -232,211 +303,124 @@ export function InstancesPage(): React.JSX.Element {
                   )
                 })}
               </ul>
-            </aside>
+            </div>
 
-            {/* Right Detail Workbench */}
-            <div className="min-h-0 overflow-y-auto warm-scroll p-6">
-              {selectedInstance ? (
-                <div className="space-y-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <h2 className="text-[18px] font-semibold tracking-tight truncate">
-                        {selectedInstance.name}
-                      </h2>
-                      <p className="mt-1 text-[13px] text-secondary-warm tabular-nums">
-                        MC {selectedInstance.minecraftVersion} ·{' '}
-                        {LOADER_LABELS[selectedInstance.loader.type]}{' '}
-                        {selectedInstance.loader.version} · {selectedInstance.modCount} 个模组 ·{' '}
-                        {describeSource(selectedInstance.source)}
-                      </p>
-                    </div>
+            <div className="mt-3 pt-3 border-t divider-warm shrink-0 max-h-[42%] overflow-y-auto warm-scroll pr-1">
+              <CloudModpacksSection
+                variant="compact"
+                packs={cloudPacks}
+                disabled={action.pending}
+                onDownload={handleDownloadCloudPack}
+              />
+            </div>
+          </aside>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {activeInstance?.id !== selectedInstance.id ? (
-                        <button
-                          type="button"
-                          disabled={action.pending}
-                          onClick={() => void selectActiveInstance(selectedInstance.id)}
-                          className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-3 text-[13px] font-medium gap-1.5"
-                        >
-                          <StaticLucideIcon icon={Check} size={14} />
-                          <span>设为默认</span>
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        disabled={action.pending || !selectedInstance.playable || isRunning}
-                        onClick={() => handleLaunchInstance(selectedInstance)}
-                        className="btn btn-primary btn-sm h-9 rounded-[11px] px-4 text-[13px] font-medium gap-1.5"
-                      >
-                        <StaticLucideIcon icon={Play} size={14} />
-                        <span>{isRunning ? '游戏运行中' : '启动该实例'}</span>
-                      </button>
-                    </div>
+          {/* Right Detail Workbench */}
+          <div className="min-h-0 overflow-y-auto warm-scroll p-6">
+            {selectedInstance ? (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h2 className="text-[18px] font-semibold tracking-tight truncate">
+                      {selectedInstance.name}
+                    </h2>
+                    <p className="mt-1 text-[13px] text-secondary-warm tabular-nums">
+                      MC {selectedInstance.minecraftVersion} ·{' '}
+                      {LOADER_LABELS[selectedInstance.loader.type]}{' '}
+                      {selectedInstance.loader.version} · {selectedInstance.modCount} 个模组 ·{' '}
+                      {describeSource(selectedInstance.source)}
+                    </p>
                   </div>
 
-                  {!selectedInstance.playable ? (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2.5 rounded-[14px] bg-warning/15 px-4 py-3 text-[13px] text-base-content"
-                    >
-                      <StaticLucideIcon
-                        icon={AlertTriangle}
-                        size={16}
-                        className="mt-0.5 shrink-0 text-warning"
-                      />
-                      <div>
-                        <div className="font-medium">该实例暂不可启动</div>
-                        <p className="mt-0.5 text-secondary-warm">
-                          {selectedInstance.issue?.message ??
-                            '请检查下方 Java 配置或重新导入整合包。'}
-                        </p>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <InstanceJavaControls
-                    key={selectedInstance.id}
-                    instance={selectedInstance}
-                    disabled={action.pending}
-                    onChanged={instances.reload}
-                    onTasksChanged={tasks.reload}
-                  />
-
-                  {selectedInstance.loader.type === 'liteloader' ? (
-                    <section className="pt-5 border-t divider-warm flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h2 className="text-[16px] font-semibold">LiteLoader 模组</h2>
-                        <p className="mt-0.5 text-[13px] text-secondary-warm">
-                          选择本地 `.litemod` 文件并安全导入该实例的模组目录。
-                        </p>
-                      </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {activeInstance?.id !== selectedInstance.id ? (
                       <button
                         type="button"
-                        disabled={action.pending || !selectedInstance.playable}
-                        onClick={() =>
-                          void execute(
-                            'LiteLoader Mod 已导入',
-                            () => window.api.instances.importLitemod(selectedInstance.id),
-                            instances.reload
-                          )
-                        }
-                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-3.5 text-[13px] font-medium gap-1.5"
+                        disabled={action.pending}
+                        onClick={() => void selectActiveInstance(selectedInstance.id)}
+                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-3 text-[13px] font-medium gap-1.5"
                       >
-                        <StaticLucideIcon icon={FolderUp} size={14} />
-                        <span>导入 .litemod</span>
+                        <StaticLucideIcon icon={Check} size={14} />
+                        <span>设为默认</span>
                       </button>
-                    </section>
-                  ) : null}
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={action.pending || !selectedInstance.playable || isRunning}
+                      onClick={() => handleLaunchInstance(selectedInstance)}
+                      className="btn btn-primary btn-sm h-9 rounded-[11px] px-4 text-[13px] font-medium gap-1.5"
+                    >
+                      <StaticLucideIcon icon={Play} size={14} />
+                      <span>{isRunning ? '游戏运行中' : '启动该实例'}</span>
+                    </button>
+                  </div>
+                </div>
 
-                  <section className="pt-5 border-t divider-warm flex items-center gap-2 text-[13px] text-secondary-warm">
-                    <StaticLucideIcon icon={FolderOpen} size={15} className="shrink-0" />
-                    <span className="truncate">实例目录标识：{selectedInstance.directory}</span>
+                {!selectedInstance.playable ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-[14px] bg-warning/15 px-4 py-3 text-[13px] text-base-content"
+                  >
+                    <StaticLucideIcon
+                      icon={AlertTriangle}
+                      size={16}
+                      className="mt-0.5 shrink-0 text-warning"
+                    />
+                    <div>
+                      <div className="font-medium">该实例暂不可启动</div>
+                      <p className="mt-0.5 text-secondary-warm">
+                        {selectedInstance.issue?.message ??
+                          '请检查下方 Java 配置或重新导入整合包。'}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+
+                <InstanceJavaControls
+                  key={selectedInstance.id}
+                  instance={selectedInstance}
+                  disabled={action.pending}
+                  onChanged={instances.reload}
+                  onTasksChanged={tasks.reload}
+                />
+
+                {selectedInstance.loader.type === 'liteloader' ? (
+                  <section className="pt-5 border-t divider-warm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-[16px] font-semibold">LiteLoader 模组</h2>
+                      <p className="mt-0.5 text-[13px] text-secondary-warm">
+                        选择本地 `.litemod` 文件并安全导入该实例的模组目录。
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={action.pending || !selectedInstance.playable}
+                      onClick={() =>
+                        void execute(
+                          'LiteLoader Mod 已导入',
+                          () => window.api.instances.importLitemod(selectedInstance.id),
+                          instances.reload
+                        )
+                      }
+                      className="btn btn-sm btn-ghost surface-tint h-9 rounded-[11px] px-3.5 text-[13px] font-medium gap-1.5"
+                    >
+                      <StaticLucideIcon icon={FolderUp} size={14} />
+                      <span>导入 .litemod</span>
+                    </button>
                   </section>
-                </div>
-              ) : (
-                <p className="text-[13px] text-secondary-warm">正在加载实例信息…</p>
-              )}
-            </div>
-          </div>
-        )
-      ) : null}
+                ) : null}
 
-      {/* Sub-view B: Create MC Version */}
-      {instancesTab === 'create' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto warm-scroll px-6 py-8">
-          <div className="mx-auto w-full max-w-[720px]">
-            <InstanceCreateForm
-              autoLoad
-              disabled={action.pending}
-              onCreated={() => {
-                showToast('info', '已创建实例安装任务，正在后台下载')
-                tasks.reload()
-                instances.reload()
-                setInstancesTab('installed')
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
-
-      {/* Sub-view C: Modpacks & Featured Pack */}
-      {instancesTab === 'modpacks' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto warm-scroll px-6 py-10">
-          <div className="mx-auto flex w-full max-w-[640px] flex-col items-center text-center">
-            <section className="flex flex-col items-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/14 text-primary">
-                <StaticLucideIcon icon={Sparkles} size={26} />
+                <section className="pt-5 border-t divider-warm flex items-center gap-2 text-[13px] text-secondary-warm">
+                  <StaticLucideIcon icon={FolderOpen} size={15} className="shrink-0" />
+                  <span className="truncate">实例目录标识：{selectedInstance.directory}</span>
+                </section>
               </div>
-              <p className="mt-5 text-[13px] font-semibold text-secondary-warm">社团推荐整合包</p>
-              <h2 className="mt-1 text-[34px] font-semibold leading-[1.1] tracking-[-0.374px]">
-                {PUBLIC_CONFIG.featuredPack.name}
-              </h2>
-              <p className="mt-3 max-w-[460px] text-[15px] leading-[1.5] text-secondary-warm">
-                {featuredReady
-                  ? '一键下载、校验并安装仙建世界官方预配置整合包。'
-                  : '远端下载地址尚未发布，当前请使用下方「导入本地 .mrpack 整合包」完成安装。'}
-              </p>
-              <button
-                type="button"
-                disabled={action.pending || !featuredReady}
-                onClick={() =>
-                  void execute(
-                    '已创建社团整合包安装任务',
-                    () => window.api.instances.installFeatured(),
-                    () => tasks.reload()
-                  )
-                }
-                className="btn btn-primary mt-6 h-11 min-h-0 rounded-full px-7 text-[15px] font-medium"
-              >
-                {featuredReady ? '下载并安装' : '暂未发布'}
-              </button>
-            </section>
-
-            <section className="mt-12 w-full border-t divider-warm pt-10">
-              <h3 className="text-[21px] font-semibold tracking-tight">导入本地整合包</h3>
-              <p className="mt-1.5 text-[14px] text-secondary-warm">
-                已有 .mrpack 文件？选择后将自动完成校验与安装。
-              </p>
-              <button
-                type="button"
-                disabled={action.pending}
-                onClick={() =>
-                  void execute(
-                    '本地整合包导入任务已创建',
-                    () => window.api.instances.importLocal(),
-                    () => {
-                      tasks.reload()
-                      instances.reload()
-                    }
-                  )
-                }
-                className="surface-tint surface-tint-hover mt-5 w-full cursor-pointer rounded-[18px] border border-[var(--xauat-border-subtle)] px-6 py-10 text-center transition-[background-color] duration-150 disabled:opacity-60"
-              >
-                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/14 text-primary">
-                  <StaticLucideIcon icon={FolderUp} size={22} />
-                </div>
-                <div className="text-[17px] font-semibold text-base-content">
-                  选择本地 .mrpack 整合包文件
-                </div>
-                <p className="mx-auto mt-1.5 max-w-[420px] text-[13px] leading-[1.5] text-secondary-warm">
-                  支持标准 Modrinth .mrpack 格式，自动校验文件哈希、安装加载器与预置服务器列表。
-                </p>
-              </button>
-            </section>
-
-            <section className="mt-12 w-full border-t divider-warm pt-10">
-              <h3 className="text-[21px] font-semibold tracking-tight text-secondary-warm">
-                云整合包目录
-              </h3>
-              <p className="mx-auto mt-1.5 max-w-[460px] text-[14px] leading-[1.5] text-secondary-warm">
-                社团云端整合包目录与一键更新检测将在 S2
-                服务端接口就绪后开放，届时无需手动下载文件即可同步最新整合包。
-              </p>
-            </section>
+            ) : (
+              <p className="text-[13px] text-secondary-warm">正在加载实例信息…</p>
+            )}
           </div>
         </div>
-      ) : null}
+      )}
     </GlassSheet>
   )
 }

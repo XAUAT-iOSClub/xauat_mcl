@@ -1,6 +1,12 @@
 import { Download, LoaderCircle, Plus, X } from 'lucide'
 import type { TaskSnapshot, TaskStage } from '../../../shared/dto'
-import { SOURCE_LABELS, TASK_STAGE_LABELS, TASK_TYPE_LABELS } from './layout/taskLabels'
+import {
+  formatTaskBytes,
+  formatTransferSpeed,
+  SOURCE_LABELS,
+  TASK_STAGE_LABELS,
+  TASK_TYPE_LABELS
+} from './layout/taskLabels'
 import { StaticLucideIcon } from './ui/AppIcon'
 
 const PIPELINE_STAGES: Array<{ stage: TaskStage; label: string }> = [
@@ -20,18 +26,6 @@ const STAGE_RANK: Record<TaskStage, number> = {
   done: 4
 }
 
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let value = bytes
-  let index = 0
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024
-    index += 1
-  }
-  return `${value >= 100 || index === 0 ? Math.round(value) : value.toFixed(1)} ${units[index]}`
-}
-
 function formatMetrics(task: TaskSnapshot): string {
   const parts: string[] = []
   if (typeof task.progress.totalFiles === 'number' && task.progress.totalFiles > 0) {
@@ -39,10 +33,17 @@ function formatMetrics(task: TaskSnapshot): string {
   }
   if (typeof task.progress.totalBytes === 'number' && task.progress.totalBytes > 0) {
     parts.push(
-      `${formatBytes(task.progress.completedBytes)} / ${formatBytes(task.progress.totalBytes)}`
+      `${formatTaskBytes(task.progress.completedBytes)} / ${formatTaskBytes(task.progress.totalBytes)}`
     )
   } else if (task.progress.completedBytes > 0) {
-    parts.push(`已下载 ${formatBytes(task.progress.completedBytes)}`)
+    parts.push(`已下载 ${formatTaskBytes(task.progress.completedBytes)}`)
+  }
+  if (
+    task.stage === 'downloading' &&
+    typeof task.progress.bytesPerSecond === 'number' &&
+    task.progress.bytesPerSecond > 0
+  ) {
+    parts.push(formatTransferSpeed(task.progress.bytesPerSecond))
   }
   if (task.source) {
     parts.push(SOURCE_LABELS[task.source])

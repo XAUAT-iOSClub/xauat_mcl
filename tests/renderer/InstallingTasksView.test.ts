@@ -95,6 +95,52 @@ describe('InstallingTasksHero', () => {
     expect(view.getByText('准备中')).toBeTruthy()
     expect(view.getByRole('progressbar').getAttribute('aria-valuenow')).toBeNull()
   })
+
+  it('shows formatted download speed only during downloading stage', () => {
+    const view = render(
+      createElement(InstallingTasksHero, {
+        tasks: [
+          makeTask({
+            stage: 'downloading',
+            progress: {
+              completedBytes: 24 * 1024 * 1024,
+              totalBytes: 60 * 1024 * 1024,
+              completedFiles: 40,
+              totalFiles: 100,
+              percent: 40,
+              bytesPerSecond: Math.round(12.5 * 1024 * 1024)
+            }
+          })
+        ],
+        onCancel: vi.fn(),
+        onOpenTaskCenter: vi.fn(),
+        onCreateAnother: vi.fn()
+      })
+    )
+    expect(view.getByText(/12\.5 MB\/s/)).toBeTruthy()
+
+    view.rerender(
+      createElement(InstallingTasksHero, {
+        tasks: [
+          makeTask({
+            stage: 'installing',
+            progress: {
+              completedBytes: 60 * 1024 * 1024,
+              totalBytes: 60 * 1024 * 1024,
+              completedFiles: 100,
+              totalFiles: 100,
+              percent: 100,
+              bytesPerSecond: Math.round(12.5 * 1024 * 1024)
+            }
+          })
+        ],
+        onCancel: vi.fn(),
+        onOpenTaskCenter: vi.fn(),
+        onCreateAnother: vi.fn()
+      })
+    )
+    expect(view.queryByText(/MB\/s/)).toBeNull()
+  })
 })
 
 describe('InstallingTasksSidebarList', () => {

@@ -507,4 +507,49 @@ describe('TaskManager persistence', () => {
         .sort()
     ).toEqual([success.snapshot.id, failure.snapshot.id].sort())
   })
+
+  it('coalesces high-frequency progress updates and clears speed after leaving downloading', async () => {
+    const observed: TaskSnapshot[] = []
+    const unsubscribe = manager.subscribe((snapshot) => observed.push(snapshot))
+    const { snapshot } = await manager.create(
+      makeDefinition(async (context) => {
+        context.setStage('downloading')
+        for (let index = 1; index <= 50; index += 1) {
+          context.setProgress({
+            completedBytes: index * 1024,
+            totalBytes: 50 * 1024,
+            completedFiles: index,
+            totalFiles: 50,
+            percent: index * 2,
+            bytesPerSecond: 1_500_000
+          })
+        }
+        context.setStage('installing')
+        return { instanceId: 'inst-burst' }
+      })
+    )
+    const done = await waitForStatus(manager, snapshot.id, 'succeeded')
+    unsubscribe()
+
+    expect(
+      observed.some(
+        (entry) => entry.stage === 'downloading' && entry.progress.bytesPerSecond === 1_500_000
+      )
+    ).toBe(true)
+    expect(
+      observed.some(
+        (entry) => entry.stage === 'installing' && entry.progress.bytesPerSecond === undefined
+      )
+    ).toBe(true)
+    expect(done.progress.completedFiles).toBe(50)
+    expect(done.progress.bytesPerSecond).toBeUndefined()
+
+    await manager.shutdown()
+    manager = new TaskManager(paths)
+    await manager.init()
+    const reloaded = manager.get(snapshot.id)
+    expect(reloaded?.status).toBe('succeeded')
+    expect(reloaded?.progress.completedFiles).toBe(50)
+    expect(reloaded?.progress.completedBytes).toBe(50 * 1024)
+  })
 })

@@ -22,7 +22,7 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
         <h2 className="text-[15px] font-semibold">切换启动实例</h2>
         <button
           type="button"
-          onClick={() => navigateToInstances('installed')}
+          onClick={() => navigateToInstances('list')}
           className="text-[13px] font-medium text-primary hover:underline cursor-pointer"
         >
           管理全部
@@ -34,7 +34,7 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
           <p className="text-[13px] text-secondary-warm">尚未安装任何游戏实例</p>
           <button
             type="button"
-            onClick={() => navigateToInstances('modpacks')}
+            onClick={() => navigateToInstances('list')}
             className="btn btn-sm btn-primary rounded-[10px] gap-1.5"
           >
             <StaticLucideIcon icon={Plus} size={15} />

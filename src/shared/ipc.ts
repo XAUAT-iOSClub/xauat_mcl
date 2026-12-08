@@ -47,6 +47,7 @@ export const IPC = {
   instancesImportLocal: 'instances:import-local',
   instancesImportLitemod: 'instances:import-litemod',
   instancesInstallFeatured: 'instances:install-featured',
+  instancesDelete: 'instances:delete',
   instancesLaunch: 'instances:launch',
   instancesScanJava: 'instances:scan-java',
   instancesSelectJava: 'instances:select-java',
@@ -130,6 +131,7 @@ export interface LauncherApi {
     importLocal(): Promise<IpcResult<TaskSnapshot | null>>
     importLitemod(instanceId: string): Promise<IpcResult<InstanceSummary | null>>
     installFeatured(): Promise<IpcResult<TaskSnapshot>>
+    delete(instanceId: string): Promise<IpcResult<void>>
     launch(instanceId: string): Promise<IpcResult<GameRunSummary>>
     scanJava(instanceId: string, selection?: LaunchSelection): Promise<IpcResult<JavaScanResult>>
     selectJava(instanceId: string, selection: LaunchSelection): Promise<IpcResult<InstanceSummary>>

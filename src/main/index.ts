@@ -118,6 +118,7 @@ if (!hasSingleInstanceLock) {
   })
 
   app.whenReady().then(async () => {
+    if (process.platform === 'darwin') app.dock?.setIcon(icon)
     electronApp.setAppUserModelId(PUBLIC_CONFIG.app.appId)
     app.on('browser-window-created', (_, window) => {
       optimizer.watchWindowShortcuts(window)

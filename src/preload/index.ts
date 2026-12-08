@@ -52,6 +52,7 @@ const api: LauncherApi = {
     importLocal: () => invoke(IPC.instancesImportLocal),
     importLitemod: (instanceId) => invoke(IPC.instancesImportLitemod, instanceId),
     installFeatured: () => invoke(IPC.instancesInstallFeatured),
+    delete: (instanceId) => invoke(IPC.instancesDelete, instanceId),
     launch: (instanceId) => invoke(IPC.instancesLaunch, instanceId),
     scanJava: (instanceId, selection) => invoke(IPC.instancesScanJava, instanceId, selection),
     selectJava: (instanceId, selection) => invoke(IPC.instancesSelectJava, instanceId, selection),

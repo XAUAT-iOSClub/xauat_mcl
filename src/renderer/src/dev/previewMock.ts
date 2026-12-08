@@ -265,6 +265,7 @@ export function installDevPreviewMockIfNeeded(): boolean {
     },
     instances: {
       list: () => ok(mockInstances),
+      delete: () => ok(undefined),
       get: (id) => ok(mockInstances.find((item) => item.id === id) ?? mockInstances[0]),
       catalogGames: () =>
         ok([

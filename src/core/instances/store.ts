@@ -1,4 +1,4 @@
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   LOADER_TYPES,
@@ -381,6 +381,22 @@ export class InstanceStore {
         await this.writeLegacyBackup(current.recordPath, current.raw, current.legacy)
         await writeJsonAtomic(current.recordPath, updated)
         return updated
+      })
+    )
+  }
+
+  /** Removes the whole instance directory, including saves and mods. */
+  async remove(instanceId: string): Promise<void> {
+    assertInstanceId(instanceId)
+    await enqueueInstanceWrite(instanceId, () =>
+      this.withRecordLock(instanceId, 'instance-remove', async () => {
+        try {
+          await rm(instancePath(this.paths, instanceId), { recursive: true, force: true })
+        } catch (error) {
+          throw businessError('IO_ERROR', {
+            context: { reason: (error as NodeJS.ErrnoException).code ?? 'unknown' }
+          })
+        }
       })
     )
   }

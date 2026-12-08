@@ -367,6 +367,9 @@ export function registerIpc(context: IpcContext): IpcRegistration {
     service.importLitemod(requireUuid(instanceId, 'instanceId'), getWindow() ?? undefined)
   )
   handle(IPC.instancesInstallFeatured, () => service.installFeatured())
+  handle(IPC.instancesDelete, (_event, [instanceId]) =>
+    service.deleteInstance(requireUuid(instanceId, 'instanceId'))
+  )
   handle(IPC.instancesLaunch, (_event, [instanceId]) =>
     service.launch(requireUuid(instanceId, 'instanceId'))
   )

@@ -22,7 +22,7 @@ import type {
   TaskSnapshot,
   UpdateCheckResult
 } from '../../shared/dto'
-import { businessError } from '../../shared/errors'
+import { businessError, unwrapBusinessError } from '../../shared/errors'
 import { isJavaExecutablePath, isSafeJavaPathInput, isSafePathSegment } from '../../shared/paths'
 import {
   IPC_EVENTS,
@@ -426,6 +426,28 @@ export class ApplicationService {
 
   async getInstance(instanceId: string): Promise<InstanceSummary> {
     return new InstanceStore(this.paths).get(instanceId)
+  }
+
+  async deleteInstance(instanceId: string): Promise<void> {
+    const store = new InstanceStore(this.paths)
+    await store.get(instanceId)
+    if (this.game.getActive().some((run) => run.instanceId === instanceId)) {
+      throw businessError('INSTANCE_BUSY', { message: '该实例正在运行，无法删除。' })
+    }
+    try {
+      await withFileLock(instanceLockPath(this.paths, instanceId), () => store.remove(instanceId), {
+        purpose: 'instance-delete'
+      })
+    } catch (error) {
+      if (unwrapBusinessError(error)?.code === 'LOCKED') {
+        throw businessError('INSTANCE_BUSY', { message: '该实例正被占用，无法删除。' })
+      }
+      throw error
+    }
+    if (this.settings.lastInstanceId === instanceId) {
+      await this.updateSettings({ lastInstanceId: null })
+    }
+    void this.logger.info('instance.deleted', { instanceId })
   }
 
   async importLocal(window?: BrowserWindow): Promise<TaskSnapshot | null> {

@@ -1,5 +1,15 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Check, FolderOpen, FolderUp, Layers, Play, Plus, Search } from 'lucide'
+import {
+  AlertTriangle,
+  Check,
+  FolderOpen,
+  FolderUp,
+  Layers,
+  Play,
+  Plus,
+  Search,
+  Trash2
+} from 'lucide'
 import { PUBLIC_CONFIG } from '../../../shared/config'
 import { LOADER_LABELS, type InstanceSource, type InstanceSummary } from '../../../shared/dto'
 import { CloudModpacksSection, type CloudModpackEntry } from '../components/CloudModpacksSection'
@@ -38,6 +48,7 @@ export function InstancesPage(): React.JSX.Element {
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   const list = useMemo(() => instances.value ?? [], [instances.value])
 
@@ -106,6 +117,18 @@ export function InstancesPage(): React.JSX.Element {
       '已创建社团整合包安装任务',
       () => window.api.instances.installFeatured(),
       () => tasks.reload()
+    )
+  }
+
+  const handleDeleteInstance = (instance: InstanceSummary): void => {
+    setConfirmDeleteId(null)
+    void execute(
+      `已删除 ${instance.name}`,
+      () => window.api.instances.delete(instance.id),
+      () => {
+        setSelectedId(null)
+        instances.reload()
+      }
     )
   }
 
@@ -307,6 +330,36 @@ export function InstancesPage(): React.JSX.Element {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {confirmDeleteId === selectedInstance.id ? (
+                      <>
+                        <span className="text-[13px] text-error">将永久删除存档与模组，确认？</span>
+                        <button
+                          type="button"
+                          disabled={action.pending}
+                          onClick={() => handleDeleteInstance(selectedInstance)}
+                          className="btn btn-error btn-sm h-9 rounded-full px-3.5 text-[13px] font-medium"
+                        >
+                          确认删除
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium"
+                        >
+                          取消
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={action.pending || isRunning}
+                        onClick={() => setConfirmDeleteId(selectedInstance.id)}
+                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+                      >
+                        <StaticLucideIcon icon={Trash2} size={14} />
+                        <span>删除</span>
+                      </button>
+                    )}
                     {activeInstance?.id !== selectedInstance.id ? (
                       <button
                         type="button"

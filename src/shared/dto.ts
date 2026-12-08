@@ -174,6 +174,47 @@ export interface InstanceSummary extends InstanceRecord {
   issue?: BusinessError
 }
 
+export type InstalledModLoaderKind =
+  'fabric' | 'quilt' | 'forge' | 'neoforge' | 'liteloader' | 'unknown'
+
+export interface InstalledModInfo {
+  fileName: string
+  enabled: boolean
+  name: string
+  modId?: string
+  version?: string
+  description?: string
+  loaderKind: InstalledModLoaderKind
+  iconDataUrl?: string
+}
+
+export interface ResourcePackInfo {
+  fileName: string
+  name: string
+  description?: string
+  packFormat?: number
+  iconDataUrl?: string
+}
+
+export interface ShaderPackInfo {
+  fileName: string
+  name: string
+}
+
+export type InstanceContentKind = 'mods' | 'resourcepacks' | 'shaderpacks'
+
+export type ContentSkipReason = 'exists' | 'duplicate' | 'unsupported' | 'invalid'
+
+export interface ContentSkip {
+  fileName: string
+  reason: ContentSkipReason
+}
+
+export interface ContentImportResult {
+  imported: string[]
+  skipped: ContentSkip[]
+}
+
 export interface GameVersionInfo {
   id: string
   type: string

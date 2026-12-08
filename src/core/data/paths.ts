@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import type { InstanceContentKind } from '../../shared/dto'
 
 export interface DataPaths {
   root: string
@@ -41,6 +42,14 @@ export function instancePath(paths: DataPaths, instanceId: string): string {
 
 export function instanceMinecraftPath(paths: DataPaths, instanceId: string): string {
   return join(instancePath(paths, instanceId), '.minecraft')
+}
+
+export function instanceContentPath(
+  paths: DataPaths,
+  instanceId: string,
+  kind: InstanceContentKind
+): string {
+  return join(instanceMinecraftPath(paths, instanceId), kind)
 }
 
 export function instanceLockPath(paths: DataPaths, instanceId: string): string {

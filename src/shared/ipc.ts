@@ -2,20 +2,25 @@ import type { BusinessError } from './errors'
 import type {
   AppInfo,
   AuthlibInjectorStatus,
+  ContentImportResult,
   CreateInstanceInput,
   FixedLinkId,
   GameRunSummary,
   GameVersionInfo,
+  InstanceContentKind,
   InstanceSummary,
+  InstalledModInfo,
   JavaScanResult,
   LoaderCatalog,
   LoaderType,
   ManualOnboardingStep,
   OnboardingStatus,
   ProfileTextures,
+  ResourcePackInfo,
   SessionSummary,
   Settings,
   SettingsPatch,
+  ShaderPackInfo,
   TaskSnapshot,
   UpdateCheckResult
 } from './dto'
@@ -45,13 +50,24 @@ export const IPC = {
   instancesCatalogLoaders: 'instances:catalog-loaders',
   instancesCreate: 'instances:create',
   instancesImportLocal: 'instances:import-local',
-  instancesImportLitemod: 'instances:import-litemod',
   instancesInstallFeatured: 'instances:install-featured',
   instancesDelete: 'instances:delete',
   instancesLaunch: 'instances:launch',
   instancesScanJava: 'instances:scan-java',
   instancesSelectJava: 'instances:select-java',
   instancesInstallJava: 'instances:install-java',
+  instancesListMods: 'instances:list-mods',
+  instancesSetModEnabled: 'instances:set-mod-enabled',
+  instancesDeleteMod: 'instances:delete-mod',
+  instancesImportMods: 'instances:import-mods',
+  instancesListResourcePacks: 'instances:list-resource-packs',
+  instancesImportResourcePacks: 'instances:import-resource-packs',
+  instancesDeleteResourcePack: 'instances:delete-resource-pack',
+  instancesListShaderPacks: 'instances:list-shader-packs',
+  instancesImportShaderPacks: 'instances:import-shader-packs',
+  instancesDeleteShaderPack: 'instances:delete-shader-pack',
+  instancesOpenContentFolder: 'instances:open-content-folder',
+  instancesRevealContentFile: 'instances:reveal-content-file',
   gameGetRun: 'game:get-run',
   tasksList: 'tasks:list',
   tasksGet: 'tasks:get',
@@ -129,13 +145,32 @@ export interface LauncherApi {
     catalogLoaders(minecraftVersion: string, loader: LoaderType): Promise<IpcResult<LoaderCatalog>>
     create(input: CreateInstanceInput): Promise<IpcResult<TaskSnapshot>>
     importLocal(): Promise<IpcResult<TaskSnapshot | null>>
-    importLitemod(instanceId: string): Promise<IpcResult<InstanceSummary | null>>
     installFeatured(): Promise<IpcResult<TaskSnapshot>>
     delete(instanceId: string): Promise<IpcResult<void>>
     launch(instanceId: string): Promise<IpcResult<GameRunSummary>>
     scanJava(instanceId: string, selection?: LaunchSelection): Promise<IpcResult<JavaScanResult>>
     selectJava(instanceId: string, selection: LaunchSelection): Promise<IpcResult<InstanceSummary>>
     installJava(instanceId: string): Promise<IpcResult<TaskSnapshot>>
+    listMods(instanceId: string): Promise<IpcResult<InstalledModInfo[]>>
+    setModEnabled(
+      instanceId: string,
+      fileName: string,
+      enabled: boolean
+    ): Promise<IpcResult<InstanceSummary>>
+    deleteMod(instanceId: string, fileName: string): Promise<IpcResult<InstanceSummary>>
+    importMods(instanceId: string): Promise<IpcResult<ContentImportResult | null>>
+    listResourcePacks(instanceId: string): Promise<IpcResult<ResourcePackInfo[]>>
+    importResourcePacks(instanceId: string): Promise<IpcResult<ContentImportResult | null>>
+    deleteResourcePack(instanceId: string, fileName: string): Promise<IpcResult<void>>
+    listShaderPacks(instanceId: string): Promise<IpcResult<ShaderPackInfo[]>>
+    importShaderPacks(instanceId: string): Promise<IpcResult<ContentImportResult | null>>
+    deleteShaderPack(instanceId: string, fileName: string): Promise<IpcResult<void>>
+    openContentFolder(instanceId: string, kind: InstanceContentKind): Promise<IpcResult<void>>
+    revealContentFile(
+      instanceId: string,
+      kind: InstanceContentKind,
+      fileName: string
+    ): Promise<IpcResult<void>>
   }
   tasks: {
     list(): Promise<IpcResult<TaskSnapshot[]>>

@@ -1,9 +1,21 @@
 import { dialog, type BrowserWindow } from 'electron'
-import { extname } from 'node:path'
+import { basename, extname } from 'node:path'
+import type { InstanceContentKind } from '../../shared/dto'
 
 export interface PackFileChoice {
   path: string
   fileName: string
+}
+
+const MAX_CONTENT_FILES = 100
+
+const CONTENT_FILTERS: Record<
+  InstanceContentKind,
+  { title: string; name: string; extensions: string[] }
+> = {
+  mods: { title: '选择模组文件', name: '模组文件', extensions: ['jar', 'litemod'] },
+  resourcepacks: { title: '选择材质包', name: '材质包', extensions: ['zip'] },
+  shaderpacks: { title: '选择光影包', name: '光影包', extensions: ['zip'] }
 }
 
 export async function pickPackFile(window?: BrowserWindow): Promise<PackFileChoice | null> {
@@ -25,20 +37,25 @@ export async function pickPackFile(window?: BrowserWindow): Promise<PackFileChoi
   return { path: chosen, fileName }
 }
 
-export async function pickLitemodFile(window?: BrowserWindow): Promise<PackFileChoice | null> {
+export async function pickContentFiles(
+  window: BrowserWindow | undefined,
+  kind: InstanceContentKind
+): Promise<PackFileChoice[]> {
+  const config = CONTENT_FILTERS[kind]
   const options = {
-    title: '选择 LiteLoader Mod',
-    properties: ['openFile' as const],
-    filters: [{ name: 'LiteLoader Mod', extensions: ['litemod'] }]
+    title: config.title,
+    properties: ['openFile' as const, 'multiSelections' as const],
+    filters: [{ name: config.name, extensions: config.extensions }]
   }
   const result = window
     ? await dialog.showOpenDialog(window, options)
     : await dialog.showOpenDialog(options)
-  if (result.canceled || result.filePaths.length !== 1) return null
-  const chosen = result.filePaths[0]
-  if (extname(chosen).toLowerCase() !== '.litemod') return null
-  const fileName = chosen.split(/[\\/]/).pop() ?? 'mod.litemod'
-  return { path: chosen, fileName }
+  if (result.canceled) return []
+  const extensions = new Set(config.extensions.map((extension) => `.${extension}`))
+  return result.filePaths
+    .filter((filePath) => extensions.has(extname(filePath).toLowerCase()))
+    .slice(0, MAX_CONTENT_FILES)
+    .map((filePath) => ({ path: filePath, fileName: basename(filePath) }))
 }
 
 export async function pickDiagnosticsPath(window?: BrowserWindow): Promise<string | null> {

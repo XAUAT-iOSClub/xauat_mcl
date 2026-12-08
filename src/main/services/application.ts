@@ -5,19 +5,24 @@ import { PUBLIC_CONFIG } from '../../shared/config'
 import type {
   AppInfo,
   AuthlibInjectorStatus,
+  ContentImportResult,
   CreateInstanceInput,
   GameRunSummary,
   GameVersionInfo,
+  InstanceContentKind,
   InstanceSummary,
+  InstalledModInfo,
   JavaCandidate,
   JavaScanResult,
   LoaderCatalog,
   LoaderType,
   OnboardingStatus,
   ProfileTextures,
+  ResourcePackInfo,
   SessionSummary,
   Settings,
   SettingsPatch,
+  ShaderPackInfo,
   TaskProgress,
   TaskSnapshot,
   UpdateCheckResult
@@ -35,16 +40,37 @@ import { AuthService, type CredentialStore } from '../../core/auth/service'
 import { fetchProfileTextures, normalizeProfileUuid } from '../../core/auth/textures'
 import {
   createDataPaths,
+  instanceContentPath,
   instanceLockPath,
-  instanceMinecraftPath,
   type DataPaths
 } from '../../core/data/paths'
 import { buildDiagnosticsReport } from '../../core/diagnostics/export'
 import { DiagnosticsLogger } from '../../core/diagnostics/logger'
 import { downloadFiles, type DownloadProgressUpdate } from '../../core/download/downloader'
 import { hashFile } from '../../core/fs/hash'
+import { requireRegularContentFile } from '../../core/fs/content'
+import { resolveInside } from '../../core/fs/paths'
 import { installPack } from '../../core/pack/install'
-import { importLitemodFile } from '../../core/mods/litemod'
+import {
+  countEnabledMods,
+  deleteModFile,
+  importModFiles,
+  isValidModFileName,
+  listInstalledMods,
+  setModEnabled
+} from '../../core/mods/inventory'
+import {
+  deleteResourcePackFile,
+  importResourcePackFiles,
+  isValidZipFileName,
+  listInstalledResourcePacks
+} from '../../core/resourcepacks/inventory'
+import {
+  deleteShaderPackFile,
+  importShaderPackFiles,
+  isValidShaderPackFileName,
+  listInstalledShaderPacks
+} from '../../core/shaderpacks/inventory'
 import { withFileLock } from '../../core/locks'
 import {
   createInstance as createInstanceCore,
@@ -71,7 +97,7 @@ import { resolveRuntimeJavaMajor } from '../../core/java/rules'
 import { UpdateClient, createHttpUpdateProvider } from '../../core/update/client'
 import { createElectronCredentialStore, removeStaleCredentialFile } from '../adapters/credentials'
 import { createAppInfo } from '../adapters/appInfo'
-import { pickDiagnosticsPath, pickLitemodFile, pickPackFile } from '../adapters/dialogs'
+import { pickContentFiles, pickDiagnosticsPath, pickPackFile } from '../adapters/dialogs'
 import type { PackSource } from '../../shared/dto'
 
 export interface ApplicationServiceOptions {
@@ -467,41 +493,206 @@ export class ApplicationService {
     )
   }
 
-  async importLitemod(instanceId: string, window?: BrowserWindow): Promise<InstanceSummary | null> {
-    const store = new InstanceStore(this.paths)
-    const instance = await store.get(instanceId)
+  private async requireWritableInstance(instanceId: string): Promise<InstanceSummary> {
+    const instance = await new InstanceStore(this.paths).get(instanceId)
     if (!instance.playable) throw businessError('INSTANCE_INVALID')
-    if (instance.loader.type !== 'liteloader') {
-      throw businessError('LOADER_UNSUPPORTED', {
-        message: '仅 LiteLoader 实例可以导入 .litemod。',
-        context: { loader: instance.loader.type, reason: 'litemod-requires-liteloader' }
-      })
+    return instance
+  }
+
+  /**
+   * Content mutations share the game-launch lock, so a running game makes them
+   * fail fast. File pickers must stay outside this critical section because a
+   * dialog can remain open indefinitely.
+   */
+  private async withInstanceContentLock<T>(
+    instanceId: string,
+    purpose: string,
+    action: () => Promise<T>
+  ): Promise<T> {
+    if (this.game.getActive().some((run) => run.instanceId === instanceId)) {
+      throw businessError('INSTANCE_BUSY', { message: '该实例正在运行，无法修改内容。' })
     }
-    const choice = await pickLitemodFile(window)
-    if (!choice) return null
-    // The record update belongs to the same critical section as the file
-    // import: releasing the instance lock first would let a launch observe
-    // the new mods directory with a stale modCount.
-    const result = await withFileLock(
-      instanceLockPath(this.paths, instanceId),
-      async () => {
-        const imported = await importLitemodFile({
-          filePath: choice.path,
-          minecraftVersion: instance.minecraftVersion,
-          modsDir: join(instanceMinecraftPath(this.paths, instanceId), 'mods')
-        })
-        await store.updateModCount(instanceId, imported.modCount)
-        return imported
-      },
-      { purpose: 'mod-import' }
-    )
-    void this.logger.info('instance.litemodImported', {
-      instanceId,
-      modId: result.metadata.id,
-      fileName: result.fileName,
-      modCount: result.modCount
+    try {
+      return await withFileLock(instanceLockPath(this.paths, instanceId), action, { purpose })
+    } catch (error) {
+      if (unwrapBusinessError(error)?.code === 'LOCKED') {
+        throw businessError('INSTANCE_BUSY', { message: '该实例正被占用，请稍后再试。' })
+      }
+      throw error
+    }
+  }
+
+  async listInstanceMods(instanceId: string): Promise<InstalledModInfo[]> {
+    await new InstanceStore(this.paths).get(instanceId)
+    return listInstalledMods(instanceContentPath(this.paths, instanceId, 'mods'))
+  }
+
+  async setInstanceModEnabled(
+    instanceId: string,
+    fileName: string,
+    enabled: boolean
+  ): Promise<InstanceSummary> {
+    if (!isValidModFileName(fileName)) {
+      throw businessError('INVALID_INPUT', { context: { field: 'name' } })
+    }
+    const store = new InstanceStore(this.paths)
+    await this.requireWritableInstance(instanceId)
+    const modsDir = instanceContentPath(this.paths, instanceId, 'mods')
+    const modCount = await this.withInstanceContentLock(instanceId, 'mod-toggle', async () => {
+      await setModEnabled(modsDir, fileName, enabled)
+      const count = await countEnabledMods(modsDir)
+      await store.updateModCount(instanceId, count)
+      return count
     })
+    void this.logger.info('instance.modToggled', { instanceId, enabled, modCount })
     return store.get(instanceId)
+  }
+
+  async deleteInstanceMod(instanceId: string, fileName: string): Promise<InstanceSummary> {
+    if (!isValidModFileName(fileName)) {
+      throw businessError('INVALID_INPUT', { context: { field: 'name' } })
+    }
+    const store = new InstanceStore(this.paths)
+    await this.requireWritableInstance(instanceId)
+    const modsDir = instanceContentPath(this.paths, instanceId, 'mods')
+    const modCount = await this.withInstanceContentLock(instanceId, 'mod-delete', async () => {
+      await deleteModFile(modsDir, fileName)
+      const count = await countEnabledMods(modsDir)
+      await store.updateModCount(instanceId, count)
+      return count
+    })
+    void this.logger.info('instance.modDeleted', { instanceId, modCount })
+    return store.get(instanceId)
+  }
+
+  async importInstanceMods(
+    instanceId: string,
+    window?: BrowserWindow
+  ): Promise<ContentImportResult | null> {
+    const instance = await this.requireWritableInstance(instanceId)
+    const choices = await pickContentFiles(window, 'mods')
+    if (choices.length === 0) return null
+    const store = new InstanceStore(this.paths)
+    const modsDir = instanceContentPath(this.paths, instanceId, 'mods')
+    const result = await this.withInstanceContentLock(instanceId, 'mod-import', async () => {
+      const imported = await importModFiles({
+        filePaths: choices.map((choice) => choice.path),
+        minecraftVersion: instance.minecraftVersion,
+        loaderType: instance.loader.type,
+        modsDir
+      })
+      await store.updateModCount(instanceId, imported.modCount)
+      return imported
+    })
+    void this.logger.info('instance.modsImported', {
+      instanceId,
+      imported: result.imported.length,
+      skipped: result.skipped.length
+    })
+    return { imported: result.imported, skipped: result.skipped }
+  }
+
+  async listInstanceResourcePacks(instanceId: string): Promise<ResourcePackInfo[]> {
+    await new InstanceStore(this.paths).get(instanceId)
+    return listInstalledResourcePacks(instanceContentPath(this.paths, instanceId, 'resourcepacks'))
+  }
+
+  async importInstanceResourcePacks(
+    instanceId: string,
+    window?: BrowserWindow
+  ): Promise<ContentImportResult | null> {
+    await this.requireWritableInstance(instanceId)
+    const choices = await pickContentFiles(window, 'resourcepacks')
+    if (choices.length === 0) return null
+    const dir = instanceContentPath(this.paths, instanceId, 'resourcepacks')
+    const result = await this.withInstanceContentLock(instanceId, 'resource-pack-import', () =>
+      importResourcePackFiles({ filePaths: choices.map((choice) => choice.path), dir })
+    )
+    void this.logger.info('instance.resourcePacksImported', {
+      instanceId,
+      imported: result.imported.length,
+      skipped: result.skipped.length
+    })
+    return result
+  }
+
+  async deleteInstanceResourcePack(instanceId: string, fileName: string): Promise<void> {
+    if (!isValidZipFileName(fileName)) {
+      throw businessError('INVALID_INPUT', { context: { field: 'name' } })
+    }
+    await this.requireWritableInstance(instanceId)
+    const dir = instanceContentPath(this.paths, instanceId, 'resourcepacks')
+    await this.withInstanceContentLock(instanceId, 'resource-pack-delete', () =>
+      deleteResourcePackFile(dir, fileName)
+    )
+    void this.logger.info('instance.resourcePackDeleted', { instanceId })
+  }
+
+  async listInstanceShaderPacks(instanceId: string): Promise<ShaderPackInfo[]> {
+    await new InstanceStore(this.paths).get(instanceId)
+    return listInstalledShaderPacks(instanceContentPath(this.paths, instanceId, 'shaderpacks'))
+  }
+
+  async importInstanceShaderPacks(
+    instanceId: string,
+    window?: BrowserWindow
+  ): Promise<ContentImportResult | null> {
+    await this.requireWritableInstance(instanceId)
+    const choices = await pickContentFiles(window, 'shaderpacks')
+    if (choices.length === 0) return null
+    const dir = instanceContentPath(this.paths, instanceId, 'shaderpacks')
+    const result = await this.withInstanceContentLock(instanceId, 'shader-pack-import', () =>
+      importShaderPackFiles({ filePaths: choices.map((choice) => choice.path), dir })
+    )
+    void this.logger.info('instance.shaderPacksImported', {
+      instanceId,
+      imported: result.imported.length,
+      skipped: result.skipped.length
+    })
+    return result
+  }
+
+  async deleteInstanceShaderPack(instanceId: string, fileName: string): Promise<void> {
+    if (!isValidShaderPackFileName(fileName)) {
+      throw businessError('INVALID_INPUT', { context: { field: 'name' } })
+    }
+    await this.requireWritableInstance(instanceId)
+    const dir = instanceContentPath(this.paths, instanceId, 'shaderpacks')
+    await this.withInstanceContentLock(instanceId, 'shader-pack-delete', () =>
+      deleteShaderPackFile(dir, fileName)
+    )
+    void this.logger.info('instance.shaderPackDeleted', { instanceId })
+  }
+
+  async openInstanceContentFolder(instanceId: string, kind: InstanceContentKind): Promise<void> {
+    await new InstanceStore(this.paths).get(instanceId)
+    const dir = instanceContentPath(this.paths, instanceId, kind)
+    try {
+      await mkdir(dir, { recursive: true })
+    } catch {
+      throw businessError('IO_ERROR', { context: { reason: 'content-folder' } })
+    }
+    const failure = await shell.openPath(dir)
+    if (failure) throw businessError('IO_ERROR', { context: { reason: 'content-folder-open' } })
+  }
+
+  async revealInstanceContentFile(
+    instanceId: string,
+    kind: InstanceContentKind,
+    fileName: string
+  ): Promise<void> {
+    await new InstanceStore(this.paths).get(instanceId)
+    const valid =
+      kind === 'mods'
+        ? isValidModFileName(fileName)
+        : kind === 'resourcepacks'
+          ? isValidZipFileName(fileName)
+          : isValidShaderPackFileName(fileName)
+    if (!valid) throw businessError('INVALID_INPUT', { context: { field: 'name' } })
+    const dir = instanceContentPath(this.paths, instanceId, kind)
+    const target = resolveInside(dir, fileName)
+    await requireRegularContentFile(target)
+    shell.showItemInFolder(target)
   }
 
   async installFeatured(): Promise<TaskSnapshot> {

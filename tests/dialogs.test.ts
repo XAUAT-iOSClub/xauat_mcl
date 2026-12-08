@@ -16,6 +16,7 @@ vi.mock('electron', () => ({
 
 import {
   confirmQuitWithRunningGame,
+  pickContentFiles,
   pickDiagnosticsPath,
   pickPackFile
 } from '../src/main/adapters/dialogs'
@@ -64,6 +65,61 @@ describe('pickPackFile', () => {
       window,
       expect.objectContaining({
         filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack'] }]
+      })
+    )
+  })
+})
+
+describe('pickContentFiles', () => {
+  it('returns an empty list when the dialog is cancelled', async () => {
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: ['/tmp/a.jar'] })
+    expect(await pickContentFiles(window, 'mods')).toEqual([])
+  })
+
+  it('keeps supported mod files and maps their names', async () => {
+    mocks.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['/tmp/create-6.0.4.jar', '/tmp/notes.txt', '/tmp/legacy.LITEMOD']
+    })
+    expect(await pickContentFiles(window, 'mods')).toEqual([
+      { path: '/tmp/create-6.0.4.jar', fileName: 'create-6.0.4.jar' },
+      { path: '/tmp/legacy.LITEMOD', fileName: 'legacy.LITEMOD' }
+    ])
+    expect(mocks.showOpenDialog).toHaveBeenCalledWith(
+      window,
+      expect.objectContaining({
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: '模组文件', extensions: ['jar', 'litemod'] }]
+      })
+    )
+  })
+
+  it('uses zip-only filters for resource packs and shader packs', async () => {
+    mocks.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['/tmp/pack.zip', '/tmp/pack.jar']
+    })
+    expect(await pickContentFiles(window, 'resourcepacks')).toEqual([
+      { path: '/tmp/pack.zip', fileName: 'pack.zip' }
+    ])
+    expect(mocks.showOpenDialog).toHaveBeenLastCalledWith(
+      window,
+      expect.objectContaining({
+        filters: [{ name: '材质包', extensions: ['zip'] }]
+      })
+    )
+
+    mocks.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['/tmp/bsl.zip']
+    })
+    expect(await pickContentFiles(window, 'shaderpacks')).toEqual([
+      { path: '/tmp/bsl.zip', fileName: 'bsl.zip' }
+    ])
+    expect(mocks.showOpenDialog).toHaveBeenLastCalledWith(
+      window,
+      expect.objectContaining({
+        filters: [{ name: '光影包', extensions: ['zip'] }]
       })
     )
   })

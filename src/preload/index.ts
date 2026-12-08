@@ -50,13 +50,29 @@ const api: LauncherApi = {
       invoke(IPC.instancesCatalogLoaders, minecraftVersion, loader),
     create: (input) => invoke(IPC.instancesCreate, input),
     importLocal: () => invoke(IPC.instancesImportLocal),
-    importLitemod: (instanceId) => invoke(IPC.instancesImportLitemod, instanceId),
     installFeatured: () => invoke(IPC.instancesInstallFeatured),
     delete: (instanceId) => invoke(IPC.instancesDelete, instanceId),
     launch: (instanceId) => invoke(IPC.instancesLaunch, instanceId),
     scanJava: (instanceId, selection) => invoke(IPC.instancesScanJava, instanceId, selection),
     selectJava: (instanceId, selection) => invoke(IPC.instancesSelectJava, instanceId, selection),
-    installJava: (instanceId) => invoke(IPC.instancesInstallJava, instanceId)
+    installJava: (instanceId) => invoke(IPC.instancesInstallJava, instanceId),
+    listMods: (instanceId) => invoke(IPC.instancesListMods, instanceId),
+    setModEnabled: (instanceId, fileName, enabled) =>
+      invoke(IPC.instancesSetModEnabled, instanceId, fileName, enabled),
+    deleteMod: (instanceId, fileName) => invoke(IPC.instancesDeleteMod, instanceId, fileName),
+    importMods: (instanceId) => invoke(IPC.instancesImportMods, instanceId),
+    listResourcePacks: (instanceId) => invoke(IPC.instancesListResourcePacks, instanceId),
+    importResourcePacks: (instanceId) => invoke(IPC.instancesImportResourcePacks, instanceId),
+    deleteResourcePack: (instanceId, fileName) =>
+      invoke(IPC.instancesDeleteResourcePack, instanceId, fileName),
+    listShaderPacks: (instanceId) => invoke(IPC.instancesListShaderPacks, instanceId),
+    importShaderPacks: (instanceId) => invoke(IPC.instancesImportShaderPacks, instanceId),
+    deleteShaderPack: (instanceId, fileName) =>
+      invoke(IPC.instancesDeleteShaderPack, instanceId, fileName),
+    openContentFolder: (instanceId, kind) =>
+      invoke(IPC.instancesOpenContentFolder, instanceId, kind),
+    revealContentFile: (instanceId, kind, fileName) =>
+      invoke(IPC.instancesRevealContentFile, instanceId, kind, fileName)
   },
   game: {
     getRun: () => invoke(IPC.gameGetRun),

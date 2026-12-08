@@ -7,10 +7,11 @@ export interface IpcQuery<T> {
   loading: boolean
   error: string | null
   reload(): void
+  setValue(value: T | null): void
 }
 
 export function useIpcQuery<T>(loader: () => Promise<IpcResult<T>>): IpcQuery<T> {
-  const [value, setValue] = useState<T | null>(null)
+  const [value, setValueState] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
@@ -20,7 +21,7 @@ export function useIpcQuery<T>(loader: () => Promise<IpcResult<T>>): IpcQuery<T>
     void (async () => {
       try {
         const next = unwrap(await loader())
-        if (active) setValue(next)
+        if (active) setValueState(next)
       } catch (failure) {
         if (active) setError(errorMessage(failure))
       } finally {
@@ -37,5 +38,6 @@ export function useIpcQuery<T>(loader: () => Promise<IpcResult<T>>): IpcQuery<T>
     setError(null)
     setNonce((current) => current + 1)
   }, [])
-  return { value, loading, error, reload }
+  const setValue = useCallback((next: T | null) => setValueState(next), [])
+  return { value, loading, error, reload, setValue }
 }

@@ -16,6 +16,8 @@ export type ErrorCode =
   | 'INSTANCE_NOT_FOUND'
   | 'INSTANCE_INVALID'
   | 'INSTANCE_BUSY'
+  | 'CONTENT_NOT_FOUND'
+  | 'CONTENT_CONFLICT'
   | 'PACK_INVALID'
   | 'PACK_UNSUPPORTED'
   | 'PACK_PATH_UNSAFE'
@@ -210,6 +212,18 @@ const CATALOG: Record<ErrorCode, CatalogEntry> = {
     stage: 'launch',
     retryable: false,
     nextActions: []
+  },
+  CONTENT_NOT_FOUND: {
+    message: '文件不存在，可能已被外部修改，请刷新后重试。',
+    stage: 'general',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  CONTENT_CONFLICT: {
+    message: '目标文件已存在，无法完成该操作。',
+    stage: 'general',
+    retryable: false,
+    nextActions: ['reload']
   },
   PACK_INVALID: {
     message: '整合包格式无效或已损坏。',

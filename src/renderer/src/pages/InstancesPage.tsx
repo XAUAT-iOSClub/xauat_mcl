@@ -13,7 +13,11 @@ import {
 import { PUBLIC_CONFIG } from '../../../shared/config'
 import { LOADER_LABELS, type InstanceSource, type InstanceSummary } from '../../../shared/dto'
 import { CloudModpacksSection, type CloudModpackEntry } from '../components/CloudModpacksSection'
+import { InstanceDetailTabs, type InstanceDetailTab } from '../components/InstanceDetailTabs'
 import { InstanceJavaControls } from '../components/InstanceJavaControls'
+import { InstanceModsPanel } from '../components/InstanceModsPanel'
+import { InstanceResourcePacksPanel } from '../components/InstanceResourcePacksPanel'
+import { InstanceShaderPacksPanel } from '../components/InstanceShaderPacksPanel'
 import { InstallingTasksHero, InstallingTasksSidebarList } from '../components/InstallingTasksView'
 import { isActiveInstanceInstallTask } from '../components/layout/taskLabels'
 import { StaticLucideIcon } from '../components/ui/AppIcon'
@@ -49,6 +53,8 @@ export function InstancesPage(): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [detailTab, setDetailTab] = useState<InstanceDetailTab>('overview')
+  const [tabInstanceId, setTabInstanceId] = useState<string | null>(null)
 
   const list = useMemo(() => instances.value ?? [], [instances.value])
 
@@ -77,6 +83,17 @@ export function InstancesPage(): React.JSX.Element {
   }, [selectedId, list, activeInstance])
 
   const isRunning = game.run?.state === 'starting' || game.run?.state === 'running'
+  const selectedRunning =
+    selectedInstance !== null &&
+    game.run !== null &&
+    game.run.instanceId === selectedInstance.id &&
+    (game.run.state === 'starting' || game.run.state === 'running')
+
+  if (selectedInstance && selectedInstance.id !== tabInstanceId) {
+    setTabInstanceId(selectedInstance.id)
+    setDetailTab('overview')
+    setConfirmDeleteId(null)
+  }
 
   const cloudPacks = useMemo<CloudModpackEntry[]>(() => {
     const pack = PUBLIC_CONFIG.featuredPack
@@ -402,39 +419,56 @@ export function InstancesPage(): React.JSX.Element {
                   </div>
                 ) : null}
 
-                <InstanceJavaControls
-                  key={selectedInstance.id}
-                  instance={selectedInstance}
-                  disabled={action.pending}
-                  onChanged={instances.reload}
-                  onTasksChanged={tasks.reload}
+                <InstanceDetailTabs
+                  value={detailTab}
+                  onChange={setDetailTab}
+                  modsCount={selectedInstance.modCount}
                 />
 
-                {selectedInstance.loader.type === 'liteloader' ? (
-                  <section className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-[16px] font-semibold">LiteLoader 模组</h2>
-                    <button
-                      type="button"
-                      disabled={action.pending || !selectedInstance.playable}
-                      onClick={() =>
-                        void execute(
-                          'LiteLoader Mod 已导入',
-                          () => window.api.instances.importLitemod(selectedInstance.id),
-                          instances.reload
-                        )
-                      }
-                      className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
-                    >
-                      <StaticLucideIcon icon={FolderUp} size={14} />
-                      <span>导入 .litemod</span>
-                    </button>
-                  </section>
-                ) : null}
+                <div
+                  role="tabpanel"
+                  id={`instance-tabpanel-${detailTab}`}
+                  aria-labelledby={`instance-tab-${detailTab}`}
+                  className="space-y-7"
+                >
+                  {detailTab === 'overview' ? (
+                    <>
+                      <InstanceJavaControls
+                        key={selectedInstance.id}
+                        instance={selectedInstance}
+                        disabled={action.pending}
+                        onChanged={instances.reload}
+                        onTasksChanged={tasks.reload}
+                      />
 
-                <section className="flex items-center gap-2 text-[13px] text-secondary-warm">
-                  <StaticLucideIcon icon={FolderOpen} size={15} className="shrink-0" />
-                  <span className="truncate">{selectedInstance.directory}</span>
-                </section>
+                      <section className="flex items-center gap-2 text-[13px] text-secondary-warm">
+                        <StaticLucideIcon icon={FolderOpen} size={15} className="shrink-0" />
+                        <span className="truncate">{selectedInstance.directory}</span>
+                      </section>
+                    </>
+                  ) : detailTab === 'mods' ? (
+                    <InstanceModsPanel
+                      key={`${selectedInstance.id}:mods`}
+                      instance={selectedInstance}
+                      running={selectedRunning}
+                      onChanged={instances.reload}
+                    />
+                  ) : detailTab === 'resourcepacks' ? (
+                    <InstanceResourcePacksPanel
+                      key={`${selectedInstance.id}:resourcepacks`}
+                      instance={selectedInstance}
+                      running={selectedRunning}
+                      onChanged={instances.reload}
+                    />
+                  ) : (
+                    <InstanceShaderPacksPanel
+                      key={`${selectedInstance.id}:shaderpacks`}
+                      instance={selectedInstance}
+                      running={selectedRunning}
+                      onChanged={instances.reload}
+                    />
+                  )}
+                </div>
               </div>
             ) : (
               <p className="text-[13px] text-secondary-warm">正在加载实例信息…</p>

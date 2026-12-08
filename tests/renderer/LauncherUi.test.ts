@@ -4,7 +4,15 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/renderer/src/App'
 import { CloudModpacksSection } from '../../src/renderer/src/components/CloudModpacksSection'
-import type { InstanceSummary, SessionSummary, Settings, TaskSnapshot } from '../../src/shared/dto'
+import type {
+  InstalledModInfo,
+  InstanceSummary,
+  ResourcePackInfo,
+  SessionSummary,
+  Settings,
+  ShaderPackInfo,
+  TaskSnapshot
+} from '../../src/shared/dto'
 import { businessError } from '../../src/shared/errors'
 
 function ok<T>(value: T): Promise<{ ok: true; value: T }> {
@@ -26,6 +34,29 @@ const INSTANCE: InstanceSummary = {
   modCount: 21,
   playable: true
 }
+
+const MODS: InstalledModInfo[] = [
+  {
+    fileName: 'fabric-api.jar',
+    enabled: true,
+    name: 'Fabric API',
+    modId: 'fabric-api',
+    version: '0.136.1',
+    loaderKind: 'fabric'
+  }
+]
+
+const RESOURCE_PACKS: ResourcePackInfo[] = [
+  {
+    fileName: 'xauat-build.zip',
+    name: '仙建建筑材质',
+    packFormat: 63
+  }
+]
+
+const SHADER_PACKS: ShaderPackInfo[] = [
+  { fileName: 'MakeUp-UltraFast-9.3.zip', name: 'MakeUp-UltraFast-9.3' }
+]
 
 const SETTINGS: Settings = {
   schemaVersion: 1,
@@ -121,7 +152,18 @@ function setupMockApi(session: SessionSummary = LOGGED_IN_SESSION): {
         ),
         create: vi.fn(() => ok({ id: 'task-create' })),
         importLocal: vi.fn(() => ok(null)),
-        importLitemod: vi.fn(() => ok(null)),
+        listMods: vi.fn(() => ok(MODS)),
+        setModEnabled: vi.fn(() => ok(INSTANCE)),
+        deleteMod: vi.fn(() => ok(INSTANCE)),
+        importMods: vi.fn(() => ok({ imported: [], skipped: [] })),
+        listResourcePacks: vi.fn(() => ok(RESOURCE_PACKS)),
+        importResourcePacks: vi.fn(() => ok({ imported: [], skipped: [] })),
+        deleteResourcePack: vi.fn(() => ok(undefined)),
+        listShaderPacks: vi.fn(() => ok(SHADER_PACKS)),
+        importShaderPacks: vi.fn(() => ok({ imported: [], skipped: [] })),
+        deleteShaderPack: vi.fn(() => ok(undefined)),
+        openContentFolder: vi.fn(() => ok(undefined)),
+        revealContentFile: vi.fn(() => ok(undefined)),
         installFeatured: vi.fn(() => ok({ id: 'task-feat' })),
         launch,
         scanJava: vi.fn(() => ok({ candidates: [], requiredMajor: 25, systemArch: 'arm64' })),
@@ -379,6 +421,46 @@ describe('Launcher UI Shell & Pages', () => {
 
     fireEvent.click(view.getByRole('button', { name: '返回版本与整合包' }))
     await waitFor(() => expect(view.getByRole('heading', { name: '版本与整合包' })).toBeTruthy())
+  })
+
+  it('manages mods, resource packs and shader packs from instance detail tabs', async () => {
+    setupMockApi()
+    const api = (
+      window as unknown as {
+        api: { instances: Record<string, ReturnType<typeof vi.fn>> }
+      }
+    ).api
+
+    const view = render(createElement(App))
+    fireEvent.click(view.getByRole('tab', { name: '版本与整合包' }))
+
+    const modsTab = await waitFor(() => view.getByRole('tab', { name: '模组' }))
+    fireEvent.click(modsTab)
+    await waitFor(() => expect(view.getByText('Fabric API')).toBeTruthy())
+    expect(view.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe('instance-tab-mods')
+
+    fireEvent.click(view.getByRole('switch', { name: '禁用 Fabric API' }))
+    await waitFor(() =>
+      expect(api.instances.setModEnabled).toHaveBeenCalledWith(INSTANCE.id, 'fabric-api.jar', false)
+    )
+
+    fireEvent.click(view.getByRole('button', { name: '删除 Fabric API' }))
+    fireEvent.click(view.getByRole('button', { name: '确认删除' }))
+    await waitFor(() =>
+      expect(api.instances.deleteMod).toHaveBeenCalledWith(INSTANCE.id, 'fabric-api.jar')
+    )
+
+    const importButton = view.getByRole('button', { name: '导入模组' }) as HTMLButtonElement
+    await waitFor(() => expect(importButton.disabled).toBe(false))
+    fireEvent.click(importButton)
+    await waitFor(() => expect(api.instances.importMods).toHaveBeenCalledWith(INSTANCE.id))
+
+    fireEvent.click(view.getByRole('tab', { name: '材质包' }))
+    await waitFor(() => expect(view.getByRole('list', { name: '已安装材质包列表' })).toBeTruthy())
+
+    fireEvent.click(view.getByRole('tab', { name: '光影' }))
+    await waitFor(() => expect(view.getByRole('list', { name: '已安装光影包列表' })).toBeTruthy())
+    expect(view.getByText('MakeUp-UltraFast-9.3')).toBeTruthy()
   })
 
   it('shows cloud modpack list directly on empty InstancesPage', async () => {

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,9 +28,7 @@ const mocks = vi.hoisted(() => ({
   loaders: vi.fn(),
   createAdapter: vi.fn(),
   createCore: vi.fn(),
-  resolveJavaExecutable: vi.fn(),
-  pickLitemodFile: vi.fn(),
-  importLitemodFile: vi.fn()
+  resolveJavaExecutable: vi.fn()
 }))
 
 vi.mock('../src/core/game/catalog', () => ({
@@ -61,22 +59,6 @@ vi.mock('../src/core/java/detect', async (importOriginal) => {
   }
 })
 
-vi.mock('../src/main/adapters/dialogs', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/main/adapters/dialogs')>()
-  return {
-    ...actual,
-    pickLitemodFile: mocks.pickLitemodFile
-  }
-})
-
-vi.mock('../src/core/mods/litemod', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/core/mods/litemod')>()
-  return {
-    ...actual,
-    importLitemodFile: mocks.importLitemodFile
-  }
-})
-
 import { ApplicationService } from '../src/main/services/application'
 
 const INSTANCE_ID = '33333333-3333-4333-8333-333333333333'
@@ -93,8 +75,6 @@ beforeEach(async () => {
   mocks.createAdapter.mockReset().mockReturnValue({ type: 'forge', install: vi.fn() })
   mocks.createCore.mockReset()
   mocks.resolveJavaExecutable.mockReset().mockResolvedValue('/opt/java/bin/java')
-  mocks.pickLitemodFile.mockReset()
-  mocks.importLitemodFile.mockReset()
   root = await mkdtemp(join(tmpdir(), 'xauatmcl-app-create-'))
 })
 
@@ -128,18 +108,6 @@ function recordFor(loader: InstanceRecord['loader'], modCount = 0): InstanceReco
     installTaskId: 'task-service',
     modCount
   }
-}
-
-async function writeInstance(record: InstanceRecord): Promise<void> {
-  const instanceDir = join(root, 'instances', record.id)
-  await mkdir(join(instanceDir, '.minecraft'), { recursive: true })
-  await writeFile(join(instanceDir, 'instance.json'), JSON.stringify(record), 'utf8')
-}
-
-async function readRecord(): Promise<InstanceRecord> {
-  return JSON.parse(
-    await readFile(join(root, 'instances', INSTANCE_ID, 'instance.json'), 'utf8')
-  ) as InstanceRecord
 }
 
 async function captureError(promise: Promise<unknown>): Promise<BusinessError> {
@@ -232,57 +200,5 @@ describe('ApplicationService catalogs and instance creation', () => {
     )
     expect(error.code).toBe('JAVA_NOT_FOUND')
     expect(mocks.createCore).not.toHaveBeenCalled()
-  })
-})
-
-describe('ApplicationService litemod import', () => {
-  it('imports a local mod through the locked instance path and updates the count', async () => {
-    await writeInstance(
-      recordFor({ type: 'liteloader', version: '1.10.2', versionId: '1.10.2-LiteLoader1.10.2' }, 1)
-    )
-    mocks.pickLitemodFile.mockResolvedValue({
-      path: '/picked/example.litemod',
-      fileName: 'example.litemod'
-    })
-    mocks.importLitemodFile.mockResolvedValue({
-      fileName: 'example.litemod',
-      metadata: { id: 'example', name: 'example' },
-      modCount: 4
-    })
-    const app = await createService()
-
-    const summary = await app.importLitemod(INSTANCE_ID)
-
-    expect(summary?.modCount).toBe(4)
-    expect(mocks.importLitemodFile).toHaveBeenCalledWith({
-      filePath: '/picked/example.litemod',
-      minecraftVersion: '1.10.2',
-      modsDir: join(root, 'instances', INSTANCE_ID, '.minecraft', 'mods')
-    })
-    expect((await readRecord()).modCount).toBe(4)
-  })
-
-  it('rejects a non-LiteLoader instance before opening the file picker', async () => {
-    await writeInstance(
-      recordFor({ type: 'fabric', version: '0.16.9', versionId: 'fabric-loader-0.16.9-1.20.1' })
-    )
-    const app = await createService()
-
-    const error = await captureError(app.importLitemod(INSTANCE_ID))
-    expect(error.code).toBe('LOADER_UNSUPPORTED')
-    expect(error.context).toMatchObject({ reason: 'litemod-requires-liteloader' })
-    expect(mocks.pickLitemodFile).not.toHaveBeenCalled()
-  })
-
-  it('returns null when the picker is cancelled without touching the record', async () => {
-    await writeInstance(
-      recordFor({ type: 'liteloader', version: '1.10.2', versionId: '1.10.2-LiteLoader1.10.2' }, 2)
-    )
-    mocks.pickLitemodFile.mockResolvedValue(null)
-    const app = await createService()
-
-    await expect(app.importLitemod(INSTANCE_ID)).resolves.toBeNull()
-    expect(mocks.importLitemodFile).not.toHaveBeenCalled()
-    expect((await readRecord()).modCount).toBe(2)
   })
 })

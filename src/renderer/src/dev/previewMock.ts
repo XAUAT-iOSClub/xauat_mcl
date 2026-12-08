@@ -1,10 +1,13 @@
 import type {
   AppInfo,
   AuthlibInjectorStatus,
+  InstalledModInfo,
   InstanceSummary,
   OnboardingStatus,
+  ResourcePackInfo,
   SessionSummary,
   Settings,
+  ShaderPackInfo,
   TaskSnapshot
 } from '../../../shared/dto'
 import type { IpcResult, LauncherApi } from '../../../shared/ipc'
@@ -94,7 +97,7 @@ export function installDevPreviewMockIfNeeded(): boolean {
       source: { kind: 'featured', packVersion: '8.1.0', sha256: '0'.repeat(64) },
       installedAt: '2026-12-07T10:00:00.000Z',
       installTaskId: 'task-preview-1',
-      modCount: 21,
+      modCount: 2,
       playable: true
     },
     {
@@ -112,6 +115,49 @@ export function installDevPreviewMockIfNeeded(): boolean {
       modCount: 4,
       playable: true
     }
+  ]
+
+  const mockMods: InstalledModInfo[] = [
+    {
+      fileName: 'fabric-api-0.136.1+26.2.jar',
+      enabled: true,
+      name: 'Fabric API',
+      modId: 'fabric-api',
+      version: '0.136.1+26.2',
+      description: 'Fabric 生态基础 API（预览模拟数据）。',
+      loaderKind: 'fabric'
+    },
+    {
+      fileName: 'create-6.0.4.jar',
+      enabled: true,
+      name: 'Create',
+      modId: 'create',
+      version: '6.0.4',
+      description: '机械动力：旋转、齿轮与自动化（预览模拟数据）。',
+      loaderKind: 'fabric'
+    },
+    {
+      fileName: 'worldedit-7.3.0.jar.disabled',
+      enabled: false,
+      name: 'WorldEdit',
+      modId: 'worldedit',
+      version: '7.3.0',
+      description: '建筑编辑工具（预览模拟数据）。',
+      loaderKind: 'fabric'
+    }
+  ]
+
+  const mockResourcePacks: ResourcePackInfo[] = [
+    {
+      fileName: 'xauat-build-2.1.zip',
+      name: '仙建建筑材质 2.1',
+      description: '社团建筑服专用材质包（预览模拟数据）。',
+      packFormat: 63
+    }
+  ]
+
+  const mockShaderPacks: ShaderPackInfo[] = [
+    { fileName: 'MakeUp-UltraFast-9.3.zip', name: 'MakeUp-UltraFast-9.3' }
   ]
 
   const mockOnboarding = (): OnboardingStatus => ({
@@ -296,7 +342,75 @@ export function installDevPreviewMockIfNeeded(): boolean {
           updatedAt: new Date().toISOString()
         }),
       importLocal: () => ok(null),
-      importLitemod: () => ok(null),
+      listMods: () => ok(mockMods),
+      setModEnabled: (instanceId, fileName, enabled) => {
+        const target = mockMods.find((item) => item.fileName === fileName)
+        if (target) {
+          target.enabled = enabled
+          target.fileName = enabled
+            ? target.fileName.replace(/\.disabled$/i, '')
+            : `${target.fileName}.disabled`
+        }
+        const instance = mockInstances.find((item) => item.id === instanceId) ?? mockInstances[0]
+        instance.modCount = mockMods.filter((item) => item.enabled).length
+        return ok(instance)
+      },
+      deleteMod: (instanceId, fileName) => {
+        const index = mockMods.findIndex((item) => item.fileName === fileName)
+        if (index >= 0) mockMods.splice(index, 1)
+        const instance = mockInstances.find((item) => item.id === instanceId) ?? mockInstances[0]
+        instance.modCount = mockMods.filter((item) => item.enabled).length
+        return ok(instance)
+      },
+      importMods: () => {
+        if (!mockMods.some((item) => item.fileName === 'jei-preview.jar')) {
+          mockMods.push({
+            fileName: 'jei-preview.jar',
+            enabled: true,
+            name: 'JEI 物品管理器',
+            modId: 'jei',
+            version: '预览',
+            description: '预览模拟导入的模组文件。',
+            loaderKind: 'fabric'
+          })
+        }
+        const instance = mockInstances[0]
+        instance.modCount = mockMods.filter((item) => item.enabled).length
+        return ok({ imported: ['jei-preview.jar'], skipped: [] })
+      },
+      listResourcePacks: () => ok(mockResourcePacks),
+      importResourcePacks: () => {
+        const fileName = 'xauat-ui-preview.zip'
+        if (!mockResourcePacks.some((item) => item.fileName === fileName)) {
+          mockResourcePacks.push({
+            fileName,
+            name: '仙建界面材质（预览）',
+            description: '预览模拟导入的材质包。',
+            packFormat: 63
+          })
+        }
+        return ok({ imported: [fileName], skipped: [] })
+      },
+      deleteResourcePack: (_instanceId, fileName) => {
+        const index = mockResourcePacks.findIndex((item) => item.fileName === fileName)
+        if (index >= 0) mockResourcePacks.splice(index, 1)
+        return ok(undefined)
+      },
+      listShaderPacks: () => ok(mockShaderPacks),
+      importShaderPacks: () => {
+        const fileName = 'BSL-v8.4.zip'
+        if (!mockShaderPacks.some((item) => item.fileName === fileName)) {
+          mockShaderPacks.push({ fileName, name: 'BSL-v8.4' })
+        }
+        return ok({ imported: [fileName], skipped: [] })
+      },
+      deleteShaderPack: (_instanceId, fileName) => {
+        const index = mockShaderPacks.findIndex((item) => item.fileName === fileName)
+        if (index >= 0) mockShaderPacks.splice(index, 1)
+        return ok(undefined)
+      },
+      openContentFolder: () => ok(undefined),
+      revealContentFile: () => ok(undefined),
       installFeatured: () =>
         ok({
           id: '00000000-0000-4000-8000-000000000003',

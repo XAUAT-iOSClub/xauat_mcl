@@ -103,7 +103,24 @@ describe('ipc registration', () => {
     expectInvalid(await harness.invoke(IPC.settingsUpdate, { note: 'y'.repeat(20 * 1024) }))
     expectInvalid(await harness.invoke(IPC.javaSelect, { mode: 'manual', path: '' }))
     expectInvalid(await harness.invoke(IPC.javaSelect, { mode: 'managed', runtimeId: 'bad id!' }))
-    expectInvalid(await harness.invoke(IPC.instancesImportLitemod, '../mod'))
+    const contentInstanceId = '01234567-89ab-cdef-0123-456789abcdef'
+    expectInvalid(await harness.invoke(IPC.instancesDeleteMod, contentInstanceId, '../mod.jar'))
+    expectInvalid(await harness.invoke(IPC.instancesDeleteMod, contentInstanceId, 'mod.txt'))
+    expectInvalid(
+      await harness.invoke(IPC.instancesSetModEnabled, contentInstanceId, 'mod.jar', 'yes')
+    )
+    expectInvalid(
+      await harness.invoke(IPC.instancesDeleteResourcePack, contentInstanceId, 'pack.jar')
+    )
+    expectInvalid(await harness.invoke(IPC.instancesOpenContentFolder, contentInstanceId, 'config'))
+    expectInvalid(
+      await harness.invoke(
+        IPC.instancesRevealContentFile,
+        contentInstanceId,
+        'shaderpacks',
+        'pack.jar'
+      )
+    )
     expectInvalid(await harness.invoke(IPC.instancesScanJava, 'not-a-uuid'))
     expectInvalid(
       await harness.invoke(IPC.instancesSelectJava, '01234567-89ab-cdef-0123-456789abcdef', {
@@ -187,7 +204,13 @@ describe('ipc registration', () => {
         java: { mode: 'auto' }
       })
     )
-    expectInvalid(await harness.invoke(IPC.instancesImportLitemod, '../mod'))
+    expectInvalid(
+      await harness.invoke(
+        IPC.instancesDeleteMod,
+        '01234567-89ab-cdef-0123-456789abcdef',
+        '../mod.jar'
+      )
+    )
     for (const call of Object.values(harness.service)) expect(call).not.toHaveBeenCalled()
   })
 
@@ -267,8 +290,34 @@ describe('ipc registration', () => {
     await harness.invoke(IPC.authlibInjectorRepair)
     expect(harness.service.repairAuthlibInjector).toHaveBeenCalledWith()
 
-    await harness.invoke(IPC.instancesImportLitemod, instanceId)
-    expect(harness.service.importLitemod).toHaveBeenCalledWith(instanceId, harness.window)
+    await harness.invoke(IPC.instancesListMods, instanceId)
+    expect(harness.service.listInstanceMods).toHaveBeenCalledWith(instanceId)
+    await harness.invoke(IPC.instancesSetModEnabled, instanceId, 'example.jar', false)
+    expect(harness.service.setInstanceModEnabled).toHaveBeenCalledWith(
+      instanceId,
+      'example.jar',
+      false
+    )
+    await harness.invoke(IPC.instancesImportMods, instanceId)
+    expect(harness.service.importInstanceMods).toHaveBeenCalledWith(instanceId, harness.window)
+    await harness.invoke(IPC.instancesDeleteResourcePack, instanceId, 'pack.zip')
+    expect(harness.service.deleteInstanceResourcePack).toHaveBeenCalledWith(instanceId, 'pack.zip')
+    await harness.invoke(IPC.instancesImportShaderPacks, instanceId)
+    expect(harness.service.importInstanceShaderPacks).toHaveBeenCalledWith(
+      instanceId,
+      harness.window
+    )
+    await harness.invoke(IPC.instancesOpenContentFolder, instanceId, 'shaderpacks')
+    expect(harness.service.openInstanceContentFolder).toHaveBeenCalledWith(
+      instanceId,
+      'shaderpacks'
+    )
+    await harness.invoke(IPC.instancesRevealContentFile, instanceId, 'mods', 'example.jar.disabled')
+    expect(harness.service.revealInstanceContentFile).toHaveBeenCalledWith(
+      instanceId,
+      'mods',
+      'example.jar.disabled'
+    )
 
     const javaSelection = { mode: 'managed' as const, runtimeId: 'temurin-17-arm64' }
     await harness.invoke(IPC.instancesScanJava, instanceId, javaSelection)

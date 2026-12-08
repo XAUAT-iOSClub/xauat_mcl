@@ -4,6 +4,7 @@ import {
   LOADER_TYPES,
   type CreateInstanceInput,
   type FixedLinkId,
+  type InstanceContentKind,
   type LoaderType,
   type ManualOnboardingStep,
   type SettingsPatch
@@ -43,6 +44,10 @@ const GAME_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,40}$/
 const LOADER_VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,79}$/
 const RUNTIME_ID_PATTERN = /^[A-Za-z0-9._-]{1,80}$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const MOD_FILE_NAME_PATTERN = /\.(jar|litemod)(\.disabled)?$/i
+const ZIP_FILE_NAME_PATTERN = /\.zip$/i
+const CONTENT_FILE_NAME_MAX = 200
+const CONTENT_KINDS = new Set<InstanceContentKind>(['mods', 'resourcepacks', 'shaderpacks'])
 const SENSITIVE_CONTEXT_KEY =
   /(?:path|file|url|archive|directory|cwd|executable|lock|marker|pid|processgroup|token|secret|password|output)/i
 const CREATE_INSTANCE_KEYS = new Set([
@@ -170,6 +175,34 @@ function requireLoaderType(value: unknown): LoaderType {
     invalid('loader')
   }
   return value as LoaderType
+}
+
+function requireContentFileName(value: unknown, pattern: RegExp, field: string): string {
+  if (typeof value !== 'string') invalid(field)
+  if (value.length === 0 || value.length > CONTENT_FILE_NAME_MAX) invalid(field)
+  if (value !== value.trim() || value.startsWith('.')) invalid(field)
+  if (!isSafePathSegment(value) || !pattern.test(value)) invalid(field)
+  return value
+}
+
+function requireModFileName(value: unknown): string {
+  return requireContentFileName(value, MOD_FILE_NAME_PATTERN, 'fileName')
+}
+
+function requireZipFileName(value: unknown): string {
+  return requireContentFileName(value, ZIP_FILE_NAME_PATTERN, 'fileName')
+}
+
+function requireBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== 'boolean') invalid(field)
+  return value
+}
+
+function requireContentKind(value: unknown): InstanceContentKind {
+  if (typeof value !== 'string' || !CONTENT_KINDS.has(value as InstanceContentKind)) {
+    invalid('kind')
+  }
+  return value as InstanceContentKind
 }
 
 function requireCreateInstanceInput(value: unknown): CreateInstanceInput {
@@ -363,9 +396,6 @@ export function registerIpc(context: IpcContext): IpcRegistration {
     service.createInstance(requireCreateInstanceInput(input))
   )
   handle(IPC.instancesImportLocal, () => service.importLocal(getWindow() ?? undefined))
-  handle(IPC.instancesImportLitemod, (_event, [instanceId]) =>
-    service.importLitemod(requireUuid(instanceId, 'instanceId'), getWindow() ?? undefined)
-  )
   handle(IPC.instancesInstallFeatured, () => service.installFeatured())
   handle(IPC.instancesDelete, (_event, [instanceId]) =>
     service.deleteInstance(requireUuid(instanceId, 'instanceId'))
@@ -388,6 +418,66 @@ export function registerIpc(context: IpcContext): IpcRegistration {
   handle(IPC.instancesInstallJava, (_event, [instanceId]) =>
     service.installInstanceJava(requireUuid(instanceId, 'instanceId'))
   )
+  handle(IPC.instancesListMods, (_event, [instanceId]) =>
+    service.listInstanceMods(requireUuid(instanceId, 'instanceId'))
+  )
+  handle(IPC.instancesSetModEnabled, (_event, [instanceId, fileName, enabled]) =>
+    service.setInstanceModEnabled(
+      requireUuid(instanceId, 'instanceId'),
+      requireModFileName(fileName),
+      requireBoolean(enabled, 'enabled')
+    )
+  )
+  handle(IPC.instancesDeleteMod, (_event, [instanceId, fileName]) =>
+    service.deleteInstanceMod(requireUuid(instanceId, 'instanceId'), requireModFileName(fileName))
+  )
+  handle(IPC.instancesImportMods, (_event, [instanceId]) =>
+    service.importInstanceMods(requireUuid(instanceId, 'instanceId'), getWindow() ?? undefined)
+  )
+  handle(IPC.instancesListResourcePacks, (_event, [instanceId]) =>
+    service.listInstanceResourcePacks(requireUuid(instanceId, 'instanceId'))
+  )
+  handle(IPC.instancesImportResourcePacks, (_event, [instanceId]) =>
+    service.importInstanceResourcePacks(
+      requireUuid(instanceId, 'instanceId'),
+      getWindow() ?? undefined
+    )
+  )
+  handle(IPC.instancesDeleteResourcePack, (_event, [instanceId, fileName]) =>
+    service.deleteInstanceResourcePack(
+      requireUuid(instanceId, 'instanceId'),
+      requireZipFileName(fileName)
+    )
+  )
+  handle(IPC.instancesListShaderPacks, (_event, [instanceId]) =>
+    service.listInstanceShaderPacks(requireUuid(instanceId, 'instanceId'))
+  )
+  handle(IPC.instancesImportShaderPacks, (_event, [instanceId]) =>
+    service.importInstanceShaderPacks(
+      requireUuid(instanceId, 'instanceId'),
+      getWindow() ?? undefined
+    )
+  )
+  handle(IPC.instancesDeleteShaderPack, (_event, [instanceId, fileName]) =>
+    service.deleteInstanceShaderPack(
+      requireUuid(instanceId, 'instanceId'),
+      requireZipFileName(fileName)
+    )
+  )
+  handle(IPC.instancesOpenContentFolder, (_event, [instanceId, kind]) =>
+    service.openInstanceContentFolder(
+      requireUuid(instanceId, 'instanceId'),
+      requireContentKind(kind)
+    )
+  )
+  handle(IPC.instancesRevealContentFile, (_event, [instanceId, kind, fileName]) => {
+    const dirKind = requireContentKind(kind)
+    return service.revealInstanceContentFile(
+      requireUuid(instanceId, 'instanceId'),
+      dirKind,
+      dirKind === 'mods' ? requireModFileName(fileName) : requireZipFileName(fileName)
+    )
+  })
   handle(IPC.gameGetRun, () => service.getRun())
   handle(IPC.tasksList, () => service.listTasks())
   handle(IPC.tasksGet, (_event, [taskId]) => service.getTask(requireTaskId(taskId, 'taskId')))

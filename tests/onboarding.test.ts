@@ -1,4 +1,3 @@
-import { gunzipSync } from 'node:zlib'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -152,7 +151,7 @@ interface ParsedTag {
 }
 
 function readServersDatNbt(compressed: Buffer): ParsedTag {
-  const buffer = gunzipSync(compressed)
+  const buffer = compressed
   let offset = 0
 
   const readByte = (): number => buffer[offset++]!

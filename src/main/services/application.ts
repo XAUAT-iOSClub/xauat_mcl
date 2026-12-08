@@ -629,6 +629,7 @@ export class ApplicationService {
         loader: loader as LoaderType,
         loaderVersion,
         java,
+        servers: PUBLIC_CONFIG.servers,
         strategy: this.settings.download.strategy,
         mirrorBase: PUBLIC_CONFIG.mirror.baseUrl || null,
         taskId: context.taskId,
@@ -1015,7 +1016,9 @@ export class ApplicationService {
 
   async openLink(linkId: string): Promise<void> {
     const url = PUBLIC_CONFIG.links[linkId as keyof typeof PUBLIC_CONFIG.links]
-    if (!url) throw businessError('NOT_CONFIGURED', { context: { linkId } })
+    if (!url || !/^https?:\/\//i.test(url)) {
+      throw businessError('NOT_CONFIGURED', { context: { linkId } })
+    }
     await shell.openExternal(url)
   }
 

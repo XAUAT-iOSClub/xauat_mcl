@@ -4,7 +4,6 @@ import { createServer, type Server } from 'node:http'
 import { mkdir, chmod, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { gunzipSync } from 'node:zlib'
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDataPaths, type DataPaths } from '../src/core/data/paths'
@@ -286,7 +285,7 @@ async function expectNoCommittedInstance(): Promise<void> {
 }
 
 function parseServersDat(input: Buffer): Array<{ name: string; ip: string }> {
-  const raw = gunzipSync(input)
+  const raw = input
   let offset = 0
   const readByte = (): number => raw[offset++] ?? -1
   const readShort = (): number => {

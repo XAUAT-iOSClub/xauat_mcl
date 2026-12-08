@@ -110,9 +110,9 @@ export const PUBLIC_CONFIG: PublicConfig = {
     baseUrl: 'https://bmclapi2.bangbang93.com'
   },
   links: {
-    website: null,
+    website: 'https://www.xauatcraft.com/',
     skinSite: 'https://skin.xauatcraft.com',
-    qqGroup: null,
+    qqGroup: '853274331',
     feedback: null
   }
 }

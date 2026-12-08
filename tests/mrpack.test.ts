@@ -438,6 +438,7 @@ describe('selectClientFiles', () => {
           fileEntry({ path: 'mods/required.jar' }),
           fileEntry({
             path: 'mods/optional.jar',
+            hashes: { sha1: 'c'.repeat(40), sha512: 'd'.repeat(128) },
             env: { client: 'optional', server: 'optional' }
           }),
           fileEntry({
@@ -465,6 +466,15 @@ describe('selectClientFiles', () => {
       'mods/optional.jar'
     ])
     expect(selection.excluded).toEqual([{ path: 'mods/server-only.jar', reason: 'server-only' }])
+  })
+
+  it('installs only one copy when the same mod file is listed under different names', () => {
+    const index = parseMrpackIndex(
+      baseIndex({
+        files: [fileEntry({ path: 'mods/sodium.jar' }), fileEntry({ path: 'mods/[钠] sodium.jar' })]
+      })
+    )
+    expect(selectClientFiles(index).install.map((file) => file.path)).toEqual(['mods/sodium.jar'])
   })
 })
 

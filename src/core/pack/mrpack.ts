@@ -298,6 +298,7 @@ export function selectClientFiles(
   const includeOptional = options.includeOptional ?? false
   const install: MrpackFile[] = []
   const excluded: ClientFileSelection['excluded'] = []
+  const seenModHashes = new Set<string>()
   for (const file of index.files) {
     if (file.env.client === 'unsupported') {
       excluded.push({ path: file.path, reason: 'server-only' })
@@ -306,6 +307,12 @@ export function selectClientFiles(
     if (file.env.client === 'optional' && !includeOptional) {
       excluded.push({ path: file.path, reason: 'optional' })
       continue
+    }
+    // 整合包可能以不同文件名重复登记同一个 Mod 文件；内容相同则只安装一份，避免重复 Mod ID。
+    const dedupeKey = `${file.path.split('/').slice(0, -1).join('/')}:${file.hashes.sha512}`
+    if (file.path.startsWith('mods/')) {
+      if (seenModHashes.has(dedupeKey)) continue
+      seenModHashes.add(dedupeKey)
     }
     install.push(file)
   }

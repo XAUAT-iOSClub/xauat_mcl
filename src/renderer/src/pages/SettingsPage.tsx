@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Check,
   Compass,
+  Copy,
   Cpu,
   Download,
   ExternalLink,
@@ -91,6 +92,8 @@ const COMMUNITY_LINKS: ReadonlyArray<{ id: FixedLinkId; label: string }> = [
   { id: 'feedback', label: '问题反馈' }
 ]
 
+const isHttpUrl = (value: string): boolean => /^https?:\/\//i.test(value)
+
 export function SettingsPage(): React.JSX.Element {
   const {
     settingsSection,
@@ -121,6 +124,39 @@ export function SettingsPage(): React.JSX.Element {
   }
 
   const [javaScan, setJavaScan] = useState<JavaScanResult | null>(null)
+  const [copiedLinkId, setCopiedLinkId] = useState<FixedLinkId | null>(null)
+  const copyTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    }
+  }, [])
+
+  const handleCopyLink = async (
+    linkId: FixedLinkId,
+    label: string,
+    value: string
+  ): Promise<void> => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable')
+      }
+      await navigator.clipboard.writeText(value)
+      setCopiedLinkId(linkId)
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedLinkId((current) => (current === linkId ? null : current))
+      }, 2000)
+      showToast('success', `已复制${label}：${value}`)
+    } catch {
+      showToast('error', `无法复制${label}，请手动复制`)
+    }
+  }
   const [manualJavaPath, setManualJavaPath] = useState<string>(settings.value?.java.path ?? '')
   const [syncedJavaPath, setSyncedJavaPath] = useState<string | undefined>(
     settings.value?.java.path
@@ -783,22 +819,44 @@ export function SettingsPage(): React.JSX.Element {
                 <h2 className="text-[16px] font-semibold">社团链接</h2>
                 <ul className="space-y-2">
                   {COMMUNITY_LINKS.map((link) => {
-                    const configured = Boolean(PUBLIC_CONFIG.links[link.id])
+                    const value = PUBLIC_CONFIG.links[link.id]
+                    const configured = Boolean(value)
+                    const isUrl = value ? isHttpUrl(value) : false
+                    const copied = copiedLinkId === link.id
                     return (
                       <li key={link.id} className="flex items-center justify-between gap-3 py-1">
-                        <span className="text-[14px] font-medium">{link.label}</span>
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <span className="text-[14px] font-medium">{link.label}</span>
+                          {value && !isUrl ? (
+                            <span className="text-[13px] text-secondary-warm tabular-nums select-text">
+                              {value}
+                            </span>
+                          ) : null}
+                        </div>
                         <button
                           type="button"
-                          disabled={action.pending || !configured}
-                          onClick={() =>
-                            void execute(`已打开${link.label}`, () =>
-                              window.api.app.openLink(link.id)
-                            )
-                          }
+                          disabled={(isUrl && action.pending) || !configured}
+                          onClick={() => {
+                            if (!value) return
+                            if (isUrl) {
+                              void execute(`已打开${link.label}`, () =>
+                                window.api.app.openLink(link.id)
+                              )
+                              return
+                            }
+                            void handleCopyLink(link.id, link.label, value)
+                          }}
                           className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium gap-1.5 shrink-0"
                         >
-                          <span>{configured ? '打开' : '暂未配置'}</span>
-                          {configured ? <StaticLucideIcon icon={ExternalLink} size={13} /> : null}
+                          <span>
+                            {!configured ? '暂未配置' : isUrl ? '打开' : copied ? '已复制' : '复制'}
+                          </span>
+                          {configured ? (
+                            <StaticLucideIcon
+                              icon={isUrl ? ExternalLink : copied ? Check : Copy}
+                              size={13}
+                            />
+                          ) : null}
                         </button>
                       </li>
                     )

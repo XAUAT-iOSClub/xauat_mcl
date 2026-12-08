@@ -17,6 +17,7 @@ import type { DataPaths } from '../data/paths'
 import { instanceMinecraftPath, instancePath } from '../data/paths'
 import type { DownloadProgressUpdate } from '../download/downloader'
 import { ensureDirectory, writeJsonAtomic } from '../fs/atomic'
+import { seedServersDat, type ServerEntry } from '../install/serversDat'
 import { currentPlatform, provisionVanilla } from '../game/vanilla'
 import { resolveJavaExecutable } from '../java/detect'
 import { resolveInstallerJava } from '../java/installer'
@@ -107,6 +108,7 @@ export interface CreateInstanceOptions {
   loaderVersion: string
   java: CreateInstanceInput['java']
   name?: string
+  servers?: readonly ServerEntry[]
   strategy: DownloadStrategy
   mirrorBase: string | null
   taskId?: string
@@ -174,6 +176,9 @@ export async function createInstance(options: CreateInstanceOptions): Promise<Cr
   try {
     assertNotCancelled(options.signal)
     await ensureDirectory(minecraftDir)
+    if (options.servers && options.servers.length > 0) {
+      await seedServersDat(minecraftDir, options.servers)
+    }
 
     options.onStage?.('downloading')
     const vanilla = await provisionVanilla({

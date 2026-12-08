@@ -1,4 +1,3 @@
-import { gzipSync } from 'node:zlib'
 import { randomUUID } from 'node:crypto'
 import { open, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -64,7 +63,7 @@ export function encodeServersDat(servers: readonly ServerEntry[]): Buffer {
     writer.byte(TAG_END)
   }
   writer.byte(TAG_END)
-  return gzipSync(writer.toBuffer())
+  return writer.toBuffer()
 }
 
 export interface SeedServersResult {

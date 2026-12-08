@@ -396,6 +396,41 @@ describe('Launcher UI Shell & Pages', () => {
       view.getByRole('button', { name: '仙建世界 8.1.0 暂未发布' }).hasAttribute('disabled')
     ).toBe(true)
   })
+
+  it('opens community website link and copies QQ group number in About settings', async () => {
+    setupMockApi()
+    const api = (window as unknown as { api: { app: { openLink: ReturnType<typeof vi.fn> } } }).api
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText }
+    })
+
+    const view = render(createElement(App))
+    fireEvent.click(view.getByRole('tab', { name: '设置' }))
+    fireEvent.click(await waitFor(() => view.getByRole('button', { name: '关于仙建世界' })))
+
+    const websiteRow = (await waitFor(() => view.getByText('社团官网'))).closest('li')
+    expect(websiteRow).toBeTruthy()
+    const websiteButton = websiteRow!.querySelector('button')!
+    expect(websiteButton.disabled).toBe(false)
+    expect(websiteButton.textContent).toContain('打开')
+    fireEvent.click(websiteButton)
+    await waitFor(() => expect(api.app.openLink).toHaveBeenCalledWith('website'))
+
+    const qqRow = view.getByText('社团 QQ 群').closest('li')
+    expect(qqRow).toBeTruthy()
+    expect(qqRow!.textContent).toContain('853274331')
+    const qqButton = qqRow!.querySelector('button')!
+    expect(qqButton.disabled).toBe(false)
+    expect(qqButton.textContent).toContain('复制')
+    fireEvent.click(qqButton)
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('853274331'))
+    expect(api.app.openLink).not.toHaveBeenCalledWith('qqGroup')
+
+    const feedbackRow = view.getByText('问题反馈').closest('li')
+    expect(feedbackRow!.querySelector('button')!.disabled).toBe(true)
+  })
 })
 
 describe('CloudModpacksSection', () => {

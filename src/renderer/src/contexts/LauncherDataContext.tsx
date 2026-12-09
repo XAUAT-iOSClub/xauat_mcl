@@ -89,7 +89,7 @@ export function LauncherDataProvider({
 
   useEffect(() => {
     if (!toast) return
-    const delay = toast.kind === 'error' ? 6000 : 3800
+    const delay = toast.kind === 'error' || toast.kind === 'warning' ? 6000 : 3800
     const timer = window.setTimeout(() => {
       setToast((current) => (current?.id === toast.id ? null : current))
     }, delay)

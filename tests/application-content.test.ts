@@ -283,7 +283,8 @@ describe('ApplicationService instance content', () => {
     electronMocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [shaderPath] })
     await expect(app.importInstanceShaderPacks(INSTANCE_ID)).resolves.toEqual({
       imported: ['bsl.zip'],
-      skipped: []
+      skipped: [],
+      warnings: []
     })
     await expect(app.listInstanceShaderPacks(INSTANCE_ID)).resolves.toEqual([
       { fileName: 'bsl.zip', name: 'bsl' }

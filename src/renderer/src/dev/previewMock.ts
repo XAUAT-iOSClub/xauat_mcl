@@ -402,7 +402,7 @@ export function installDevPreviewMockIfNeeded(): boolean {
         if (!mockShaderPacks.some((item) => item.fileName === fileName)) {
           mockShaderPacks.push({ fileName, name: 'BSL-v8.4' })
         }
-        return ok({ imported: [fileName], skipped: [] })
+        return ok({ imported: [fileName], skipped: [], warnings: [] })
       },
       deleteShaderPack: (_instanceId, fileName) => {
         const index = mockShaderPacks.findIndex((item) => item.fileName === fileName)

@@ -215,6 +215,19 @@ export interface ContentImportResult {
   skipped: ContentSkip[]
 }
 
+export type ContentImportWarningReason = 'compute-shader-unsupported'
+
+/** 已成功导入、但当前平台无法使用的文件。 */
+export interface ContentImportWarning {
+  fileName: string
+  reason: ContentImportWarningReason
+}
+
+export interface ShaderPackImportResult extends ContentImportResult {
+  /** macOS 的 OpenGL 4.1 缺少 Iris 光影包使用的计算着色器支持，仅提示不阻止导入。 */
+  warnings: ContentImportWarning[]
+}
+
 export interface GameVersionInfo {
   id: string
   type: string

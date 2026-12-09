@@ -20,6 +20,7 @@ import type {
   SessionSummary,
   Settings,
   SettingsPatch,
+  ShaderPackImportResult,
   ShaderPackInfo,
   TaskSnapshot,
   UpdateCheckResult
@@ -163,7 +164,7 @@ export interface LauncherApi {
     importResourcePacks(instanceId: string): Promise<IpcResult<ContentImportResult | null>>
     deleteResourcePack(instanceId: string, fileName: string): Promise<IpcResult<void>>
     listShaderPacks(instanceId: string): Promise<IpcResult<ShaderPackInfo[]>>
-    importShaderPacks(instanceId: string): Promise<IpcResult<ContentImportResult | null>>
+    importShaderPacks(instanceId: string): Promise<IpcResult<ShaderPackImportResult | null>>
     deleteShaderPack(instanceId: string, fileName: string): Promise<IpcResult<void>>
     openContentFolder(instanceId: string, kind: InstanceContentKind): Promise<IpcResult<void>>
     revealContentFile(

@@ -187,7 +187,8 @@ describe('shader pack inventory', () => {
 
     const result = await importShaderPackFiles({
       filePaths: [join(sources, 'old.zip'), join(sources, 'bsl.zip'), join(sources, 'makeup.zip')],
-      dir
+      dir,
+      platform: 'win32'
     })
 
     expect(result.imported).toEqual(['makeup.zip'])
@@ -195,6 +196,7 @@ describe('shader pack inventory', () => {
       { fileName: 'old.zip', reason: 'invalid' },
       { fileName: 'bsl.zip', reason: 'exists' }
     ])
+    expect(result.warnings).toEqual([])
 
     await deleteShaderPackFile(dir, 'bsl.zip')
     await expect(readdir(dir)).resolves.toEqual(['makeup.zip'])
@@ -202,5 +204,41 @@ describe('shader pack inventory', () => {
       'CONTENT_NOT_FOUND'
     )
     expect((await captureError(deleteShaderPackFile(dir, 'bsl.txt'))).code).toBe('INVALID_INPUT')
+  })
+
+  it('imports compute shader packs on macOS but reports a compatibility warning', async () => {
+    const sources = join(root, 'sources')
+    await mkdir(sources, { recursive: true })
+    await writeFile(
+      join(sources, 'photon.zip'),
+      archive({
+        'shaders/composite.fsh': 'x',
+        'shaders/world0/deferred4_a.csh': '#version 430\n'
+      })
+    )
+    await writeFile(join(sources, 'bsl.zip'), archive({ 'shaders/a.fsh': 'x' }))
+
+    const darwinDir = join(root, 'shaderpacks-darwin')
+    const darwin = await importShaderPackFiles({
+      filePaths: [join(sources, 'photon.zip'), join(sources, 'bsl.zip')],
+      dir: darwinDir,
+      platform: 'darwin'
+    })
+
+    expect(darwin.imported).toEqual(['photon.zip', 'bsl.zip'])
+    expect(darwin.warnings).toEqual([
+      { fileName: 'photon.zip', reason: 'compute-shader-unsupported' }
+    ])
+    await expect(readdir(darwinDir)).resolves.toEqual(
+      expect.arrayContaining(['photon.zip', 'bsl.zip'])
+    )
+
+    const linux = await importShaderPackFiles({
+      filePaths: [join(sources, 'photon.zip')],
+      dir: join(root, 'shaderpacks-linux'),
+      platform: 'linux'
+    })
+    expect(linux.imported).toEqual(['photon.zip'])
+    expect(linux.warnings).toEqual([])
   })
 })

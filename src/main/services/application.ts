@@ -22,6 +22,7 @@ import type {
   SessionSummary,
   Settings,
   SettingsPatch,
+  ShaderPackImportResult,
   ShaderPackInfo,
   TaskProgress,
   TaskSnapshot,
@@ -636,18 +637,23 @@ export class ApplicationService {
   async importInstanceShaderPacks(
     instanceId: string,
     window?: BrowserWindow
-  ): Promise<ContentImportResult | null> {
+  ): Promise<ShaderPackImportResult | null> {
     await this.requireWritableInstance(instanceId)
     const choices = await pickContentFiles(window, 'shaderpacks')
     if (choices.length === 0) return null
     const dir = instanceContentPath(this.paths, instanceId, 'shaderpacks')
     const result = await this.withInstanceContentLock(instanceId, 'shader-pack-import', () =>
-      importShaderPackFiles({ filePaths: choices.map((choice) => choice.path), dir })
+      importShaderPackFiles({
+        filePaths: choices.map((choice) => choice.path),
+        dir,
+        platform: process.platform
+      })
     )
     void this.logger.info('instance.shaderPacksImported', {
       instanceId,
       imported: result.imported.length,
-      skipped: result.skipped.length
+      skipped: result.skipped.length,
+      warnings: result.warnings.length
     })
     return result
   }

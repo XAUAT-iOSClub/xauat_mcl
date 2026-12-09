@@ -1,6 +1,11 @@
 import { mkdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ContentImportResult, ContentSkip, ShaderPackInfo } from '../../shared/dto'
+import type {
+  ContentImportWarning,
+  ContentSkip,
+  ShaderPackImportResult,
+  ShaderPackInfo
+} from '../../shared/dto'
 import { businessError, unwrapBusinessError } from '../../shared/errors'
 import {
   MAX_CONTENT_FILE_BYTES,
@@ -14,6 +19,7 @@ import { listZipEntries } from '../fs/extract'
 import { resolveInside } from '../fs/paths'
 
 const ZIP_FILE_PATTERN = /\.zip$/i
+const COMPUTE_SHADER_FILE_PATTERN = /\.csh$/i
 
 export function isValidShaderPackFileName(name: string): boolean {
   return isSafeContentFileName(name, ZIP_FILE_PATTERN)
@@ -40,7 +46,8 @@ async function readSourceName(filePath: string): Promise<string> {
 export async function importShaderPackFiles(options: {
   filePaths: readonly string[]
   dir: string
-}): Promise<ContentImportResult> {
+  platform: NodeJS.Platform
+}): Promise<ShaderPackImportResult> {
   if (options.filePaths.length > 100) {
     throw businessError('INVALID_INPUT', { context: { field: 'files' } })
   }
@@ -50,6 +57,7 @@ export async function importShaderPackFiles(options: {
   )
   const imported: string[] = []
   const skipped: ContentSkip[] = []
+  const warnings: ContentImportWarning[] = []
   for (const sourcePath of options.filePaths) {
     let fileName = ''
     try {
@@ -59,10 +67,16 @@ export async function importShaderPackFiles(options: {
         skipped.push({ fileName, reason: 'exists' })
         continue
       }
-      await listZipEntries(sourcePath)
+      const entries = await listZipEntries(sourcePath)
       await copyContentFile(sourcePath, join(options.dir, fileName))
       existing.add(fileName.toLowerCase())
       imported.push(fileName)
+      if (
+        options.platform === 'darwin' &&
+        entries.some((entry) => COMPUTE_SHADER_FILE_PATTERN.test(entry.name))
+      ) {
+        warnings.push({ fileName, reason: 'compute-shader-unsupported' })
+      }
     } catch (error) {
       const mapped = unwrapBusinessError(error)
       if (mapped?.code === 'CONTENT_CONFLICT') {
@@ -73,7 +87,7 @@ export async function importShaderPackFiles(options: {
       skipped.push({ fileName: fileName || contentFileStem(sourcePath), reason: 'invalid' })
     }
   }
-  return { imported, skipped }
+  return { imported, skipped, warnings }
 }
 
 export async function deleteShaderPackFile(dir: string, fileName: string): Promise<void> {

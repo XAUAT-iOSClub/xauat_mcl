@@ -3,7 +3,7 @@ import { StaticLucideIcon } from './AppIcon'
 
 export interface ToastMessage {
   id: number
-  kind: 'info' | 'success' | 'error'
+  kind: 'info' | 'success' | 'warning' | 'error'
   text: string
 }
 
@@ -15,13 +15,20 @@ export interface ToastBannerProps {
 export function ToastBanner({ toast, onDismiss }: ToastBannerProps): React.JSX.Element | null {
   if (!toast) return null
 
-  const icon = toast.kind === 'error' ? CircleAlert : toast.kind === 'success' ? CircleCheck : Info
+  const icon =
+    toast.kind === 'error' || toast.kind === 'warning'
+      ? CircleAlert
+      : toast.kind === 'success'
+        ? CircleCheck
+        : Info
   const accentClass =
     toast.kind === 'error'
       ? 'text-error'
-      : toast.kind === 'success'
-        ? 'text-success'
-        : 'text-primary'
+      : toast.kind === 'warning'
+        ? 'text-warning'
+        : toast.kind === 'success'
+          ? 'text-success'
+          : 'text-primary'
 
   return (
     <div

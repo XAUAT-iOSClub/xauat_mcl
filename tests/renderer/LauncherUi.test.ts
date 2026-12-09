@@ -160,7 +160,7 @@ function setupMockApi(session: SessionSummary = LOGGED_IN_SESSION): {
         importResourcePacks: vi.fn(() => ok({ imported: [], skipped: [] })),
         deleteResourcePack: vi.fn(() => ok(undefined)),
         listShaderPacks: vi.fn(() => ok(SHADER_PACKS)),
-        importShaderPacks: vi.fn(() => ok({ imported: [], skipped: [] })),
+        importShaderPacks: vi.fn(() => ok({ imported: [], skipped: [], warnings: [] })),
         deleteShaderPack: vi.fn(() => ok(undefined)),
         openContentFolder: vi.fn(() => ok(undefined)),
         revealContentFile: vi.fn(() => ok(undefined)),
@@ -461,6 +461,17 @@ describe('Launcher UI Shell & Pages', () => {
     fireEvent.click(view.getByRole('tab', { name: '光影' }))
     await waitFor(() => expect(view.getByRole('list', { name: '已安装光影包列表' })).toBeTruthy())
     expect(view.getByText('MakeUp-UltraFast-9.3')).toBeTruthy()
+
+    api.instances.importShaderPacks.mockResolvedValueOnce(
+      ok({
+        imported: ['photon_v1.3b.zip'],
+        skipped: [],
+        warnings: [{ fileName: 'photon_v1.3b.zip', reason: 'compute-shader-unsupported' }]
+      })
+    )
+    fireEvent.click(view.getByRole('button', { name: '导入光影包' }))
+    await waitFor(() => expect(api.instances.importShaderPacks).toHaveBeenCalledWith(INSTANCE.id))
+    await waitFor(() => expect(view.getByText(/含计算着色器/)).toBeTruthy())
   })
 
   it('shows cloud modpack list directly on empty InstancesPage', async () => {

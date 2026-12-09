@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FolderOpen, FolderUp, RefreshCw, Sparkles, Trash2 } from 'lucide'
 import type { InstanceSummary, ShaderPackInfo } from '../../../shared/dto'
 import { useLauncherData } from '../contexts/LauncherDataContext'
-import { describeContentImport, useInstanceShaderPacks } from '../features/useInstanceContent'
+import { describeShaderPackImport, useInstanceShaderPacks } from '../features/useInstanceContent'
 import { StaticLucideIcon } from './ui/AppIcon'
 
 const ACTION_BUTTON =
@@ -30,7 +30,7 @@ export function InstanceShaderPacksPanel({
       if (!result) return
       packs.reload()
       onChanged()
-      const summary = describeContentImport(result, '光影包')
+      const summary = describeShaderPackImport(result)
       showToast(summary.kind, summary.text)
     })()
   }

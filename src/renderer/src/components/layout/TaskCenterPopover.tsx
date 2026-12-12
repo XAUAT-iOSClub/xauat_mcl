@@ -50,7 +50,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
     <div
       role="dialog"
       aria-label="后台任务队列"
-      className="glass-popover fixed top-11 right-6 z-40 w-[380px] max-w-[calc(100vw-48px)] p-4 text-base-content"
+      className="glass-popover fixed top-11 right-6 z-40 w-[380px] max-w-[calc(100vw-48px)] p-4 text-foreground"
     >
       <div className="flex items-center justify-between gap-2 pb-2">
         <h2 className="text-[15px] font-semibold tracking-tight">后台任务</h2>
@@ -61,7 +61,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
               disabled={action.pending}
               aria-label="清空已结束任务"
               onClick={handleClearFinished}
-              className="rounded-full px-2.5 py-1 text-[12px] font-semibold text-secondary-warm hover:text-base-content surface-tint-hover cursor-pointer disabled:opacity-45"
+              className="rounded-full px-2.5 py-1 text-[12px] font-semibold text-secondary-warm hover:text-foreground surface-tint-hover cursor-pointer disabled:opacity-45"
             >
               清空已结束
             </button>
@@ -70,7 +70,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
             type="button"
             onClick={closeOverlay}
             aria-label="关闭任务面板"
-            className="rounded-full p-1 text-secondary-warm hover:text-base-content surface-tint-hover cursor-pointer"
+            className="rounded-full p-1 text-secondary-warm hover:text-foreground surface-tint-hover cursor-pointer"
           >
             <StaticLucideIcon icon={X} size={15} />
           </button>
@@ -78,7 +78,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
       </div>
 
       {tasks.error ? (
-        <p role="alert" className="mt-3 text-[13px] text-error">
+        <p role="alert" className="mt-3 text-[13px] text-destructive">
           {tasks.error}
         </p>
       ) : null}
@@ -140,7 +140,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                             tasks.reload
                           )
                         }
-                        className="tooltip tooltip-left rounded-full p-1 text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
+                        className="tip tip-left rounded-full p-1 text-secondary-warm hover:text-destructive surface-tint-hover cursor-pointer disabled:opacity-45"
                       >
                         <AppMorphIcon icon={X} size={15} />
                       </button>
@@ -159,7 +159,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                                 tasks.reload
                               )
                             }
-                            className="tooltip tooltip-left rounded-full p-1 text-primary hover:bg-primary/12 cursor-pointer disabled:opacity-45"
+                            className="tip tip-left rounded-full p-1 text-primary hover:bg-primary/12 cursor-pointer disabled:opacity-45"
                           >
                             <AppMorphIcon icon={RotateCw} size={15} />
                           </button>
@@ -178,7 +178,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                               tasks.reload
                             )
                           }
-                          className="tooltip tooltip-left rounded-full p-1 text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
+                          className="tip tip-left rounded-full p-1 text-secondary-warm hover:text-destructive surface-tint-hover cursor-pointer disabled:opacity-45"
                         >
                           <StaticLucideIcon icon={Trash2} size={14} />
                         </button>
@@ -188,7 +188,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                 </div>
 
                 {isActive ? (
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-base-300/65">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/65">
                     {hasPercent ? (
                       <div
                         className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
@@ -203,7 +203,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                 ) : null}
 
                 {task.error ? (
-                  <p role="alert" className="text-[13px] text-error break-words">
+                  <p role="alert" className="text-[13px] text-destructive break-words">
                     {task.error.message}
                   </p>
                 ) : null}

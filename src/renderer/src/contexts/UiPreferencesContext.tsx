@@ -16,12 +16,7 @@ export type InstancesView = 'list' | 'create'
 export type SettingsSection =
   'appearance' | 'game-java' | 'download-auth' | 'storage' | 'diagnostics-updates' | 'about'
 export type GlobalOverlay =
-  | 'none'
-  | 'account'
-  | 'accounts-manager'
-  | 'quick-switch'
-  | 'tasks'
-  | 'game-run'
+  'none' | 'account' | 'accounts-manager' | 'quick-switch' | 'tasks' | 'game-run'
 
 const THEME_STORAGE_KEY = 'xauat.ui.themeMode'
 const LIGHT_WALLPAPER_STORAGE_KEY = 'xauat.ui.lightWallpaper'
@@ -108,8 +103,9 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
   }, [])
 
   useEffect(() => {
-    document.documentElement.dataset.theme =
-      resolvedTheme === 'dark' ? 'xauat-warm-dark' : 'xauat-warm-light'
+    const root = document.documentElement
+    root.dataset.theme = resolvedTheme === 'dark' ? 'xauat-warm-dark' : 'xauat-warm-light'
+    root.classList.toggle('dark', resolvedTheme === 'dark')
   }, [resolvedTheme])
 
   const setThemeMode = useCallback((mode: ThemeMode) => {

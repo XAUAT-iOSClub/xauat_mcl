@@ -1,12 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import {
-  ArrowRightLeft,
-  FolderPlus,
-  FolderSearch,
-  HardDrive,
-  RefreshCw,
-  Trash2
-} from 'lucide'
+import { ArrowRightLeft, FolderPlus, FolderSearch, HardDrive, RefreshCw, Trash2 } from 'lucide'
 import type {
   CleanupPlan,
   RootImportPlan,
@@ -19,9 +12,11 @@ import { formatBytes, formatDateTime } from '../../features/format'
 import { useIpcQuery } from '../../features/useIpcQuery'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { StaticLucideIcon } from '../ui/AppIcon'
+import { Button } from '../ui/button'
+import { Checkbox } from '../ui/checkbox'
+import { Input } from '../ui/input'
 
-const INPUT_CLASS =
-  'input input-bordered h-9 rounded-[11px] bg-base-100/75 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none'
+const INPUT_CLASS = 'h-9 rounded-[11px] bg-background/75 text-[13px]'
 
 const ROOT_STATE_LABELS = {
   ready: '可用',
@@ -50,7 +45,8 @@ export function StorageSettings(): React.JSX.Element {
     if (!retentionValid) return
     void execute(
       '存储策略已保存',
-      () => window.api.settings.update({ storage: { autoCleanup, retentionDays: parsedRetention } }),
+      () =>
+        window.api.settings.update({ storage: { autoCleanup, retentionDays: parsedRetention } }),
       () => settings.reload()
     )
   }
@@ -233,11 +229,9 @@ export function StorageSettings(): React.JSX.Element {
         </div>
         <form onSubmit={handleSaveStorage} className="space-y-3">
           <label className="flex cursor-pointer items-center gap-2 text-[13px]">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={autoCleanup}
-              onChange={(event) => setAutoCleanup(event.target.checked)}
-              className="checkbox checkbox-sm"
+              onCheckedChange={(checked) => setAutoCleanup(checked === true)}
             />
             <span>启用自动清理</span>
           </label>
@@ -245,7 +239,7 @@ export function StorageSettings(): React.JSX.Element {
             <label htmlFor="storage-retention" className="text-secondary-warm">
               保留天数
             </label>
-            <input
+            <Input
               id="storage-retention"
               type="number"
               min={1}
@@ -257,13 +251,14 @@ export function StorageSettings(): React.JSX.Element {
             <span className="text-secondary-warm">天（1–365）</span>
           </div>
           <div className="flex justify-end">
-            <button
+            <Button
+              size="sm"
               type="submit"
               disabled={busy || !retentionValid || !storage}
-              className="btn btn-primary btn-sm h-9 rounded-full px-5 text-[13px] font-medium"
+              className="h-9 rounded-full px-5 text-[13px] font-medium"
             >
               保存存储策略
-            </button>
+            </Button>
           </div>
         </form>
       </section>
@@ -271,19 +266,21 @@ export function StorageSettings(): React.JSX.Element {
       <section className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[16px] font-semibold">存储占用</h2>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={busy}
             onClick={() => usage.reload()}
-            className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] gap-1.5"
+            className="surface-tint h-8 rounded-full px-3.5 text-[13px] gap-1.5"
           >
             <StaticLucideIcon icon={RefreshCw} size={13} />
             <span>重新扫描</span>
-          </button>
+          </Button>
         </div>
 
         {usage.error ? (
-          <p role="alert" className="text-[13px] text-error">
+          <p role="alert" className="text-[13px] text-destructive">
             {usage.error}
           </p>
         ) : null}
@@ -294,7 +291,7 @@ export function StorageSettings(): React.JSX.Element {
               {usage.value.categories.map((category) => (
                 <li
                   key={category.id}
-                  className="flex items-center justify-between gap-3 rounded-[11px] bg-base-100/55 px-3.5 py-2 text-[13px]"
+                  className="flex items-center justify-between gap-3 rounded-[11px] bg-background/55 px-3.5 py-2 text-[13px]"
                 >
                   <span className="font-medium">{category.label}</span>
                   <span className="text-secondary-warm tabular-nums">
@@ -320,15 +317,17 @@ export function StorageSettings(): React.JSX.Element {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={busy}
             onClick={() => void handlePlanCleanup()}
-            className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] gap-1.5"
+            className="surface-tint h-8 rounded-full px-3.5 text-[13px] gap-1.5"
           >
             <StaticLucideIcon icon={FolderSearch} size={13} />
             <span>生成清理计划</span>
-          </button>
+          </Button>
         </div>
 
         {cleanupPlan ? (
@@ -357,22 +356,26 @@ export function StorageSettings(): React.JSX.Element {
                 合计 {formatBytes(cleanupPlan.totalBytes)}
               </span>
               <div className="flex items-center gap-1.5">
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   type="button"
                   onClick={() => setCleanupPlan(null)}
-                  className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-3 text-[13px]"
+                  className="h-8 rounded-full px-3 text-[13px]"
                 >
                   取消
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
                   type="button"
                   disabled={busy || cleanupPlan.candidates.length === 0}
                   onClick={handleCleanup}
-                  className="btn btn-error btn-sm h-8 min-h-0 rounded-full px-3.5 text-[13px] gap-1"
+                  className="h-8 rounded-full px-3.5 text-[13px] gap-1"
                 >
                   <StaticLucideIcon icon={Trash2} size={13} />
                   <span>确认清理</span>
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -385,19 +388,21 @@ export function StorageSettings(): React.JSX.Element {
             <StaticLucideIcon icon={HardDrive} size={16} className="text-primary" />
             <h2 className="text-[16px] font-semibold">游戏目录</h2>
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={busy}
             onClick={() => void handleRegisterRoot()}
-            className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] gap-1.5"
+            className="surface-tint h-8 rounded-full px-3.5 text-[13px] gap-1.5"
           >
             <StaticLucideIcon icon={FolderPlus} size={13} />
             <span>添加自定义目录</span>
-          </button>
+          </Button>
         </div>
 
         {roots.error ? (
-          <p role="alert" className="text-[13px] text-error">
+          <p role="alert" className="text-[13px] text-destructive">
             {roots.error}
           </p>
         ) : null}
@@ -435,29 +440,33 @@ export function StorageSettings(): React.JSX.Element {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={busy || root.state !== 'ready'}
                         onClick={() => void handleScan(root)}
-                        className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3 text-[13px] gap-1"
+                        className="surface-tint h-8 rounded-full px-3 text-[13px] gap-1"
                       >
                         <StaticLucideIcon icon={FolderSearch} size={13} />
                         <span>扫描导入</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={busy || root.state !== 'ready'}
                         onClick={() => void handlePlanMigration(root)}
-                        className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3 text-[13px] gap-1"
+                        className="surface-tint h-8 rounded-full px-3 text-[13px] gap-1"
                       >
                         <StaticLucideIcon icon={ArrowRightLeft} size={13} />
                         <span>迁移位置</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
                   {migrationPlan ? (
-                    <div className="space-y-1.5 rounded-[11px] bg-base-100/55 px-3 py-2 text-[13px]">
+                    <div className="space-y-1.5 rounded-[11px] bg-background/55 px-3 py-2 text-[13px]">
                       <div className="font-medium">迁移计划</div>
                       <div className="break-all text-secondary-warm">
                         目标位置：{migrationPlan.targetPath}
@@ -472,7 +481,9 @@ export function StorageSettings(): React.JSX.Element {
                         {migrationPlan.sufficient ? '' : ' · 空间不足'}
                       </div>
                       <div className="flex justify-end gap-1.5">
-                        <button
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           type="button"
                           onClick={() =>
                             setMigrationPlans((current) => {
@@ -481,24 +492,25 @@ export function StorageSettings(): React.JSX.Element {
                               return next
                             })
                           }
-                          className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-3 text-[13px]"
+                          className="h-8 rounded-full px-3 text-[13px]"
                         >
                           取消
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          size="sm"
                           type="button"
                           disabled={busy}
                           onClick={() => handleMigrate(root.id)}
-                          className="btn btn-primary btn-sm h-8 min-h-0 rounded-full px-3.5 text-[13px]"
+                          className="h-8 rounded-full px-3.5 text-[13px]"
                         >
                           开始迁移
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ) : null}
 
                   {scan ? (
-                    <div className="space-y-2 rounded-[11px] bg-base-100/55 px-3 py-2.5 text-[13px]">
+                    <div className="space-y-2 rounded-[11px] bg-background/55 px-3 py-2.5 text-[13px]">
                       {scan.entries.length === 0 ? (
                         <p className="text-secondary-warm">未发现可导入的实例目录。</p>
                       ) : (
@@ -507,13 +519,14 @@ export function StorageSettings(): React.JSX.Element {
                           <ul className="max-h-64 space-y-1 overflow-y-auto warm-scroll">
                             {scan.entries.map((entry) => (
                               <li key={entry.relativePath} className="flex items-start gap-2">
-                                <input
-                                  type="checkbox"
+                                <Checkbox
                                   checked={selectedPaths.includes(entry.relativePath)}
                                   disabled={!entry.supported || busy}
-                                  onChange={() => toggleScanEntry(root.id, entry.relativePath)}
+                                  onCheckedChange={() =>
+                                    toggleScanEntry(root.id, entry.relativePath)
+                                  }
                                   aria-label={`选择导入 ${entry.name}`}
-                                  className="checkbox checkbox-sm mt-0.5 shrink-0"
+                                  className="mt-0.5 shrink-0"
                                 />
                                 <div className="min-w-0 flex-1">
                                   <div className="truncate font-medium">{entry.name}</div>
@@ -532,14 +545,15 @@ export function StorageSettings(): React.JSX.Element {
                             ))}
                           </ul>
                           <div className="flex justify-end">
-                            <button
+                            <Button
+                              size="sm"
                               type="button"
                               disabled={busy || selectedPaths.length === 0}
                               onClick={() => void handlePlanImport(root.id)}
-                              className="btn btn-sm btn-primary h-8 min-h-0 rounded-full px-3.5 text-[13px]"
+                              className="h-8 rounded-full px-3.5 text-[13px]"
                             >
                               生成导入计划（{selectedPaths.length}）
-                            </button>
+                            </Button>
                           </div>
                         </>
                       )}
@@ -547,7 +561,7 @@ export function StorageSettings(): React.JSX.Element {
                   ) : null}
 
                   {importPlan ? (
-                    <div className="space-y-1.5 rounded-[11px] bg-base-100/55 px-3 py-2 text-[13px]">
+                    <div className="space-y-1.5 rounded-[11px] bg-background/55 px-3 py-2 text-[13px]">
                       <div className="font-medium">导入计划</div>
                       <ul className="space-y-1">
                         {importPlan.entries.map((entry) => (
@@ -572,7 +586,9 @@ export function StorageSettings(): React.JSX.Element {
                           合计 {formatBytes(importPlan.totalBytes)}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <button
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             type="button"
                             onClick={() =>
                               setImportPlans((current) => {
@@ -581,18 +597,19 @@ export function StorageSettings(): React.JSX.Element {
                                 return next
                               })
                             }
-                            className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-3 text-[13px]"
+                            className="h-8 rounded-full px-3 text-[13px]"
                           >
                             取消
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            size="sm"
                             type="button"
                             disabled={busy}
                             onClick={() => handleCommitImport(root.id)}
-                            className="btn btn-primary btn-sm h-8 min-h-0 rounded-full px-3.5 text-[13px]"
+                            className="h-8 rounded-full px-3.5 text-[13px]"
                           >
                             确认导入
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </div>

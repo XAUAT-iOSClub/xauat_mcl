@@ -22,9 +22,11 @@ import { useLauncherData } from '../contexts/LauncherDataContext'
 import { formatBytes, formatDateTime } from '../features/format'
 import { useIpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Checkbox } from './ui/checkbox'
+import { Input } from './ui/input'
 
-const INPUT_CLASS =
-  'input input-bordered h-9 rounded-[11px] bg-base-100/75 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none'
+const INPUT_CLASS = 'h-9 rounded-[11px] bg-background/75 text-[13px]'
 
 const CATEGORY_LABELS: Record<string, string> = {
   java: 'Java',
@@ -73,9 +75,7 @@ export function InstanceManagePanel({
   const [useCustomWindow, setUseCustomWindow] = useState(Boolean(preferences?.window))
   const [windowWidth, setWindowWidth] = useState(String(preferences?.window?.width ?? 1280))
   const [windowHeight, setWindowHeight] = useState(String(preferences?.window?.height ?? 720))
-  const [windowFullscreen, setWindowFullscreen] = useState(
-    Boolean(preferences?.window?.fullscreen)
-  )
+  const [windowFullscreen, setWindowFullscreen] = useState(Boolean(preferences?.window?.fullscreen))
   const [accountRef, setAccountRef] = useState<string>(preferences?.accountRef ?? '')
 
   const loadAccounts = useCallback(() => window.api.accounts.list(), [])
@@ -109,11 +109,7 @@ export function InstanceManagePanel({
     const min = Number(memoryMin)
     const max = Number(memoryMax)
     return (
-      Number.isInteger(min) &&
-      Number.isInteger(max) &&
-      min >= 256 &&
-      max <= 65536 &&
-      min <= max
+      Number.isInteger(min) && Number.isInteger(max) && min >= 256 && max <= 65536 && min <= max
     )
   }, [useCustomMemory, memoryMin, memoryMax])
 
@@ -145,9 +141,7 @@ export function InstanceManagePanel({
   const handleSavePreferences = (): void => {
     if (!memoryValid || !windowValid) return
     const patch: InstancePreferencesPatch = {
-      memory: useCustomMemory
-        ? { minMb: Number(memoryMin), maxMb: Number(memoryMax) }
-        : null,
+      memory: useCustomMemory ? { minMb: Number(memoryMin), maxMb: Number(memoryMax) } : null,
       window: useCustomWindow
         ? {
             width: Number(windowWidth),
@@ -293,20 +287,22 @@ export function InstanceManagePanel({
       <section className="space-y-2.5">
         <h3 className="text-[15px] font-semibold">实例名称</h3>
         <form onSubmit={handleRename} className="flex flex-wrap items-center gap-2">
-          <input
+          <Input
             value={nameInput}
             onChange={(event) => setNameInput(event.target.value)}
             aria-label="实例名称"
             disabled={busy}
             className={`${INPUT_CLASS} w-[280px]`}
           />
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="submit"
             disabled={busy || nameInput.trim().length === 0 || nameInput.trim() === instance.name}
-            className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
+            className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
           >
             保存名称
-          </button>
+          </Button>
         </form>
         <p className="text-[12px] text-secondary-warm">
           仅修改显示名称，不会移动实例目录或改变实例 ID。
@@ -318,18 +314,16 @@ export function InstanceManagePanel({
         <h3 className="text-[15px] font-semibold">实例偏好</h3>
 
         <label className="flex items-center gap-2 text-[13px]">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={useCustomMemory}
-            onChange={(event) => setUseCustomMemory(event.target.checked)}
+            onCheckedChange={(checked) => setUseCustomMemory(checked === true)}
             disabled={busy}
-            className="checkbox checkbox-sm"
           />
           <span>为该实例单独设置内存</span>
         </label>
         {useCustomMemory ? (
           <div className="flex flex-wrap items-center gap-2 pl-6 text-[13px]">
-            <input
+            <Input
               type="number"
               min={256}
               max={65536}
@@ -340,7 +334,7 @@ export function InstanceManagePanel({
               className={`${INPUT_CLASS} w-28 tabular-nums`}
             />
             <span className="text-secondary-warm">至</span>
-            <input
+            <Input
               type="number"
               min={256}
               max={65536}
@@ -352,24 +346,22 @@ export function InstanceManagePanel({
             />
             <span className="text-secondary-warm">MB</span>
             {!memoryValid ? (
-              <span className="text-error">请输入 256–65536，且最小不超过最大</span>
+              <span className="text-destructive">请输入 256–65536，且最小不超过最大</span>
             ) : null}
           </div>
         ) : null}
 
         <label className="flex items-center gap-2 text-[13px]">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={useCustomWindow}
-            onChange={(event) => setUseCustomWindow(event.target.checked)}
+            onCheckedChange={(checked) => setUseCustomWindow(checked === true)}
             disabled={busy}
-            className="checkbox checkbox-sm"
           />
           <span>为该实例单独设置窗口尺寸</span>
         </label>
         {useCustomWindow ? (
           <div className="flex flex-wrap items-center gap-2 pl-6 text-[13px]">
-            <input
+            <Input
               type="number"
               min={320}
               max={7680}
@@ -380,7 +372,7 @@ export function InstanceManagePanel({
               className={`${INPUT_CLASS} w-24 tabular-nums`}
             />
             <span className="text-secondary-warm">×</span>
-            <input
+            <Input
               type="number"
               min={240}
               max={4320}
@@ -391,17 +383,15 @@ export function InstanceManagePanel({
               className={`${INPUT_CLASS} w-24 tabular-nums`}
             />
             <label className="ml-1 flex items-center gap-1.5">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={windowFullscreen}
-                onChange={(event) => setWindowFullscreen(event.target.checked)}
+                onCheckedChange={(checked) => setWindowFullscreen(checked === true)}
                 disabled={busy}
-                className="checkbox checkbox-sm"
               />
               <span>全屏</span>
             </label>
             {!windowValid ? (
-              <span className="text-error">宽 320–7680，高 240–4320</span>
+              <span className="text-destructive">宽 320–7680，高 240–4320</span>
             ) : null}
           </div>
         ) : null}
@@ -415,7 +405,7 @@ export function InstanceManagePanel({
             value={accountRef}
             onChange={(event) => setAccountRef(event.target.value)}
             disabled={busy}
-            className={`${INPUT_CLASS} w-[280px]`}
+            className={`${INPUT_CLASS} w-[280px] px-3 cursor-pointer`}
           >
             <option value="">跟随全局当前账号</option>
             {(accounts.value ?? []).map((account) => (
@@ -428,14 +418,15 @@ export function InstanceManagePanel({
         </div>
 
         <div className="flex justify-end">
-          <button
+          <Button
+            size="sm"
             type="button"
             disabled={busy || !memoryValid || !windowValid}
             onClick={handleSavePreferences}
-            className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium"
+            className="h-9 rounded-full px-4 text-[13px] font-medium"
           >
             保存实例偏好
-          </button>
+          </Button>
         </div>
       </section>
 
@@ -446,7 +437,7 @@ export function InstanceManagePanel({
           <h3 className="text-[15px] font-semibold">复制实例</h3>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
-          <input
+          <Input
             value={copyName}
             onChange={(event) => setCopyName(event.target.value)}
             aria-label="副本名称"
@@ -454,54 +445,51 @@ export function InstanceManagePanel({
             className={`${INPUT_CLASS} w-[240px]`}
           />
           <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={copySaves}
-              onChange={(event) => setCopySaves(event.target.checked)}
+              onCheckedChange={(checked) => setCopySaves(checked === true)}
               disabled={busy}
-              className="checkbox checkbox-sm"
             />
             <span>包含存档</span>
           </label>
           <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={copyScreenshots}
-              onChange={(event) => setCopyScreenshots(event.target.checked)}
+              onCheckedChange={(checked) => setCopyScreenshots(checked === true)}
               disabled={busy}
-              className="checkbox checkbox-sm"
             />
             <span>包含截图</span>
           </label>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={busy}
             onClick={() => void handleCopyPreview()}
-            className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
+            className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
           >
             预览
-          </button>
+          </Button>
         </div>
         {copyPreview ? (
-          <div className="space-y-1.5 rounded-[11px] bg-base-100/60 px-3.5 py-2.5 text-[13px]">
+          <div className="space-y-1.5 rounded-[11px] bg-background/60 px-3.5 py-2.5 text-[13px]">
             <p className="tabular-nums">
               副本「{copyPreview.name}」· {copyPreview.fileCount} 个文件 ·{' '}
               {formatBytes(copyPreview.totalBytes)}
             </p>
             {copyPreview.excluded.length > 0 ? (
-              <p className="text-secondary-warm">
-                将排除：{copyPreview.excluded.join('、')}
-              </p>
+              <p className="text-secondary-warm">将排除：{copyPreview.excluded.join('、')}</p>
             ) : null}
             <div className="flex justify-end">
-              <button
+              <Button
+                size="sm"
                 type="button"
                 disabled={busy}
                 onClick={handleCopy}
-                className="btn btn-primary btn-sm h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium"
+                className="h-8 rounded-full px-3.5 text-[13px] font-medium"
               >
                 创建副本
-              </button>
+              </Button>
             </div>
           </div>
         ) : null}
@@ -515,48 +503,47 @@ export function InstanceManagePanel({
         </div>
         <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
           <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={backupSaves}
-              onChange={(event) => setBackupSaves(event.target.checked)}
+              onCheckedChange={(checked) => setBackupSaves(checked === true)}
               disabled={busy}
-              className="checkbox checkbox-sm"
             />
             <span>包含存档</span>
           </label>
           <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={backupScreenshots}
-              onChange={(event) => setBackupScreenshots(event.target.checked)}
+              onCheckedChange={(checked) => setBackupScreenshots(checked === true)}
               disabled={busy}
-              className="checkbox checkbox-sm"
             />
             <span>包含截图</span>
           </label>
-          <button
+          <Button
+            size="sm"
             type="button"
             disabled={busy}
             onClick={handleBackup}
-            className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium"
+            className="h-9 rounded-full px-4 text-[13px] font-medium"
           >
             创建备份
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={busy}
             onClick={() => backups.reload()}
-            className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3 text-[13px] gap-1.5"
+            className="surface-tint h-9 rounded-full px-3 text-[13px] gap-1.5"
           >
             <StaticLucideIcon icon={RefreshCw} size={13} />
             <span>刷新</span>
-          </button>
+          </Button>
         </div>
         <p className="text-[12px] text-secondary-warm">
           备份排除账号凭据与日志；恢复会创建为新实例，原实例保持不变。
         </p>
         {backups.error ? (
-          <p role="alert" className="text-[13px] text-error">
+          <p role="alert" className="text-[13px] text-destructive">
             {backups.error}
           </p>
         ) : null}
@@ -569,7 +556,7 @@ export function InstanceManagePanel({
             {(backups.value ?? []).map((backup) => (
               <li
                 key={backup.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] bg-base-100/55 px-3.5 py-2 text-[13px]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] bg-background/55 px-3.5 py-2 text-[13px]"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{backup.fileName}</span>
@@ -582,7 +569,7 @@ export function InstanceManagePanel({
                 <span className="flex items-center gap-1.5">
                   {restoreTarget === backup.id && restorePreview ? (
                     <>
-                      <input
+                      <Input
                         value={restoreName}
                         onChange={(event) => setRestoreName(event.target.value)}
                         placeholder={`默认：${restorePreview.name}`}
@@ -590,34 +577,39 @@ export function InstanceManagePanel({
                         disabled={busy}
                         className={`${INPUT_CLASS} w-44`}
                       />
-                      <button
+                      <Button
+                        size="xs"
                         type="button"
                         disabled={busy}
                         onClick={handleRestore}
-                        className="btn btn-primary btn-xs h-8 min-h-0 rounded-full px-3 text-[13px]"
+                        className="h-8 rounded-full px-3 text-[13px]"
                       >
                         确认恢复
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="xs"
                         type="button"
                         onClick={() => {
                           setRestoreTarget(null)
                           setRestorePreview(null)
                         }}
-                        className="btn btn-ghost btn-xs h-8 min-h-0 rounded-full px-2 text-[13px]"
+                        className="h-8 rounded-full px-2 text-[13px]"
                       >
                         取消
-                      </button>
+                      </Button>
                     </>
                   ) : (
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={busy}
                       onClick={() => void handleRestorePreview(backup.id)}
-                      className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium"
+                      className="surface-tint h-8 rounded-full px-3.5 text-[13px] font-medium"
                     >
                       恢复为新实例
-                    </button>
+                    </Button>
                   )}
                 </span>
               </li>
@@ -640,28 +632,32 @@ export function InstanceManagePanel({
           <h3 className="text-[15px] font-semibold">诊断与修复</h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={disabled || action.pending}
             onClick={() => void handleAnalyze()}
-            className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
+            className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={Stethoscope} size={14} />
             <span>分析日志</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={disabled || action.pending}
             onClick={() => void handlePlanRepair()}
-            className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
+            className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={Wrench} size={14} />
             <span>生成修复计划</span>
-          </button>
+          </Button>
         </div>
 
         {report ? (
-          <div className="space-y-2 rounded-[11px] bg-base-100/55 px-3.5 py-3 text-[13px]">
+          <div className="space-y-2 rounded-[11px] bg-background/55 px-3.5 py-3 text-[13px]">
             <p className="text-secondary-warm tabular-nums">
               来源 {report.logSource} · 读取 {report.readLines} 行（
               {formatBytes(report.readBytes)}）· {formatDateTime(report.analyzedAt)}
@@ -690,7 +686,7 @@ export function InstanceManagePanel({
                         {finding.evidence.slice(0, 5).map((evidence) => (
                           <li
                             key={`${finding.ruleId}:${evidence.line}`}
-                            className="truncate rounded bg-base-100/75 px-2 py-0.5 font-mono text-[12px] text-secondary-warm"
+                            className="truncate rounded bg-background/75 px-2 py-0.5 font-mono text-[12px] text-secondary-warm"
                           >
                             L{evidence.line}: {evidence.text}
                           </li>
@@ -710,16 +706,17 @@ export function InstanceManagePanel({
         ) : null}
 
         {repairPlan ? (
-          <div className="space-y-2 rounded-[11px] bg-base-100/55 px-3.5 py-3 text-[13px]">
-            <p className="font-semibold">
-              修复计划（实例 revision {repairPlan.revision}）
-            </p>
+          <div className="space-y-2 rounded-[11px] bg-background/55 px-3.5 py-3 text-[13px]">
+            <p className="font-semibold">修复计划（实例 revision {repairPlan.revision}）</p>
             {repairPlan.actions.length === 0 ? (
               <p className="text-secondary-warm">当前无需修复的动作。</p>
             ) : (
               <ul className="space-y-1">
                 {repairPlan.actions.map((repairAction) => (
-                  <li key={repairAction.actionId} className="flex items-start justify-between gap-2">
+                  <li
+                    key={repairAction.actionId}
+                    className="flex items-start justify-between gap-2"
+                  >
                     <span className="min-w-0">
                       <span className="block font-medium">{repairAction.description}</span>
                       {repairAction.files.length > 0 ? (
@@ -741,32 +738,37 @@ export function InstanceManagePanel({
                   <span className="text-[13px] text-secondary-warm">
                     修复会改写实例文件，确认执行？
                   </span>
-                  <button
+                  <Button
+                    variant="destructive"
+                    size="sm"
                     type="button"
                     disabled={disabled || action.pending}
                     onClick={handleApplyRepair}
-                    className="btn btn-error btn-sm h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium"
+                    className="h-8 rounded-full px-3.5 text-[13px] font-medium"
                   >
                     确认修复
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     onClick={() => setConfirmRepair(false)}
-                    className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-3 text-[13px]"
+                    className="h-8 rounded-full px-3 text-[13px]"
                   >
                     取消
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <button
+                <Button
+                  size="sm"
                   type="button"
                   disabled={disabled || action.pending || repairPlan.actions.length === 0}
                   onClick={() => setConfirmRepair(true)}
-                  className="btn btn-primary btn-sm h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+                  className="h-8 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
                 >
                   <StaticLucideIcon icon={Check} size={13} />
                   <span>执行修复</span>
-                </button>
+                </Button>
               )}
             </div>
           </div>

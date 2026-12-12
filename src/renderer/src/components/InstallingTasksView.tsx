@@ -8,6 +8,7 @@ import {
   TASK_TYPE_LABELS
 } from './layout/taskLabels'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
 
 const PIPELINE_STAGES: Array<{ stage: TaskStage; label: string }> = [
   { stage: 'resolving', label: '解析' },
@@ -68,7 +69,7 @@ function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={hasPercent ? Math.round(clamped) : undefined}
-      className={`${heightClass} w-full overflow-hidden rounded-full bg-base-300/65`}
+      className={`${heightClass} w-full overflow-hidden rounded-full bg-muted/65`}
     >
       {hasPercent ? (
         <div
@@ -102,27 +103,28 @@ export function InstallingTasksHero({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <StaticLucideIcon icon={Download} size={18} className="shrink-0 text-primary" />
-          <h2 className="text-[18px] font-semibold tracking-tight text-base-content">
+          <h2 className="text-[18px] font-semibold tracking-tight text-foreground">
             正在下载并安装游戏实例
           </h2>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={onOpenTaskCenter}
-            className="btn btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium text-base-content"
+            className="surface-tint h-8 rounded-full px-3.5 text-[13px] font-medium text-foreground"
           >
             查看任务队列
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={onCreateAnother}
-            className="btn btn-primary h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium gap-1"
+            className="h-8 rounded-full px-3.5 text-[13px] font-medium gap-1"
           >
             <StaticLucideIcon icon={Plus} size={14} />
             <span>新建其他版本</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -141,7 +143,7 @@ export function InstallingTasksHero({
                       size={15}
                       className="animate-spin shrink-0 text-primary"
                     />
-                    <span className="truncate text-[16px] font-semibold tracking-tight text-base-content">
+                    <span className="truncate text-[16px] font-semibold tracking-tight text-foreground">
                       {task.target.instanceName || TASK_TYPE_LABELS[task.type]}
                     </span>
                   </div>
@@ -155,7 +157,7 @@ export function InstallingTasksHero({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[14px] font-semibold tabular-nums text-base-content">
+                  <span className="text-[14px] font-semibold tabular-nums text-foreground">
                     {hasPercent ? `${Math.round(task.progress.percent ?? 0)}%` : '准备中'}
                   </span>
                   <button
@@ -164,7 +166,7 @@ export function InstallingTasksHero({
                     aria-label={`取消 ${task.target.instanceName || '安装任务'}`}
                     data-tip="取消任务"
                     onClick={() => onCancel(task.id)}
-                    className="tooltip tooltip-left flex h-7 w-7 items-center justify-center rounded-full text-secondary-warm hover:text-error surface-tint-hover cursor-pointer disabled:opacity-45"
+                    className="tip tip-left flex h-7 w-7 items-center justify-center rounded-full text-secondary-warm hover:text-destructive surface-tint-hover cursor-pointer disabled:opacity-45"
                   >
                     <StaticLucideIcon icon={X} size={14} />
                   </button>
@@ -185,7 +187,7 @@ export function InstallingTasksHero({
                           active
                             ? 'font-semibold text-primary'
                             : done
-                              ? 'text-base-content/75'
+                              ? 'text-foreground/75'
                               : 'text-secondary-warm/45'
                         }`}
                       >
@@ -241,7 +243,7 @@ export function InstallingTasksSidebarList({
                 className="w-full rounded-[11px] px-2.5 py-2 text-left transition-[background-color] duration-150 surface-tint-hover cursor-pointer space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-base-content">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
                     <span className="truncate">
                       {task.target.instanceName || TASK_TYPE_LABELS[task.type]}
                     </span>

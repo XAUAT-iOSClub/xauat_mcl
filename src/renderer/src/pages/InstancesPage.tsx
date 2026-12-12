@@ -29,6 +29,8 @@ import { StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import { useUiPreferences } from '../contexts/UiPreferencesContext'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
 
 function describeSource(source: InstanceSource): string {
   switch (source.kind) {
@@ -181,24 +183,27 @@ export function InstancesPage(): React.JSX.Element {
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3 shrink-0">
         <h1 className="text-[22px] font-semibold tracking-[-0.02em]">版本与整合包</h1>
         <div className="flex items-center gap-2 shrink-0">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={action.pending}
             onClick={handleImportLocal}
-            className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-full px-4 text-[13px] font-medium gap-1.5"
+            className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={FolderUp} size={15} />
             <span>导入 .mrpack</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             type="button"
             disabled={action.pending}
             onClick={() => setInstancesView('create')}
-            className="btn btn-primary btn-sm h-9 min-h-0 rounded-full px-4 text-[13px] font-medium gap-1.5"
+            className="h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={Plus} size={15} />
             <span>新建 MC 版本</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -226,7 +231,7 @@ export function InstancesPage(): React.JSX.Element {
                 className="flex flex-col items-center py-6 text-center"
               >
                 <StaticLucideIcon icon={Layers} size={24} className="mb-2.5 text-secondary-warm" />
-                <h2 className="text-[16px] font-semibold text-base-content">尚未安装游戏实例</h2>
+                <h2 className="text-[16px] font-semibold text-foreground">尚未安装游戏实例</h2>
               </section>
             )}
 
@@ -265,19 +270,19 @@ export function InstancesPage(): React.JSX.Element {
                     size={15}
                     className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary-warm"
                   />
-                  <input
+                  <Input
                     type="text"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
                     placeholder="筛选实例"
                     aria-label="筛选实例"
-                    className="input input-bordered w-full h-9 pl-9 pr-4 rounded-full bg-base-100/70 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+                    className="pl-9"
                   />
                 </div>
               ) : null}
 
               {instances.error ? (
-                <p role="alert" className="mb-2 text-[13px] text-error">
+                <p role="alert" className="mb-2 text-[13px] text-destructive">
                   {instances.error}
                 </p>
               ) : null}
@@ -301,11 +306,11 @@ export function InstancesPage(): React.JSX.Element {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[14px] font-semibold truncate text-base-content">
+                          <span className="text-[14px] font-semibold truncate text-foreground">
                             {instance.name}
                           </span>
                           <span
-                            className={`tooltip h-2 w-2 shrink-0 rounded-full ${
+                            className={`tip h-2 w-2 shrink-0 rounded-full ${
                               instance.playable ? 'bg-success' : 'bg-warning'
                             }`}
                             data-tip={instance.playable ? '可启动' : '需修复'}
@@ -356,61 +361,72 @@ export function InstancesPage(): React.JSX.Element {
                   <div className="flex items-center gap-2 shrink-0">
                     {confirmDeleteId === selectedInstance.id ? (
                       <>
-                        <span className="text-[13px] text-error">将永久删除存档与模组，确认？</span>
-                        <button
+                        <span className="text-[13px] text-destructive">
+                          将永久删除存档与模组，确认？
+                        </span>
+                        <Button
+                          variant="destructive"
+                          size="sm"
                           type="button"
                           disabled={action.pending}
                           onClick={() => handleDeleteInstance(selectedInstance)}
-                          className="btn btn-error btn-sm h-9 rounded-full px-3.5 text-[13px] font-medium"
+                          className="h-9 rounded-full px-3.5 text-[13px] font-medium"
                         >
                           确认删除
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium"
+                          className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium"
                         >
                           取消
-                        </button>
+                        </Button>
                       </>
                     ) : (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={action.pending || isRunning}
                         onClick={() => setConfirmDeleteId(selectedInstance.id)}
-                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+                        className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
                       >
                         <StaticLucideIcon icon={Trash2} size={14} />
                         <span>删除</span>
-                      </button>
+                      </Button>
                     )}
                     {activeInstance?.id !== selectedInstance.id ? (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={action.pending}
                         onClick={() => void selectActiveInstance(selectedInstance.id)}
-                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+                        className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
                       >
                         <StaticLucideIcon icon={Check} size={14} />
                         <span>设为默认</span>
-                      </button>
+                      </Button>
                     ) : null}
-                    <button
+                    <Button
+                      size="sm"
                       type="button"
                       disabled={action.pending || !selectedInstance.playable || isRunning}
                       onClick={() => handleLaunchInstance(selectedInstance)}
-                      className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
+                      className="h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                     >
                       <StaticLucideIcon icon={Play} size={14} />
                       <span>{isRunning ? '游戏运行中' : '启动该实例'}</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
                 {!selectedInstance.playable ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-[11px] bg-warning/15 px-4 py-3 text-[13px] text-base-content"
+                    className="flex items-start gap-2.5 rounded-[11px] bg-warning/15 px-4 py-3 text-[13px] text-foreground"
                   >
                     <StaticLucideIcon
                       icon={AlertTriangle}

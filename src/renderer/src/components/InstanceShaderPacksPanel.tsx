@@ -4,9 +4,9 @@ import type { InstanceSummary, ShaderPackInfo } from '../../../shared/dto'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import { describeShaderPackImport, useInstanceShaderPacks } from '../features/useInstanceContent'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
 
-const ACTION_BUTTON =
-  'btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5'
+const ACTION_BUTTON = 'surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5'
 
 export function InstanceShaderPacksPanel({
   instance,
@@ -52,7 +52,9 @@ export function InstanceShaderPacksPanel({
           <span className="text-[12px] tabular-nums text-secondary-warm">{items.length}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={mutationsDisabled}
             onClick={handleImport}
@@ -60,8 +62,10 @@ export function InstanceShaderPacksPanel({
           >
             <StaticLucideIcon icon={FolderUp} size={14} />
             <span>导入光影包</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             onClick={() => packs.reload()}
             disabled={packs.loading}
@@ -69,8 +73,10 @@ export function InstanceShaderPacksPanel({
           >
             <StaticLucideIcon icon={RefreshCw} size={14} />
             <span>刷新</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={action.pending}
             onClick={() =>
@@ -82,7 +88,7 @@ export function InstanceShaderPacksPanel({
           >
             <StaticLucideIcon icon={FolderOpen} size={14} />
             <span>打开文件夹</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -96,7 +102,7 @@ export function InstanceShaderPacksPanel({
       ) : null}
 
       {packs.error ? (
-        <p role="alert" className="text-[13px] text-error">
+        <p role="alert" className="text-[13px] text-destructive">
           {packs.error}
         </p>
       ) : null}
@@ -114,7 +120,7 @@ export function InstanceShaderPacksPanel({
               key={pack.fileName}
               className="flex items-center gap-3 rounded-[11px] bg-[var(--xauat-surface-tint)] px-3 py-2.5"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-base-200">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-muted">
                 <StaticLucideIcon icon={Sparkles} size={16} className="text-secondary-warm" />
               </span>
               <span className="min-w-0 flex-1">
@@ -126,25 +132,31 @@ export function InstanceShaderPacksPanel({
               <span className="flex shrink-0 items-center gap-1.5">
                 {confirmDelete === pack.fileName ? (
                   <>
-                    <button
+                    <Button
+                      variant="destructive"
+                      size="sm"
                       type="button"
                       disabled={action.pending}
                       onClick={() => handleDelete(pack)}
-                      className="btn btn-error btn-sm h-8 min-h-0 rounded-full px-3 text-[12px] font-medium"
+                      className="h-8 rounded-full px-3 text-[12px] font-medium"
                     >
                       确认删除
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       onClick={() => setConfirmDelete(null)}
-                      className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3 text-[12px] font-medium"
+                      className="surface-tint h-8 rounded-full px-3 text-[12px] font-medium"
                     >
                       取消
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       type="button"
                       disabled={action.pending}
                       onClick={() =>
@@ -158,20 +170,22 @@ export function InstanceShaderPacksPanel({
                       }
                       aria-label={`显示 ${pack.fileName}`}
                       title="在文件夹中显示"
-                      className="btn btn-ghost btn-sm btn-square h-8 w-8 min-h-0 rounded-full"
+                      className="h-8 w-8 rounded-full"
                     >
                       <StaticLucideIcon icon={FolderOpen} size={14} />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       type="button"
                       disabled={mutationsDisabled}
                       onClick={() => setConfirmDelete(pack.fileName)}
                       aria-label={`删除 ${pack.name}`}
                       title="删除光影包"
-                      className="btn btn-ghost btn-sm btn-square h-8 w-8 min-h-0 rounded-full text-secondary-warm hover:text-error"
+                      className="h-8 w-8 rounded-full text-secondary-warm hover:text-destructive"
                     >
                       <StaticLucideIcon icon={Trash2} size={14} />
-                    </button>
+                    </Button>
                   </>
                 )}
               </span>

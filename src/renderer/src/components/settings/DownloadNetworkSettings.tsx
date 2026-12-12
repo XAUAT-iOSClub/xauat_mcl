@@ -2,13 +2,20 @@ import { useState, type FormEvent } from 'react'
 import { Network, Trash2 } from 'lucide'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { StaticLucideIcon } from '../ui/AppIcon'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
 
-const INPUT_CLASS =
-  'input input-bordered h-9 rounded-[11px] bg-base-100/75 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none'
+const INPUT_CLASS = 'h-9 rounded-[11px] bg-background/75 text-[13px]'
 
 const LIMIT_FIELDS = [
   { key: 'concurrency', label: '并发下载数', hint: '1–16', min: 1, max: 16 },
-  { key: 'bandwidthKiB', label: '全局限速（KiB/s）', hint: '0 表示不限速', min: 0, max: 10_000_000 },
+  {
+    key: 'bandwidthKiB',
+    label: '全局限速（KiB/s）',
+    hint: '0 表示不限速',
+    min: 0,
+    max: 10_000_000
+  },
   { key: 'timeoutMs', label: '单请求超时（毫秒）', hint: '1000–600000', min: 1000, max: 600_000 },
   { key: 'retry', label: '失败重试次数', hint: '0–10', min: 0, max: 10 }
 ] as const
@@ -66,8 +73,7 @@ export function DownloadNetworkSettings(): React.JSX.Element {
   }
 
   const parsedPort = Number(proxyPort)
-  const credentialsPartial =
-    (proxyUsername.trim().length > 0) !== (proxyPassword.length > 0)
+  const credentialsPartial = proxyUsername.trim().length > 0 !== proxyPassword.length > 0
   const proxyValid =
     proxyMode === 'none' ||
     (proxyHost.trim().length > 0 &&
@@ -105,9 +111,7 @@ export function DownloadNetworkSettings(): React.JSX.Element {
           mode: 'http',
           host: proxyHost.trim(),
           port: parsedPort,
-          ...(useCredentials
-            ? { username: proxyUsername.trim(), password: proxyPassword }
-            : {})
+          ...(useCredentials ? { username: proxyUsername.trim(), password: proxyPassword } : {})
         }),
       () => {
         setProxyUsername('')
@@ -132,7 +136,7 @@ export function DownloadNetworkSettings(): React.JSX.Element {
             {LIMIT_FIELDS.map(({ key, label, hint, min, max }) => (
               <label key={key} className="space-y-1">
                 <span className="text-[13px] font-medium text-secondary-warm">{label}</span>
-                <input
+                <Input
                   type="number"
                   min={min}
                   max={max}
@@ -151,13 +155,14 @@ export function DownloadNetworkSettings(): React.JSX.Element {
             <span className="text-[13px] text-secondary-warm">
               {limitsValid ? '' : '请输入范围内的整数。'}
             </span>
-            <button
+            <Button
+              size="sm"
               type="submit"
               disabled={action.pending || !limitsValid || !download}
-              className="btn btn-primary btn-sm h-9 rounded-full px-5 text-[13px] font-medium"
+              className="h-9 rounded-full px-5 text-[13px] font-medium"
             >
               保存下载限额
-            </button>
+            </Button>
           </div>
         </form>
       </section>
@@ -184,22 +189,26 @@ export function DownloadNetworkSettings(): React.JSX.Element {
         <form onSubmit={handleSaveProxy} className="space-y-3">
           <div role="group" aria-label="代理模式" className="flex items-center gap-2">
             {(['none', 'http'] as const).map((mode) => (
-              <button
+              <Button
                 key={mode}
+                variant="ghost"
+                size="sm"
                 type="button"
                 aria-pressed={proxyMode === mode}
                 onClick={() => setProxyMode(mode)}
-                className={`btn btn-sm h-8 min-h-0 rounded-full px-4 text-[13px] font-medium ${
+                className={`h-8 rounded-full px-4 text-[13px] font-medium ${
                   proxyMode === mode
                     ? 'bg-[var(--xauat-pill-bg)] text-primary'
-                    : 'btn-ghost text-secondary-warm'
+                    : 'text-secondary-warm'
                 }`}
               >
                 {mode === 'none' ? '不使用代理' : 'HTTP 代理'}
-              </button>
+              </Button>
             ))}
             {proxyMode === 'http' ? (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 disabled={action.pending}
                 onClick={() =>
@@ -209,11 +218,11 @@ export function DownloadNetworkSettings(): React.JSX.Element {
                     () => settings.reload()
                   )
                 }
-                className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-3 text-[13px] gap-1 text-error"
+                className="h-8 rounded-full px-3 text-[13px] gap-1 text-destructive"
               >
                 <StaticLucideIcon icon={Trash2} size={13} />
                 <span>禁用代理</span>
-              </button>
+              </Button>
             ) : null}
           </div>
 
@@ -221,7 +230,7 @@ export function DownloadNetworkSettings(): React.JSX.Element {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="space-y-1 sm:col-span-2">
                 <span className="text-[13px] font-medium text-secondary-warm">代理地址</span>
-                <input
+                <Input
                   value={proxyHost}
                   onChange={(event) => setProxyHost(event.target.value)}
                   placeholder="proxy.example.com"
@@ -231,7 +240,7 @@ export function DownloadNetworkSettings(): React.JSX.Element {
               </label>
               <label className="space-y-1">
                 <span className="text-[13px] font-medium text-secondary-warm">端口</span>
-                <input
+                <Input
                   type="number"
                   min={1}
                   max={65535}
@@ -244,7 +253,7 @@ export function DownloadNetworkSettings(): React.JSX.Element {
               <div className="grid grid-cols-2 gap-3">
                 <label className="space-y-1">
                   <span className="text-[13px] font-medium text-secondary-warm">用户名</span>
-                  <input
+                  <Input
                     value={proxyUsername}
                     onChange={(event) => setProxyUsername(event.target.value)}
                     autoComplete="off"
@@ -254,7 +263,7 @@ export function DownloadNetworkSettings(): React.JSX.Element {
                 </label>
                 <label className="space-y-1">
                   <span className="text-[13px] font-medium text-secondary-warm">密码</span>
-                  <input
+                  <Input
                     type="password"
                     value={proxyPassword}
                     onChange={(event) => setProxyPassword(event.target.value)}
@@ -277,13 +286,14 @@ export function DownloadNetworkSettings(): React.JSX.Element {
           ) : null}
 
           <div className="flex items-center justify-end gap-2">
-            <button
+            <Button
+              size="sm"
               type="submit"
               disabled={action.pending || !proxyValid}
-              className="btn btn-primary btn-sm h-9 rounded-full px-5 text-[13px] font-medium"
+              className="h-9 rounded-full px-5 text-[13px] font-medium"
             >
               {proxyMode === 'none' ? '关闭代理' : '保存代理设置'}
-            </button>
+            </Button>
           </div>
         </form>
       </section>

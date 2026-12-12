@@ -10,9 +10,10 @@ import { useLauncherData } from '../contexts/LauncherDataContext'
 import { useUiPreferences } from '../contexts/UiPreferencesContext'
 import { useIpcQuery, type IpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
 
-const INPUT_CLASS =
-  'input input-bordered w-full h-10 rounded-full bg-base-100/80 px-4 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none'
+const INPUT_CLASS = 'w-full h-10 px-4 text-[13px] bg-background/80'
 
 function useProviders(): IpcQuery<AuthProviderStatus[]> {
   return useIpcQuery(() => window.api.accounts.listProviders())
@@ -50,38 +51,41 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
   useEffect(() => {
     if (!challenge || !polling || !active) return
     const reloadAccounts = accounts.reload
-    const timer = window.setInterval(() => {
-      if (pollBusy.current) return
-      pollBusy.current = true
-      void (async () => {
-        try {
-          const result = await window.api.accounts.pollDeviceLogin(challenge.operationId)
-          if (!result.ok) {
-            setPollError(result.error.message)
+    const timer = window.setInterval(
+      () => {
+        if (pollBusy.current) return
+        pollBusy.current = true
+        void (async () => {
+          try {
+            const result = await window.api.accounts.pollDeviceLogin(challenge.operationId)
+            if (!result.ok) {
+              setPollError(result.error.message)
+              setPolling(false)
+              return
+            }
+            const value = result.value
+            if (value.status === 'completed') {
+              setPolling(false)
+              setChallenge(null)
+              reloadAccounts()
+              refreshAll()
+              showToast('success', 'Microsoft 账号登录成功')
+            } else if (value.status === 'failed' || value.status === 'expired') {
+              setPolling(false)
+              setPollError(value.error?.message ?? '设备码登录未完成，请重新尝试')
+            } else if (value.status === 'cancelled') {
+              setPolling(false)
+              setChallenge(null)
+            }
+          } catch {
             setPolling(false)
-            return
+          } finally {
+            pollBusy.current = false
           }
-          const value = result.value
-          if (value.status === 'completed') {
-            setPolling(false)
-            setChallenge(null)
-            reloadAccounts()
-            refreshAll()
-            showToast('success', 'Microsoft 账号登录成功')
-          } else if (value.status === 'failed' || value.status === 'expired') {
-            setPolling(false)
-            setPollError(value.error?.message ?? '设备码登录未完成，请重新尝试')
-          } else if (value.status === 'cancelled') {
-            setPolling(false)
-            setChallenge(null)
-          }
-        } catch {
-          setPolling(false)
-        } finally {
-          pollBusy.current = false
-        }
-      })()
-    }, Math.max(1000, challenge.intervalMs))
+        })()
+      },
+      Math.max(1000, challenge.intervalMs)
+    )
     return () => window.clearInterval(timer)
   }, [challenge, polling, active, accounts.reload, refreshAll, showToast])
 
@@ -149,7 +153,7 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
     <div
       role="dialog"
       aria-label="账号与认证服务器管理"
-      className="glass-popover warm-scroll fixed bottom-[88px] left-1/2 z-40 max-h-[calc(100vh-136px)] w-[460px] max-w-[calc(100vw-48px)] -translate-x-1/2 overflow-y-auto p-3.5 text-base-content"
+      className="glass-popover warm-scroll fixed bottom-[88px] left-1/2 z-40 max-h-[calc(100vh-136px)] w-[460px] max-w-[calc(100vw-48px)] -translate-x-1/2 overflow-y-auto p-3.5 text-foreground"
     >
       <div className="flex items-center justify-between px-2 pb-2">
         <h2 className="text-[16px] font-semibold tracking-tight">账号与认证服务器</h2>
@@ -157,7 +161,7 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
           type="button"
           aria-label="关闭账号管理"
           onClick={closeOverlay}
-          className="surface-tint-hover flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-base-content"
+          className="surface-tint-hover flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-foreground"
         >
           <StaticLucideIcon icon={X} size={15} />
         </button>
@@ -171,8 +175,8 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
               key={provider.id}
               className={`rounded-full px-3 py-1 text-[13px] tabular-nums ${
                 provider.available
-                  ? 'bg-success/12 text-base-content'
-                  : 'bg-base-100/60 text-secondary-warm'
+                  ? 'bg-success/12 text-foreground'
+                  : 'bg-background/60 text-secondary-warm'
               }`}
             >
               {provider.label || PROVIDER_LABELS[provider.id] || provider.id}
@@ -197,22 +201,24 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
             {microsoft.reason?.message ?? '尚未配置 Microsoft 客户端 ID，正版登录暂不可用。'}
           </p>
         ) : challenge ? (
-          <div className="space-y-2 rounded-[11px] bg-base-100/60 px-3.5 py-3">
+          <div className="space-y-2 rounded-[11px] bg-background/60 px-3.5 py-3">
             <p className="text-[13px] text-secondary-warm">
               在浏览器打开以下地址，输入设备码完成登录（{challenge.message}）。
             </p>
             <div className="flex items-center gap-2">
-              <code className="select-text rounded-lg bg-base-100/85 px-3 py-1.5 text-[18px] font-semibold tracking-[0.15em] tabular-nums">
+              <code className="select-text rounded-lg bg-background/85 px-3 py-1.5 text-[18px] font-semibold tracking-[0.15em] tabular-nums">
                 {challenge.userCode}
               </code>
-              <button
+              <Button
+                variant="ghost"
+                size="xs"
                 type="button"
                 onClick={() => void handleCopyCode(challenge.userCode)}
-                className="btn btn-xs btn-ghost surface-tint h-7 rounded-full px-2.5 text-[13px] gap-1"
+                className="surface-tint h-7 rounded-full px-2.5 text-[13px] gap-1"
               >
                 <StaticLucideIcon icon={copiedCode ? Check : Copy} size={13} />
                 <span>{copiedCode ? '已复制' : '复制'}</span>
-              </button>
+              </Button>
             </div>
             <button
               type="button"
@@ -225,27 +231,30 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
               <span className="text-[13px] text-secondary-warm tabular-nums">
                 {polling ? '等待授权…' : '已停止等待'}
               </span>
-              <button
+              <Button
+                variant="ghost"
+                size="xs"
                 type="button"
                 onClick={() => void handleCancelDeviceLogin()}
-                className="btn btn-xs btn-ghost surface-tint h-7 rounded-full px-3 text-[13px]"
+                className="surface-tint h-7 rounded-full px-3 text-[13px]"
               >
                 取消登录
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
           <div className="space-y-1.5">
-            <button
+            <Button
+              size="sm"
               type="button"
               disabled={action.pending}
               onClick={() => void handleBeginDeviceLogin()}
-              className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium"
+              className="h-9 rounded-full px-4 text-[13px] font-medium"
             >
               开始设备码登录
-            </button>
+            </Button>
             {pollError ? (
-              <p role="alert" className="text-[13px] text-error">
+              <p role="alert" className="text-[13px] text-destructive">
                 {pollError}
               </p>
             ) : null}
@@ -257,15 +266,17 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
       <section className="mt-3 border-t divider-warm px-1 pt-3">
         <div className="flex items-center justify-between px-1 pb-2">
           <h3 className="text-[14px] font-semibold">已保存账号</h3>
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
             type="button"
             disabled={action.pending}
             onClick={() => accounts.reload()}
-            className="btn btn-xs btn-ghost surface-tint h-7 rounded-full px-2.5 text-[13px] gap-1"
+            className="surface-tint h-7 rounded-full px-2.5 text-[13px] gap-1"
           >
             <StaticLucideIcon icon={RefreshCw} size={13} />
             <span>刷新</span>
-          </button>
+          </Button>
         </div>
         {(accounts.value ?? []).length === 0 ? (
           <p className="px-1 pb-1 text-[13px] text-secondary-warm">
@@ -323,7 +334,7 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
                       }
                     )
                   }
-                  className="tooltip tooltip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-error"
+                  className="tip tip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-destructive"
                 >
                   <StaticLucideIcon icon={Trash2} size={14} />
                 </button>
@@ -371,7 +382,7 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
                       }
                     )
                   }
-                  className="tooltip tooltip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-error"
+                  className="tip tip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-destructive"
                 >
                   <StaticLucideIcon icon={Trash2} size={14} />
                 </button>
@@ -380,7 +391,7 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
           ))}
         </ul>
         <form onSubmit={(event) => void handleAddIssuer(event)} className="mt-2 flex gap-2 px-1">
-          <input
+          <Input
             type="url"
             value={issuerUrl}
             onChange={(event) => setIssuerUrl(event.target.value)}
@@ -389,14 +400,16 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
             disabled={action.pending}
             className={`${INPUT_CLASS} flex-1`}
           />
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="submit"
             disabled={action.pending || issuerUrl.trim().length === 0}
-            className="btn btn-sm btn-ghost surface-tint h-10 shrink-0 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+            className="surface-tint h-10 shrink-0 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={Plus} size={14} />
             <span>添加</span>
-          </button>
+          </Button>
         </form>
         <p className="px-1 pt-1.5 text-[12px] text-secondary-warm">
           仅支持 HTTPS 认证服务器；添加后会校验其元数据与签名地址。

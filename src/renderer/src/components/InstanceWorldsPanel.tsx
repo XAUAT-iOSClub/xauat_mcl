@@ -5,6 +5,8 @@ import { useLauncherData } from '../contexts/LauncherDataContext'
 import { formatBytes, formatDateTime } from '../features/format'
 import { useIpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Checkbox } from './ui/checkbox'
 
 interface InstanceWorldsPanelProps {
   instance: InstanceSummary
@@ -18,9 +20,10 @@ export function InstanceWorldsPanel({
   disabled
 }: InstanceWorldsPanelProps): React.JSX.Element {
   const { action, execute, showToast } = useLauncherData()
-  const loadWorlds = useCallback(() => window.api.instanceContent.listWorlds(instance.id), [
-    instance.id
-  ])
+  const loadWorlds = useCallback(
+    () => window.api.instanceContent.listWorlds(instance.id),
+    [instance.id]
+  )
   const loadBackups = useCallback(
     () => window.api.instanceContent.listWorldBackups(instance.id),
     [instance.id]
@@ -89,7 +92,7 @@ export function InstanceWorldsPanel({
       <section className="space-y-2.5">
         <h3 className="text-[15px] font-semibold">存档列表</h3>
         {worlds.error ? (
-          <p role="alert" className="text-[13px] text-error">
+          <p role="alert" className="text-[13px] text-destructive">
             {worlds.error}
           </p>
         ) : null}
@@ -102,7 +105,7 @@ export function InstanceWorldsPanel({
             {(worlds.value ?? []).map((world) => (
               <li
                 key={world.id}
-                className="rounded-[11px] bg-base-100/55 px-3.5 py-2.5 text-[13px]"
+                className="rounded-[11px] bg-background/55 px-3.5 py-2.5 text-[13px]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -121,55 +124,61 @@ export function InstanceWorldsPanel({
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={busy}
                       onClick={() => handleBackup(world.id)}
-                      className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3 text-[13px] gap-1"
+                      className="surface-tint h-8 rounded-full px-3 text-[13px] gap-1"
                     >
                       <StaticLucideIcon icon={Archive} size={13} />
                       <span>备份</span>
-                    </button>
+                    </Button>
                     {deleteTarget === world.id ? (
                       <>
                         <label className="flex items-center gap-1 text-[13px]">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={backupBeforeDelete}
-                            onChange={(event) => setBackupBeforeDelete(event.target.checked)}
-                            className="checkbox checkbox-xs"
+                            onCheckedChange={(checked) => setBackupBeforeDelete(checked === true)}
                           />
                           <span>先备份</span>
                         </label>
-                        <button
+                        <Button
+                          variant="destructive"
+                          size="sm"
                           type="button"
                           disabled={busy}
                           onClick={() => handleDelete(world.id)}
-                          className="btn btn-error btn-sm h-8 min-h-0 rounded-full px-3 text-[13px]"
+                          className="h-8 rounded-full px-3 text-[13px]"
                         >
                           确认删除「{world.name}」
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           type="button"
                           onClick={() => setDeleteTarget(null)}
-                          className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-2 text-[13px]"
+                          className="h-8 rounded-full px-2 text-[13px]"
                         >
                           取消
-                        </button>
+                        </Button>
                       </>
                     ) : (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={busy}
                         onClick={() => {
                           setDeleteTarget(world.id)
                           setBackupBeforeDelete(true)
                         }}
-                        className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3 text-[13px] gap-1 text-error"
+                        className="surface-tint h-8 rounded-full px-3 text-[13px] gap-1 text-destructive"
                       >
                         <StaticLucideIcon icon={Trash2} size={13} />
                         <span>删除</span>
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -182,14 +191,16 @@ export function InstanceWorldsPanel({
       <section className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[15px] font-semibold">存档备份</h3>
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
             type="button"
             disabled={busy}
             onClick={() => backups.reload()}
-            className="btn btn-xs btn-ghost surface-tint h-7 rounded-full px-3 text-[13px]"
+            className="surface-tint h-7 rounded-full px-3 text-[13px]"
           >
             刷新
-          </button>
+          </Button>
         </div>
         {(backups.value ?? []).length === 0 ? (
           <p className="text-[13px] text-secondary-warm">暂无存档备份。</p>
@@ -199,7 +210,7 @@ export function InstanceWorldsPanel({
               {(backups.value ?? []).map((backup) => (
                 <li
                   key={backup.fileName}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] bg-base-100/55 px-3.5 py-2 text-[13px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] bg-background/55 px-3.5 py-2 text-[13px]"
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{backup.fileName}</span>
@@ -207,19 +218,19 @@ export function InstanceWorldsPanel({
                       {formatDateTime(backup.createdAt)} · {formatBytes(backup.sizeBytes)}
                     </span>
                   </span>
-                  <button
+                  <Button
+                    variant={restoreFile === backup.fileName ? 'default' : 'ghost'}
+                    size="sm"
                     type="button"
                     disabled={busy}
                     onClick={() => setRestoreFile(backup.fileName)}
                     aria-pressed={restoreFile === backup.fileName}
-                    className={`btn btn-sm h-8 min-h-0 rounded-full px-3.5 text-[13px] ${
-                      restoreFile === backup.fileName
-                        ? 'btn-primary'
-                        : 'btn-ghost surface-tint'
+                    className={`h-8 rounded-full px-3.5 text-[13px] ${
+                      restoreFile === backup.fileName ? '' : 'surface-tint'
                     }`}
                   >
                     选择恢复
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -228,15 +239,16 @@ export function InstanceWorldsPanel({
                 <span className="text-secondary-warm">
                   恢复将解压到 saves，同名世界存在时会被拒绝。
                 </span>
-                <button
+                <Button
+                  size="sm"
                   type="button"
                   disabled={busy}
                   onClick={handleRestore}
-                  className="btn btn-primary btn-sm h-8 min-h-0 rounded-full px-3.5 text-[13px] gap-1"
+                  className="h-8 rounded-full px-3.5 text-[13px] gap-1"
                 >
                   <StaticLucideIcon icon={RotateCcw} size={13} />
                   <span>恢复该备份</span>
-                </button>
+                </Button>
               </div>
             ) : null}
           </div>

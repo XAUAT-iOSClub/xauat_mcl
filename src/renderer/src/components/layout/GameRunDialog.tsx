@@ -3,6 +3,7 @@ import type { GameRunState } from '../../../../shared/dto'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
 import { StaticLucideIcon } from '../ui/AppIcon'
+import { Button } from '../ui/button'
 
 const RUN_STATE_LABELS: Record<GameRunState, string> = {
   starting: '正在启动',
@@ -42,11 +43,11 @@ export function GameRunDialog(): React.JSX.Element | null {
         role="dialog"
         aria-modal="true"
         aria-label="游戏运行状态与日志"
-        className="glass-popover w-full max-w-[680px] max-h-[82vh] flex flex-col p-5 text-base-content"
+        className="glass-popover w-full max-w-[680px] max-h-[82vh] flex flex-col p-5 text-foreground"
       >
         <div className="flex items-start justify-between gap-3 pb-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface-tint text-accent">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface-tint text-brand">
               <StaticLucideIcon icon={Gamepad2} size={18} />
             </div>
             <div className="min-w-0">
@@ -70,7 +71,7 @@ export function GameRunDialog(): React.JSX.Element | null {
             type="button"
             onClick={closeOverlay}
             aria-label="关闭日志弹窗"
-            className="rounded-full p-1.5 text-secondary-warm hover:text-base-content surface-tint-hover cursor-pointer"
+            className="rounded-full p-1.5 text-secondary-warm hover:text-foreground surface-tint-hover cursor-pointer"
           >
             <StaticLucideIcon icon={X} size={16} />
           </button>
@@ -79,15 +80,15 @@ export function GameRunDialog(): React.JSX.Element | null {
         {run?.error ? (
           <div
             role="alert"
-            className="mt-3 rounded-[11px] bg-error/12 px-3.5 py-2.5 text-[13px] text-error"
+            className="mt-3 rounded-[11px] bg-destructive/12 px-3.5 py-2.5 text-[13px] text-destructive"
           >
             {run.error.message}
           </div>
         ) : null}
 
-        <div className="mt-3 flex-1 min-h-[200px] overflow-auto warm-scroll rounded-[11px] bg-base-200/75 p-3.5">
+        <div className="mt-3 flex-1 min-h-[200px] overflow-auto warm-scroll rounded-[11px] bg-muted/75 p-3.5">
           {run?.lastOutput && run.lastOutput.length > 0 ? (
-            <pre className="m-0 whitespace-pre-wrap break-all font-mono text-[12px] leading-relaxed text-base-content">
+            <pre className="m-0 whitespace-pre-wrap break-all font-mono text-[12px] leading-relaxed text-foreground">
               {run.lastOutput.join('\n')}
             </pre>
           ) : (
@@ -96,22 +97,25 @@ export function GameRunDialog(): React.JSX.Element | null {
         </div>
 
         <div className="mt-4 flex items-center justify-end gap-2">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={action.pending}
             onClick={() => void handleExportDiagnostics()}
-            className="btn btn-sm btn-ghost surface-tint rounded-full px-3.5 gap-1.5 text-[13px]"
+            className="surface-tint rounded-full px-3.5 gap-1.5 text-[13px]"
           >
             <StaticLucideIcon icon={Download} size={14} />
             <span>导出诊断包</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             type="button"
             onClick={closeOverlay}
-            className="btn btn-sm btn-primary rounded-full px-5 text-[13px]"
+            className="rounded-full px-5 text-[13px]"
           >
             关闭
-          </button>
+          </Button>
         </div>
       </div>
     </div>

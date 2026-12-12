@@ -11,6 +11,9 @@ import {
 import { useIpcAction } from '../features/useIpcAction'
 import { errorMessage } from '../features/result'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Switch } from './ui/switch'
 
 interface InstanceCreateFormProps {
   disabled?: boolean
@@ -183,10 +186,7 @@ function InstanceCreateForm({
   }
 
   const fieldBaseClass =
-    'w-full h-11 min-h-0 rounded-[11px] bg-base-100/80 text-[14px] text-base-content border-[var(--xauat-border-subtle)] focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-[border-color,box-shadow,background-color] duration-150 disabled:opacity-55 disabled:cursor-not-allowed'
-
-  const secondaryButtonClass =
-    'btn btn-sm min-h-0 rounded-[11px] border border-[var(--xauat-border-subtle)] bg-base-100/80 hover:bg-base-100 hover:border-[var(--xauat-pill-border)] text-[14px] font-normal text-base-content shadow-none transition-[background-color,border-color,transform] duration-150 disabled:opacity-45'
+    'w-full h-11 rounded-[11px] bg-background/80 text-[14px] text-foreground border-[var(--xauat-border-subtle)] focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-[border-color,box-shadow,background-color] duration-150 disabled:opacity-55 disabled:cursor-not-allowed'
 
   const showGameSearch = Boolean(games && games.length > 8)
 
@@ -195,7 +195,7 @@ function InstanceCreateForm({
       {action.error ? (
         <p
           role="alert"
-          className="rounded-[11px] border border-error/20 bg-error/10 px-4 py-3 text-[14px] leading-[1.43] text-error"
+          className="rounded-[11px] border border-destructive/20 bg-destructive/10 px-4 py-3 text-[14px] leading-[1.43] text-destructive"
         >
           错误：{action.error}
         </p>
@@ -205,31 +205,31 @@ function InstanceCreateForm({
         {/* Step 1: Minecraft Version */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-[16px] font-semibold tracking-tight text-base-content">
+            <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
               选择 Minecraft 版本
             </h2>
             <div className="flex items-center gap-3 shrink-0">
               {games ? (
-                <label className="inline-flex items-center gap-2.5 text-[14px] text-base-content cursor-pointer select-none">
-                  <input
-                    type="checkbox"
+                <label className="inline-flex items-center gap-2.5 text-[14px] text-foreground cursor-pointer select-none">
+                  <Switch
                     checked={onlyReleases}
                     disabled={action.pending || disabled}
-                    onChange={(event) => toggleOnlyReleases(event.target.checked)}
-                    className="toggle toggle-sm toggle-primary"
+                    onCheckedChange={(checked) => toggleOnlyReleases(checked === true)}
                   />
                   <span>仅正式版</span>
                 </label>
               ) : null}
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 type="button"
                 disabled={action.pending || disabled}
                 onClick={() => void loadGames()}
-                className={`${secondaryButtonClass} h-9 px-3.5 gap-1.5`}
+                className="h-9 rounded-[11px] px-3.5 text-[14px] font-normal gap-1.5"
               >
                 <StaticLucideIcon icon={RefreshCw} size={14} className="text-secondary-warm" />
                 加载游戏版本
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -245,14 +245,14 @@ function InstanceCreateForm({
                     size={15}
                     className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-secondary-warm"
                   />
-                  <input
+                  <Input
                     type="text"
                     value={gameSearch}
                     disabled={action.pending || disabled}
                     onChange={(event) => setGameSearch(event.target.value)}
                     placeholder="搜索版本号，如 1.21.5"
                     aria-label="搜索游戏版本"
-                    className="input input-bordered w-full h-11 min-h-0 pl-10 pr-4 rounded-full bg-base-100/80 text-[14px] text-base-content border-[var(--xauat-border-subtle)] focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-[border-color,box-shadow,background-color] duration-150 disabled:opacity-55 disabled:cursor-not-allowed"
+                    className="h-11 pl-10 text-[14px]"
                   />
                 </div>
               </label>
@@ -269,7 +269,7 @@ function InstanceCreateForm({
                   setMinecraftVersion(event.target.value)
                   resetLoaderSelection()
                 }}
-                className={`select select-bordered ${fieldBaseClass} tabular-nums`}
+                className={`${fieldBaseClass} px-4 tabular-nums cursor-pointer`}
               >
                 {visibleGames.length === 0 ? <option value="">暂无版本</option> : null}
                 {visibleGames.map((game) => (
@@ -284,7 +284,7 @@ function InstanceCreateForm({
 
         {/* Step 2: Loader & Version */}
         <section className="space-y-4">
-          <h2 className="text-[16px] font-semibold tracking-tight text-base-content">
+          <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
             选择加载器与版本
           </h2>
 
@@ -300,7 +300,7 @@ function InstanceCreateForm({
                   setLoader(event.target.value as LoaderType)
                   resetLoaderSelection()
                 }}
-                className={`select select-bordered ${fieldBaseClass}`}
+                className={`${fieldBaseClass} px-4 cursor-pointer`}
               >
                 {LOADER_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -310,14 +310,15 @@ function InstanceCreateForm({
               </select>
             </label>
 
-            <button
+            <Button
+              variant="outline"
               type="button"
               disabled={action.pending || disabled || minecraftVersion.length === 0}
               onClick={() => void loadLoaders()}
-              className={`${secondaryButtonClass} h-11 px-4`}
+              className="h-11 rounded-[11px] px-4 text-[14px] font-normal"
             >
               查询加载器版本
-            </button>
+            </Button>
           </div>
 
           <label className="block space-y-1.5">
@@ -328,7 +329,7 @@ function InstanceCreateForm({
               value={loaderVersion}
               disabled={!catalog || action.pending || disabled}
               onChange={(event) => setLoaderVersion(event.target.value)}
-              className={`select select-bordered ${fieldBaseClass} tabular-nums`}
+              className={`${fieldBaseClass} px-4 tabular-nums cursor-pointer`}
             >
               {!catalog || catalog.versions.length === 0 ? (
                 <option value="">暂无版本</option>
@@ -342,13 +343,13 @@ function InstanceCreateForm({
             </select>
           </label>
           {loaderError ? (
-            <p className="text-[13px] leading-[1.43] text-error">{loaderError}</p>
+            <p className="text-[13px] leading-[1.43] text-destructive">{loaderError}</p>
           ) : null}
         </section>
 
         {/* Step 3: Name & Java Policy */}
         <section className="space-y-4">
-          <h2 className="text-[16px] font-semibold tracking-tight text-base-content">
+          <h2 className="text-[16px] font-semibold tracking-tight text-foreground">
             实例名称与 Java 策略
           </h2>
 
@@ -357,13 +358,13 @@ function InstanceCreateForm({
               <span className="block text-[13px] font-semibold leading-[1.29] text-secondary-warm">
                 实例名称
               </span>
-              <input
+              <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 maxLength={120}
                 placeholder="可选，留空自动命名"
                 disabled={action.pending || disabled}
-                className={`input input-bordered ${fieldBaseClass}`}
+                className={fieldBaseClass}
               />
             </label>
 
@@ -377,7 +378,7 @@ function InstanceCreateForm({
                 onChange={(event) =>
                   setJavaMode(event.target.value as CreateInstanceInput['java']['mode'])
                 }
-                className={`select select-bordered ${fieldBaseClass}`}
+                className={`${fieldBaseClass} px-4 cursor-pointer`}
               >
                 <option value="auto">自动</option>
                 <option value="manual">手动路径</option>
@@ -391,12 +392,12 @@ function InstanceCreateForm({
               <span className="block text-[13px] font-semibold leading-[1.29] text-secondary-warm">
                 Java 路径
               </span>
-              <input
+              <Input
                 value={manualPath}
                 onChange={(event) => setManualPath(event.target.value)}
                 placeholder="/path/to/java"
                 disabled={action.pending || disabled}
-                className={`input input-bordered ${fieldBaseClass}`}
+                className={fieldBaseClass}
               />
             </label>
           ) : null}
@@ -406,12 +407,12 @@ function InstanceCreateForm({
               <span className="block text-[13px] font-semibold leading-[1.29] text-secondary-warm">
                 运行时 ID
               </span>
-              <input
+              <Input
                 value={managedRuntimeId}
                 onChange={(event) => setManagedRuntimeId(event.target.value)}
                 placeholder="例如 temurin-17-arm64"
                 disabled={action.pending || disabled}
-                className={`input input-bordered ${fieldBaseClass}`}
+                className={fieldBaseClass}
               />
             </label>
           ) : null}
@@ -419,7 +420,7 @@ function InstanceCreateForm({
 
         <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
           <div className="text-[13px] text-secondary-warm min-h-[20px] tabular-nums">{status}</div>
-          <button
+          <Button
             type="submit"
             disabled={
               submitting ||
@@ -428,11 +429,11 @@ function InstanceCreateForm({
               minecraftVersion.length === 0 ||
               loaderVersion.length === 0
             }
-            className="btn btn-primary h-11 min-h-0 rounded-full border-0 px-6 text-[14px] font-semibold gap-1.5 shadow-none"
+            className="h-11 rounded-full px-6 text-[14px] font-semibold gap-1.5"
           >
             <StaticLucideIcon icon={Plus} size={16} />
             <span>创建实例</span>
-          </button>
+          </Button>
         </div>
       </form>
     </div>

@@ -4,6 +4,7 @@ import { StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import { useUiPreferences } from '../contexts/UiPreferencesContext'
+import { Button } from '../components/ui/button'
 
 export function CreateInstancePage(): React.JSX.Element {
   const { setInstancesView } = useUiPreferences()
@@ -13,15 +14,17 @@ export function CreateInstancePage(): React.JSX.Element {
     <GlassSheet variant="stage" className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             onClick={() => setInstancesView('list')}
             aria-label="返回版本与整合包"
-            className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+            className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={ArrowLeft} size={15} />
             <span>返回</span>
-          </button>
+          </Button>
           <h1 className="text-[20px] font-semibold tracking-[-0.02em] truncate">新建 MC 版本</h1>
         </div>
       </div>

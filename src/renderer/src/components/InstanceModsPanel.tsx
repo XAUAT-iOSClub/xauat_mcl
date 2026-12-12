@@ -4,6 +4,9 @@ import type { InstalledModInfo, InstalledModLoaderKind, InstanceSummary } from '
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import { describeContentImport, useInstanceMods } from '../features/useInstanceContent'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Switch } from './ui/switch'
 
 const LOADER_KIND_LABELS: Record<InstalledModLoaderKind, string> = {
   fabric: 'Fabric',
@@ -14,8 +17,7 @@ const LOADER_KIND_LABELS: Record<InstalledModLoaderKind, string> = {
   unknown: '未知'
 }
 
-const ACTION_BUTTON =
-  'btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5'
+const ACTION_BUTTON = 'surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5'
 
 export function InstanceModsPanel({
   instance,
@@ -56,8 +58,7 @@ export function InstanceModsPanel({
     })()
   }
 
-  const handleToggle = (mod: InstalledModInfo): void => {
-    const nextEnabled = !mod.enabled
+  const handleToggle = (mod: InstalledModInfo, nextEnabled: boolean): void => {
     void execute(
       nextEnabled ? `已启用 ${mod.name}` : `已禁用 ${mod.name}`,
       () => window.api.instances.setModEnabled(instance.id, mod.fileName, nextEnabled),
@@ -94,7 +95,9 @@ export function InstanceModsPanel({
           <span className="text-[12px] tabular-nums text-secondary-warm">{items.length}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={mutationsDisabled}
             onClick={handleImport}
@@ -102,8 +105,10 @@ export function InstanceModsPanel({
           >
             <StaticLucideIcon icon={FolderUp} size={14} />
             <span>导入模组</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             onClick={() => mods.reload()}
             disabled={mods.loading}
@@ -111,8 +116,10 @@ export function InstanceModsPanel({
           >
             <StaticLucideIcon icon={RefreshCw} size={14} />
             <span>刷新</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={action.pending}
             onClick={() =>
@@ -122,7 +129,7 @@ export function InstanceModsPanel({
           >
             <StaticLucideIcon icon={FolderOpen} size={14} />
             <span>打开文件夹</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -142,19 +149,19 @@ export function InstanceModsPanel({
             size={14}
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary-warm"
           />
-          <input
+          <Input
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="筛选模组"
             aria-label="筛选模组"
-            className="input input-bordered w-full h-9 pl-9 pr-4 rounded-full bg-base-100/70 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+            className="pl-9"
           />
         </div>
       ) : null}
 
       {mods.error ? (
-        <p role="alert" className="text-[13px] text-error">
+        <p role="alert" className="text-[13px] text-destructive">
           {mods.error}
         </p>
       ) : null}
@@ -172,7 +179,7 @@ export function InstanceModsPanel({
               key={mod.fileName}
               className="flex items-center gap-3 rounded-[11px] bg-[var(--xauat-surface-tint)] px-3 py-2.5"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[9px] bg-base-200">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[9px] bg-muted">
                 {mod.iconDataUrl ? (
                   <img src={mod.iconDataUrl} alt="" className="h-full w-full object-cover" />
                 ) : (
@@ -188,7 +195,7 @@ export function InstanceModsPanel({
                   >
                     {mod.name}
                   </span>
-                  <span className="shrink-0 rounded-full bg-base-100/70 px-2 py-0.5 text-[11px] text-secondary-warm">
+                  <span className="shrink-0 rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-secondary-warm">
                     {LOADER_KIND_LABELS[mod.loaderKind]}
                   </span>
                   {mod.version ? (
@@ -204,62 +211,58 @@ export function InstanceModsPanel({
               <span className="flex shrink-0 items-center gap-1.5">
                 {confirmDelete === mod.fileName ? (
                   <>
-                    <button
+                    <Button
+                      variant="destructive"
+                      size="sm"
                       type="button"
                       disabled={action.pending}
                       onClick={() => handleDelete(mod)}
-                      className="btn btn-error btn-sm h-8 min-h-0 rounded-full px-3 text-[12px] font-medium"
+                      className="h-8 rounded-full px-3 text-[12px] font-medium"
                     >
                       确认删除
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       onClick={() => setConfirmDelete(null)}
-                      className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3 text-[12px] font-medium"
+                      className="surface-tint h-8 rounded-full px-3 text-[12px] font-medium"
                     >
                       取消
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={mod.enabled}
-                      aria-label={`${mod.enabled ? '禁用' : '启用'} ${mod.name}`}
+                    <Switch
+                      checked={mod.enabled}
                       disabled={mutationsDisabled}
-                      onClick={() => handleToggle(mod)}
-                      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-                        mod.enabled ? 'bg-primary' : 'bg-base-content/20'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[left] ${
-                          mod.enabled ? 'left-[18px]' : 'left-0.5'
-                        }`}
-                      />
-                    </button>
-                    <button
+                      onCheckedChange={(next) => handleToggle(mod, next === true)}
+                      aria-label={`${mod.enabled ? '禁用' : '启用'} ${mod.name}`}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       type="button"
                       disabled={action.pending}
                       onClick={() => handleReveal(mod)}
                       aria-label={`显示 ${mod.fileName}`}
                       title="在文件夹中显示"
-                      className="btn btn-ghost btn-sm btn-square h-8 w-8 min-h-0 rounded-full"
+                      className="h-8 w-8 rounded-full"
                     >
                       <StaticLucideIcon icon={FolderOpen} size={14} />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       type="button"
                       disabled={mutationsDisabled}
                       onClick={() => setConfirmDelete(mod.fileName)}
                       aria-label={`删除 ${mod.name}`}
                       title="删除模组"
-                      className="btn btn-ghost btn-sm btn-square h-8 w-8 min-h-0 rounded-full text-secondary-warm hover:text-error"
+                      className="h-8 w-8 rounded-full text-secondary-warm hover:text-destructive"
                     >
                       <StaticLucideIcon icon={Trash2} size={14} />
-                    </button>
+                    </Button>
                   </>
                 )}
               </span>

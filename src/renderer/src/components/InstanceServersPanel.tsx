@@ -5,9 +5,10 @@ import type { InstanceSummary } from '../../../shared/dto'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import { useIpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
 
-const INPUT_CLASS =
-  'input input-bordered h-8 rounded-lg bg-base-100/75 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none'
+const INPUT_CLASS = 'h-8 rounded-lg bg-background/75 text-[13px]'
 
 interface InstanceServersPanelProps {
   instance: InstanceSummary
@@ -19,9 +20,10 @@ export function InstanceServersPanel({
   disabled
 }: InstanceServersPanelProps): React.JSX.Element {
   const { action, execute } = useLauncherData()
-  const loadServers = useCallback(() => window.api.instanceContent.listServers(instance.id), [
-    instance.id
-  ])
+  const loadServers = useCallback(
+    () => window.api.instanceContent.listServers(instance.id),
+    [instance.id]
+  )
   const servers = useIpcQuery(loadServers)
   const [newName, setNewName] = useState('')
   const [newIp, setNewIp] = useState('')
@@ -91,7 +93,7 @@ export function InstanceServersPanel({
       <h3 className="text-[15px] font-semibold">服务器列表</h3>
 
       {servers.error ? (
-        <p role="alert" className="text-[13px] text-error">
+        <p role="alert" className="text-[13px] text-destructive">
           {servers.error}
         </p>
       ) : null}
@@ -107,39 +109,40 @@ export function InstanceServersPanel({
             return (
               <li
                 key={`${server.index}:${server.ip}`}
-                className="rounded-[11px] bg-base-100/55 px-3.5 py-2.5 text-[13px]"
+                className="rounded-[11px] bg-background/55 px-3.5 py-2.5 text-[13px]"
               >
                 {editing?.index === server.index ? (
                   <form onSubmit={handleUpdate} className="flex flex-wrap items-center gap-2">
-                    <input
+                    <Input
                       value={editing.name}
-                      onChange={(event) =>
-                        setEditing({ ...editing, name: event.target.value })
-                      }
+                      onChange={(event) => setEditing({ ...editing, name: event.target.value })}
                       aria-label="服务器名称"
                       className={`${INPUT_CLASS} w-40`}
                     />
-                    <input
+                    <Input
                       value={editing.ip}
                       onChange={(event) => setEditing({ ...editing, ip: event.target.value })}
                       aria-label="服务器地址"
                       className={`${INPUT_CLASS} w-52`}
                     />
-                    <button
+                    <Button
+                      size="xs"
                       type="submit"
                       disabled={busy}
-                      className="btn btn-primary btn-xs h-8 min-h-0 rounded-full px-3"
+                      className="h-8 rounded-full px-3"
                     >
                       保存
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="xs"
                       type="button"
                       onClick={() => setEditing(null)}
-                      className="btn btn-ghost btn-xs h-8 min-h-0 rounded-full px-2"
+                      className="h-8 rounded-full px-2"
                       aria-label="取消编辑"
                     >
                       <StaticLucideIcon icon={X} size={13} />
-                    </button>
+                    </Button>
                   </form>
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -170,54 +173,64 @@ export function InstanceServersPanel({
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={busy}
                         onClick={() => void handlePing(server.index)}
-                        className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3 gap-1"
+                        className="surface-tint h-8 rounded-full px-3 gap-1"
                       >
                         <StaticLucideIcon icon={Radio} size={13} />
                         <span>Ping</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={busy}
                         onClick={() =>
                           setEditing({ index: server.index, name: server.name, ip: server.ip })
                         }
                         aria-label={`编辑服务器 ${server.name}`}
-                        className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-2"
+                        className="h-8 rounded-full px-2"
                       >
                         <StaticLucideIcon icon={Edit3} size={13} />
-                      </button>
+                      </Button>
                       {removeTarget === server.index ? (
                         <>
-                          <button
+                          <Button
+                            variant="destructive"
+                            size="sm"
                             type="button"
                             disabled={busy}
                             onClick={() => handleRemove(server.index)}
-                            className="btn btn-error btn-sm h-8 min-h-0 rounded-full px-3"
+                            className="h-8 rounded-full px-3"
                           >
                             确认移除
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             type="button"
                             onClick={() => setRemoveTarget(null)}
-                            className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-2"
+                            className="h-8 rounded-full px-2"
                           >
                             取消
-                          </button>
+                          </Button>
                         </>
                       ) : (
-                        <button
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           type="button"
                           disabled={busy}
                           onClick={() => setRemoveTarget(server.index)}
                           aria-label={`移除服务器 ${server.name}`}
-                          className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-2 text-error"
+                          className="h-8 rounded-full px-2 text-destructive"
                         >
                           <StaticLucideIcon icon={Trash2} size={13} />
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -229,7 +242,7 @@ export function InstanceServersPanel({
       )}
 
       <form onSubmit={handleAdd} className="flex flex-wrap items-center gap-2">
-        <input
+        <Input
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
           placeholder="服务器名称"
@@ -237,7 +250,7 @@ export function InstanceServersPanel({
           disabled={busy}
           className={`${INPUT_CLASS} w-40`}
         />
-        <input
+        <Input
           value={newIp}
           onChange={(event) => setNewIp(event.target.value)}
           placeholder="play.example.com:25565"
@@ -245,14 +258,16 @@ export function InstanceServersPanel({
           disabled={busy}
           className={`${INPUT_CLASS} w-60`}
         />
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="submit"
           disabled={busy || newName.trim().length === 0 || newIp.trim().length === 0}
-          className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 gap-1"
+          className="surface-tint h-8 rounded-full px-3.5 gap-1"
         >
           <StaticLucideIcon icon={Plus} size={13} />
           <span>添加服务器</span>
-        </button>
+        </Button>
       </form>
       <p className="text-[12px] text-secondary-warm">
         服务器条目写入 servers.dat，Ping 仅在本机发起受控状态查询，不会自动加入白名单。

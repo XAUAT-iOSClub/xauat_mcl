@@ -103,7 +103,7 @@ export function SegmentedControl<T extends string>({
               if (!itemDisabled && option.value !== value) onChange(option.value)
             }}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-[color,opacity] duration-150 ${heightClass} ${
-              selected ? 'text-base-content' : 'text-secondary-warm/80 hover:text-base-content'
+              selected ? 'text-foreground' : 'text-secondary-warm/80 hover:text-foreground'
             } ${itemDisabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'}`}
           >
             {option.icon ? (

@@ -55,7 +55,7 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
     activeOverlay === 'tasks'
 
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden text-base-content">
+    <div className="relative flex h-full w-full flex-col overflow-hidden text-foreground">
       {/* L0 Full-bleed Wallpaper */}
       <div className="stage-wallpaper">
         <img
@@ -88,7 +88,7 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
               className="h-4.5 w-4.5 rounded-[5px] object-cover"
               draggable={false}
             />
-            <span className="text-[13px] font-semibold tracking-tight text-base-content">
+            <span className="text-[13px] font-semibold tracking-tight text-foreground">
               仙建世界
             </span>
           </div>
@@ -104,7 +104,7 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
             <button
               type="button"
               onClick={() => openOverlay('game-run')}
-              className="glass-dock flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-base-content transition-[transform,opacity] duration-150 hover:opacity-95 cursor-pointer"
+              className="glass-dock flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground transition-[transform,opacity] duration-150 hover:opacity-95 cursor-pointer"
             >
               <StaticLucideIcon
                 icon={Gamepad2}
@@ -112,8 +112,8 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
                 className={
                   game.run.state === 'failed' ||
                   (game.run.state === 'exited' && (game.run.exitCode ?? 0) !== 0)
-                    ? 'text-error'
-                    : 'text-accent'
+                    ? 'text-destructive'
+                    : 'text-brand'
                 }
               />
               <span>
@@ -131,7 +131,7 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
               type="button"
               aria-expanded={activeOverlay === 'tasks'}
               onClick={() => toggleOverlay('tasks')}
-              className="glass-dock flex h-7 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-base-content transition-[transform,opacity] duration-150 hover:opacity-95 cursor-pointer"
+              className="glass-dock flex h-7 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-foreground transition-[transform,opacity] duration-150 hover:opacity-95 cursor-pointer"
             >
               {activeTasks.length > 0 ? (
                 <StaticLucideIcon
@@ -140,7 +140,7 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
                   className="animate-spin text-primary"
                 />
               ) : (
-                <StaticLucideIcon icon={Activity} size={14} className="text-error" />
+                <StaticLucideIcon icon={Activity} size={14} className="text-destructive" />
               )}
               <span className="max-w-[140px] truncate">
                 {activeTasks.length > 0

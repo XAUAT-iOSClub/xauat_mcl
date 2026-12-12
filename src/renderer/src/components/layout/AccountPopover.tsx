@@ -1,9 +1,22 @@
 import { useState, type FormEvent } from 'react'
-import { Check, ExternalLink, Eye, EyeOff, LogOut, Plus, RefreshCw, Server, UserRound, X } from 'lucide'
+import {
+  Check,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Server,
+  UserRound,
+  X
+} from 'lucide'
 import { PUBLIC_CONFIG } from '../../../../shared/config'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
 import { AppMorphIcon, StaticLucideIcon } from '../ui/AppIcon'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
 
 const PERSISTENCE_LABELS: Record<'secure' | 'memory' | 'none', string> = {
   secure: '系统安全存储',
@@ -11,8 +24,7 @@ const PERSISTENCE_LABELS: Record<'secure' | 'memory' | 'none', string> = {
   none: '未保存'
 }
 
-const INPUT_CLASS =
-  'input input-bordered w-full h-11 rounded-full bg-base-100/80 px-5 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none'
+const INPUT_CLASS = 'w-full h-11 px-5 text-[14px] bg-background/80'
 
 interface AccountAvatarProps {
   name: string
@@ -89,7 +101,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
   const loginForm = (
     <form onSubmit={(event) => void handleLogin(event)} className="space-y-3">
       {currentSession?.accountName && !currentSession.valid ? (
-        <div className="flex items-center justify-between gap-2 rounded-[11px] bg-warning/12 px-3.5 py-2 text-[13px] text-base-content">
+        <div className="flex items-center justify-between gap-2 rounded-[11px] bg-warning/12 px-3.5 py-2 text-[13px] text-foreground">
           <span>会话已过期</span>
           <button
             type="button"
@@ -102,7 +114,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
         </div>
       ) : null}
 
-      <input
+      <Input
         type="text"
         value={username}
         onChange={(event) => setUsername(event.target.value)}
@@ -114,7 +126,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
       />
 
       <div className="relative">
-        <input
+        <Input
           type={showPassword ? 'text' : 'password'}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -128,19 +140,19 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
           type="button"
           aria-label={showPassword ? '隐藏密码' : '显示密码'}
           onClick={() => setShowPassword((value) => !value)}
-          className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-secondary-warm hover:text-base-content"
+          className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-secondary-warm hover:text-foreground"
         >
           <AppMorphIcon icon={showPassword ? EyeOff : Eye} size={16} />
         </button>
       </div>
 
-      <button
+      <Button
         type="submit"
         disabled={action.pending || username.trim().length === 0 || password.length === 0}
-        className="btn btn-primary h-11 min-h-0 w-full rounded-full text-[15px] font-medium"
+        className="h-11 w-full rounded-full text-[15px] font-medium"
       >
         {action.pending ? '登录中…' : adding ? '添加并切换' : '登录'}
-      </button>
+      </Button>
 
       <div className="flex justify-end text-[13px]">
         <button
@@ -162,10 +174,10 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
     <div
       role="dialog"
       aria-label="账号与角色管理"
-      className="glass-popover warm-scroll fixed bottom-[88px] left-1/2 z-40 max-h-[calc(100vh-136px)] w-[400px] max-w-[calc(100vw-48px)] -translate-x-1/2 overflow-y-auto p-3 text-base-content"
+      className="glass-popover warm-scroll fixed bottom-[88px] left-1/2 z-40 max-h-[calc(100vh-136px)] w-[400px] max-w-[calc(100vw-48px)] -translate-x-1/2 overflow-y-auto p-3 text-foreground"
     >
       {session.error ? (
-        <p role="alert" className="px-3 pb-2 pt-1 text-[13px] text-error">
+        <p role="alert" className="px-3 pb-2 pt-1 text-[13px] text-destructive">
           {session.error}
         </p>
       ) : null}
@@ -276,7 +288,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
                         refreshAll
                       )
                     }
-                    className="tooltip tooltip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-error"
+                    className="tip tip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-destructive"
                   >
                     <StaticLucideIcon icon={X} size={14} />
                   </button>
@@ -303,39 +315,47 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
           {/* 底部操作 */}
           <div className="mt-4 flex items-center justify-between gap-2 px-1 pt-1">
             <div className="flex items-center gap-1">
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 disabled={action.pending}
                 onClick={() => openOverlay('accounts-manager')}
-                className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium"
+                className="gap-1.5 rounded-full px-3 text-[13px] font-medium"
               >
                 <StaticLucideIcon icon={Server} size={14} />
                 <span>账号管理</span>
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 disabled={action.pending}
                 onClick={() =>
                   void execute('会话已刷新', () => window.api.auth.restore(), refreshAll)
                 }
-                className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium"
+                className="gap-1.5 rounded-full px-3 text-[13px] font-medium"
               >
                 <StaticLucideIcon icon={RefreshCw} size={14} />
                 <span>刷新</span>
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 disabled={action.pending}
                 onClick={() =>
                   void execute('已打开皮肤站', () => window.api.app.openLink('skinSite'))
                 }
-                className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium"
+                className="gap-1.5 rounded-full px-3 text-[13px] font-medium"
               >
                 <StaticLucideIcon icon={ExternalLink} size={14} />
                 <span>皮肤站</span>
-              </button>
+              </Button>
             </div>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               disabled={action.pending}
               onClick={() =>
@@ -348,11 +368,11 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
                   }
                 )
               }
-              className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium text-error hover:bg-error/10"
+              className="gap-1.5 rounded-full px-3 text-[13px] font-medium text-destructive hover:bg-destructive/10"
             >
               <StaticLucideIcon icon={LogOut} size={14} />
               <span>退出</span>
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -371,7 +391,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
             type="button"
             disabled={action.pending}
             onClick={() => openOverlay('accounts-manager')}
-            className="mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[11px] py-1.5 text-[13px] font-medium text-secondary-warm hover:text-base-content"
+            className="mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[11px] py-1.5 text-[13px] font-medium text-secondary-warm hover:text-foreground"
           >
             <StaticLucideIcon icon={Server} size={14} />
             <span>账号与认证服务器管理</span>

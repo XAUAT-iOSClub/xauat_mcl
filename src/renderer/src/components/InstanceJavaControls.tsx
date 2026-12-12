@@ -3,6 +3,8 @@ import { Check, Coffee, Download, RefreshCw } from 'lucide'
 import type { InstanceSummary, JavaScanResult } from '../../../shared/dto'
 import { useIpcAction } from '../features/useIpcAction'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
 
 interface InstanceJavaControlsProps {
   instance: InstanceSummary
@@ -78,17 +80,21 @@ export function InstanceJavaControls({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={disabled || action.pending}
             onClick={() => void scanJava()}
-            className="btn btn-sm btn-ghost surface-tint rounded-full text-[13px] font-medium gap-1.5"
+            className="surface-tint rounded-full text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={RefreshCw} size={14} />
             <span>扫描</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={disabled || action.pending}
             onClick={() =>
@@ -99,16 +105,18 @@ export function InstanceJavaControls({
                 onChanged
               )
             }
-            className={`btn btn-sm btn-ghost rounded-full text-[13px] font-medium ${
+            className={`rounded-full text-[13px] font-medium ${
               instance.java.mode === 'auto'
                 ? 'bg-[var(--xauat-pill-bg)] text-primary'
                 : 'surface-tint'
             }`}
           >
             自动
-          </button>
+          </Button>
 
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={disabled || action.pending}
             onClick={() =>
@@ -118,16 +126,19 @@ export function InstanceJavaControls({
                 onTasksChanged
               )
             }
-            className="btn btn-sm btn-ghost surface-tint rounded-full text-[13px] font-medium gap-1.5"
+            className="surface-tint rounded-full text-[13px] font-medium gap-1.5"
           >
             <StaticLucideIcon icon={Download} size={14} />
             <span>安装受管 Java</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {action.error ? (
-        <p role="alert" className="rounded-[11px] bg-error/12 px-3.5 py-2 text-[13px] text-error">
+        <p
+          role="alert"
+          className="rounded-[11px] bg-destructive/12 px-3.5 py-2 text-[13px] text-destructive"
+        >
           {action.error}
         </p>
       ) : null}
@@ -145,7 +156,7 @@ export function InstanceJavaControls({
               {scan.candidates.map((candidate) => (
                 <li key={candidate.path} className="py-1 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-base-content truncate">
+                    <div className="text-[13px] font-semibold text-foreground truncate">
                       {candidate.path}
                     </div>
                     <div className="text-[13px] text-secondary-warm tabular-nums">
@@ -157,7 +168,9 @@ export function InstanceJavaControls({
                   </div>
                   <div className="shrink-0 flex items-center gap-1.5">
                     {candidate.managedRuntimeId ? (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="xs"
                         type="button"
                         disabled={disabled || action.pending || !candidate.compatible}
                         onClick={() =>
@@ -173,12 +186,14 @@ export function InstanceJavaControls({
                             onChanged
                           )
                         }
-                        className="btn btn-xs btn-ghost surface-tint rounded-full text-[13px] h-7 px-3"
+                        className="surface-tint rounded-full text-[13px] h-7 px-3"
                       >
                         选用
-                      </button>
+                      </Button>
                     ) : candidate.compatible ? (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="xs"
                         type="button"
                         disabled={disabled || action.pending}
                         onClick={() =>
@@ -194,11 +209,11 @@ export function InstanceJavaControls({
                             onChanged
                           )
                         }
-                        className="btn btn-xs btn-ghost surface-tint rounded-full text-[13px] h-7 px-3 gap-1"
+                        className="surface-tint rounded-full text-[13px] h-7 px-3 gap-1"
                       >
                         <StaticLucideIcon icon={Check} size={13} />
                         <span>选用</span>
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 </li>
@@ -227,20 +242,22 @@ export function InstanceJavaControls({
       >
         <label className="flex-1 min-w-[220px] space-y-1">
           <span className="text-[13px] font-semibold text-secondary-warm">手动 Java 路径</span>
-          <input
+          <Input
             value={manualPath}
             onChange={(event) => setManualPath(event.target.value)}
             placeholder="/path/to/java"
-            className="input input-bordered w-full h-9 rounded-[11px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+            className="h-9 rounded-[11px] bg-background/75 text-[14px]"
           />
         </label>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="submit"
           disabled={disabled || action.pending || manualPath.trim().length === 0}
-          className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
+          className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
         >
           应用
-        </button>
+        </Button>
       </form>
     </section>
   )

@@ -1,70 +1,104 @@
 @import 'tailwindcss';
-@plugin "daisyui";
+@import 'tw-animate-css';
 
-@plugin "daisyui/theme" {
-  name: 'xauat-warm-light';
-  default: true;
-  prefersdark: false;
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(97.2% 0.014 78);
+  --foreground: oklch(24.5% 0.032 52);
+  --card: oklch(97.2% 0.014 78);
+  --card-foreground: oklch(24.5% 0.032 52);
+  --popover: oklch(97.2% 0.014 78);
+  --popover-foreground: oklch(24.5% 0.032 52);
+  --primary: oklch(54% 0.095 66);
+  --primary-foreground: oklch(98.5% 0.008 82);
+  --secondary: oklch(93.4% 0.02 75);
+  --secondary-foreground: oklch(24.5% 0.032 52);
+  --muted: oklch(93.4% 0.02 75);
+  --muted-foreground: oklch(49% 0.04 62);
+  --accent: oklch(88.2% 0.024 72);
+  --accent-foreground: oklch(24.5% 0.032 52);
+  --destructive: oklch(54.5% 0.165 26);
+  --destructive-foreground: oklch(98.5% 0.008 26);
+  --border: oklch(88.2% 0.024 72);
+  --input: oklch(88.2% 0.024 72);
+  --ring: oklch(54% 0.095 66);
+  --success: oklch(53% 0.11 155);
+  --success-foreground: oklch(98.5% 0.008 155);
+  --warning: oklch(68% 0.145 76);
+  --warning-foreground: oklch(25% 0.045 58);
+  --info: oklch(58% 0.105 220);
+  --info-foreground: oklch(98.5% 0.006 220);
+  --brand: oklch(52.5% 0.095 215);
+  --brand-foreground: oklch(98.5% 0.006 215);
   color-scheme: light;
-  --color-base-100: oklch(97.2% 0.014 78);
-  --color-base-200: oklch(93.4% 0.02 75);
-  --color-base-300: oklch(88.2% 0.024 72);
-  --color-base-content: oklch(24.5% 0.032 52);
-  --color-primary: oklch(54% 0.095 66);
-  --color-primary-content: oklch(98.5% 0.008 82);
-  --color-secondary: oklch(44% 0.068 62);
-  --color-secondary-content: oklch(97.5% 0.01 80);
-  --color-accent: oklch(52.5% 0.095 215);
-  --color-accent-content: oklch(98.5% 0.006 215);
-  --color-neutral: oklch(30.5% 0.035 55);
-  --color-neutral-content: oklch(95.5% 0.014 78);
-  --color-info: oklch(58% 0.105 220);
-  --color-info-content: oklch(98.5% 0.006 220);
-  --color-success: oklch(53% 0.11 155);
-  --color-success-content: oklch(98.5% 0.008 155);
-  --color-warning: oklch(68% 0.145 76);
-  --color-warning-content: oklch(25% 0.045 58);
-  --color-error: oklch(54.5% 0.165 26);
-  --color-error-content: oklch(98.5% 0.008 26);
-  --radius-selector: 9999px;
-  --radius-field: 9999px;
-  --radius-box: 18px;
-  --border: 1px;
-  --depth: 0;
-  --noise: 0;
 }
 
-@plugin "daisyui/theme" {
-  name: 'xauat-warm-dark';
-  default: false;
-  prefersdark: true;
+.dark,
+[data-theme='xauat-warm-dark'] {
+  --background: oklch(23.5% 0.018 58);
+  --foreground: oklch(93.8% 0.016 78);
+  --card: oklch(23.5% 0.018 58);
+  --card-foreground: oklch(93.8% 0.016 78);
+  --popover: oklch(23.5% 0.018 58);
+  --popover-foreground: oklch(93.8% 0.016 78);
+  --primary: oklch(72.5% 0.112 72);
+  --primary-foreground: oklch(21% 0.028 52);
+  --secondary: oklch(27.5% 0.02 56);
+  --secondary-foreground: oklch(93.8% 0.016 78);
+  --muted: oklch(27.5% 0.02 56);
+  --muted-foreground: oklch(72% 0.03 70);
+  --accent: oklch(33% 0.024 54);
+  --accent-foreground: oklch(93.8% 0.016 78);
+  --destructive: oklch(68.5% 0.165 26);
+  --destructive-foreground: oklch(20% 0.045 24);
+  --border: oklch(33% 0.024 54);
+  --input: oklch(33% 0.024 54);
+  --ring: oklch(72.5% 0.112 72);
+  --success: oklch(72% 0.12 155);
+  --success-foreground: oklch(20% 0.035 155);
+  --warning: oklch(78.5% 0.135 78);
+  --warning-foreground: oklch(22% 0.04 58);
+  --info: oklch(74% 0.105 220);
+  --info-foreground: oklch(20% 0.03 220);
+  --brand: oklch(76% 0.105 212);
+  --brand-foreground: oklch(21.5% 0.032 215);
   color-scheme: dark;
-  --color-base-100: oklch(23.5% 0.018 58);
-  --color-base-200: oklch(27.5% 0.02 56);
-  --color-base-300: oklch(33% 0.024 54);
-  --color-base-content: oklch(93.8% 0.016 78);
-  --color-primary: oklch(72.5% 0.112 72);
-  --color-primary-content: oklch(21% 0.028 52);
-  --color-secondary: oklch(61% 0.078 64);
-  --color-secondary-content: oklch(97% 0.01 80);
-  --color-accent: oklch(76% 0.105 212);
-  --color-accent-content: oklch(21.5% 0.032 215);
-  --color-neutral: oklch(34% 0.022 56);
-  --color-neutral-content: oklch(93% 0.014 78);
-  --color-info: oklch(74% 0.105 220);
-  --color-info-content: oklch(20% 0.03 220);
-  --color-success: oklch(72% 0.12 155);
-  --color-success-content: oklch(20% 0.035 155);
-  --color-warning: oklch(78.5% 0.135 78);
-  --color-warning-content: oklch(22% 0.04 58);
-  --color-error: oklch(68.5% 0.165 26);
-  --color-error-content: oklch(20% 0.045 24);
-  --radius-selector: 9999px;
-  --radius-field: 9999px;
-  --radius-box: 18px;
-  --border: 1px;
-  --depth: 0;
-  --noise: 0;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 :root,
@@ -91,8 +125,7 @@
   --xauat-segmented-track-border: rgba(138, 106, 74, 0.15);
   --xauat-segmented-thumb: rgba(255, 253, 249, 0.96);
   --xauat-segmented-thumb-border: rgba(138, 106, 74, 0.12);
-  --xauat-segmented-thumb-shadow:
-    0 1px 3px rgba(72, 48, 24, 0.08), 0 0 1px rgba(72, 48, 24, 0.06);
+  --xauat-segmented-thumb-shadow: 0 1px 3px rgba(72, 48, 24, 0.08), 0 0 1px rgba(72, 48, 24, 0.06);
 }
 
 [data-theme='xauat-warm-dark'] {
@@ -122,6 +155,10 @@
 }
 
 @layer base {
+  * {
+    border-color: var(--border);
+  }
+
   html,
   body,
   #root {
@@ -141,7 +178,7 @@
     letter-spacing: -0.224px;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    color: var(--color-base-content);
+    color: var(--foreground);
     background-color: var(--xauat-solid-fallback);
     user-select: none;
   }
@@ -166,24 +203,20 @@ h3,
   letter-spacing: -0.374px;
 }
 
-.btn,
 button {
   transition: transform 0.12s ease;
 }
 
-.btn:active,
 button:not(:disabled):active {
   transform: scale(0.95);
 }
 
-.btn:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--color-primary);
+button:not([data-slot='button']):focus-visible {
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
-textarea,
-.textarea {
+textarea {
   border-radius: 18px;
 }
 
@@ -214,6 +247,67 @@ textarea,
 
 .surface-tint-hover:hover {
   background-color: var(--xauat-surface-hover);
+}
+
+/* Lightweight warm tooltip used by data-tip elements. */
+.tip {
+  position: relative;
+}
+
+.tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 60;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--xauat-border-subtle);
+  background: var(--xauat-popover-bg);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  transform: translate(-50%, 3px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.tip:hover::after,
+.tip:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.tip-left::after {
+  left: auto;
+  right: calc(100% + 8px);
+  top: 50%;
+  bottom: auto;
+  transform: translate(0, -50%);
+}
+
+.tip-left:hover::after,
+.tip-left:focus-visible::after {
+  transform: translate(3px, -50%);
+}
+
+.tip-right::after {
+  left: calc(100% + 8px);
+  right: auto;
+  top: 50%;
+  bottom: auto;
+  transform: translate(0, -50%);
+}
+
+.tip-right:hover::after,
+.tip-right:focus-visible::after {
+  transform: translate(-3px, -50%);
 }
 
 .stage-wallpaper {

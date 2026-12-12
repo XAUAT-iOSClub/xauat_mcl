@@ -3,6 +3,7 @@ import { LOADER_LABELS } from '../../../../shared/dto'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
 import { StaticLucideIcon } from '../ui/AppIcon'
+import { Button } from '../ui/button'
 
 export function InstanceQuickSwitch(): React.JSX.Element | null {
   const { activeOverlay, closeOverlay, navigateToInstances } = useUiPreferences()
@@ -16,7 +17,7 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
     <div
       role="dialog"
       aria-label="快速切换启动实例"
-      className="glass-popover fixed bottom-[88px] left-1/2 z-40 w-[320px] max-w-[calc(100vw-48px)] -translate-x-1/2 p-4 text-base-content"
+      className="glass-popover fixed bottom-[88px] left-1/2 z-40 w-[320px] max-w-[calc(100vw-48px)] -translate-x-1/2 p-4 text-foreground"
     >
       <div className="flex items-center justify-between pb-2.5">
         <h2 className="text-[15px] font-semibold">切换启动实例</h2>
@@ -32,14 +33,15 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
       {list.length === 0 ? (
         <div className="py-6 text-center space-y-3">
           <p className="text-[13px] text-secondary-warm">暂无实例</p>
-          <button
+          <Button
+            size="sm"
             type="button"
             onClick={() => navigateToInstances('list')}
-            className="btn btn-sm btn-primary rounded-full px-4 gap-1.5"
+            className="rounded-full px-4 gap-1.5"
           >
             <StaticLucideIcon icon={Plus} size={15} />
             <span>前往安装</span>
-          </button>
+          </Button>
         </div>
       ) : (
         <ul className="mt-2 space-y-0.5 max-h-[240px] overflow-y-auto warm-scroll pr-1">

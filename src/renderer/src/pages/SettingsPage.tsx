@@ -41,6 +41,9 @@ import {
   type SettingsSection,
   type ThemeMode
 } from '../contexts/UiPreferencesContext'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
+import { Slider } from '../components/ui/slider'
 
 interface NavSectionItem {
   id: SettingsSection
@@ -256,8 +259,8 @@ export function SettingsPage(): React.JSX.Element {
                 onClick={() => setSettingsSection(section.id)}
                 className={`w-full flex items-center gap-2.5 rounded-[11px] px-3 py-2.5 text-left text-[14px] font-medium transition-[background-color,color] duration-150 cursor-pointer ${
                   selected
-                    ? 'bg-[var(--xauat-pill-bg)] text-base-content'
-                    : 'text-secondary-warm hover:text-base-content hover:bg-[var(--xauat-surface-tint)]'
+                    ? 'bg-[var(--xauat-pill-bg)] text-foreground'
+                    : 'text-secondary-warm hover:text-foreground hover:bg-[var(--xauat-surface-tint)]'
                 }`}
               >
                 <StaticLucideIcon
@@ -349,12 +352,12 @@ export function SettingsPage(): React.JSX.Element {
                 <h2 className="text-[16px] font-semibold">JVM 内存分配</h2>
 
                 {settings.error ? (
-                  <p role="alert" className="text-[13px] text-error">
+                  <p role="alert" className="text-[13px] text-destructive">
                     {settings.error}
                   </p>
                 ) : null}
                 {memoryError ? (
-                  <p role="alert" className="text-[13px] text-error">
+                  <p role="alert" className="text-[13px] text-destructive">
                     {memoryError}
                   </p>
                 ) : null}
@@ -384,7 +387,7 @@ export function SettingsPage(): React.JSX.Element {
                             {label}
                           </label>
                           <div className="flex items-center gap-2">
-                            <input
+                            <Input
                               name={name}
                               type="number"
                               min={256}
@@ -392,22 +395,21 @@ export function SettingsPage(): React.JSX.Element {
                               value={value}
                               onChange={(event) => setValue(event.target.value)}
                               aria-label={`${label} (MB)`}
-                              className="input input-sm w-24 rounded-lg bg-base-100/75 tabular-nums"
+                              className="h-8 w-24 rounded-lg bg-background/75 tabular-nums"
                             />
                             <span>MB</span>
                           </div>
                         </div>
                         <div>
-                          <input
+                          <Slider
                             id={`${name}-slider`}
-                            type="range"
                             min={256}
                             max={65536}
                             step={256}
-                            value={Math.min(65536, Math.max(256, Number(value) || 256))}
-                            onChange={(event) => setValue(event.target.value)}
-                            aria-valuetext={`${value} MB`}
-                            className="range range-primary w-full"
+                            value={[Math.min(65536, Math.max(256, Number(value) || 256))]}
+                            onValueChange={([next]) => setValue(String(next ?? 256))}
+                            ariaLabel={`${label}滑块`}
+                            className="w-full"
                           />
                           <div
                             aria-hidden="true"
@@ -433,13 +435,14 @@ export function SettingsPage(): React.JSX.Element {
                     <span className="text-[13px] text-secondary-warm">
                       {!memoryValid ? '最小内存需不大于最大内存（256–65536 MB）' : ''}
                     </span>
-                    <button
+                    <Button
+                      size="sm"
                       type="submit"
                       disabled={action.pending || !memoryValid}
-                      className="btn btn-primary btn-sm h-9 rounded-full px-5 text-[13px] font-medium"
+                      className="h-9 rounded-full px-5 text-[13px] font-medium"
                     >
                       保存内存设置
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </section>
@@ -455,16 +458,20 @@ export function SettingsPage(): React.JSX.Element {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={action.pending}
                       onClick={() => void handleScanJava()}
-                      className="btn btn-sm btn-ghost surface-tint rounded-full text-[13px] font-medium gap-1.5"
+                      className="surface-tint rounded-full text-[13px] font-medium gap-1.5"
                     >
                       <StaticLucideIcon icon={RefreshCw} size={14} />
                       <span>扫描</span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={action.pending}
                       onClick={() =>
@@ -474,11 +481,13 @@ export function SettingsPage(): React.JSX.Element {
                           refreshAll
                         )
                       }
-                      className="btn btn-sm btn-ghost surface-tint rounded-full text-[13px] font-medium"
+                      className="surface-tint rounded-full text-[13px] font-medium"
                     >
                       自动选择
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={action.pending}
                       onClick={() =>
@@ -488,11 +497,11 @@ export function SettingsPage(): React.JSX.Element {
                           () => tasks.reload()
                         )
                       }
-                      className="btn btn-sm btn-ghost surface-tint rounded-full text-[13px] font-medium gap-1.5"
+                      className="surface-tint rounded-full text-[13px] font-medium gap-1.5"
                     >
                       <StaticLucideIcon icon={Download} size={14} />
                       <span>安装受管 Java</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -520,7 +529,9 @@ export function SettingsPage(): React.JSX.Element {
                             </div>
                           </div>
                           {candidate.compatible ? (
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="xs"
                               type="button"
                               disabled={action.pending}
                               onClick={() =>
@@ -538,11 +549,11 @@ export function SettingsPage(): React.JSX.Element {
                                   refreshAll
                                 )
                               }
-                              className="btn btn-xs btn-ghost surface-tint rounded-full h-7 px-3 text-[13px] gap-1 shrink-0"
+                              className="surface-tint rounded-full h-7 px-3 text-[13px] gap-1 shrink-0"
                             >
                               <StaticLucideIcon icon={Check} size={13} />
                               <span>选用</span>
-                            </button>
+                            </Button>
                           ) : null}
                         </li>
                       ))}
@@ -565,20 +576,22 @@ export function SettingsPage(): React.JSX.Element {
                     <span className="text-[13px] font-medium text-secondary-warm">
                       手动 Java 路径
                     </span>
-                    <input
+                    <Input
                       value={manualJavaPath}
                       onChange={(event) => setManualJavaPath(event.target.value)}
                       placeholder="/Library/Java/.../bin/java"
-                      className="input input-bordered w-full h-9 rounded-[11px] bg-base-100/75 text-[14px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none"
+                      className="h-9 rounded-[11px] bg-background/75 text-[14px]"
                     />
                   </label>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="submit"
                     disabled={action.pending || manualJavaPath.trim().length === 0}
-                    className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
+                    className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium"
                   >
                     应用
-                  </button>
+                  </Button>
                 </form>
               </section>
             </>
@@ -608,7 +621,7 @@ export function SettingsPage(): React.JSX.Element {
                 </div>
 
                 {injector.error ? (
-                  <p role="alert" className="text-[13px] text-error">
+                  <p role="alert" className="text-[13px] text-destructive">
                     {injector.error}
                   </p>
                 ) : null}
@@ -616,7 +629,7 @@ export function SettingsPage(): React.JSX.Element {
                 {injector.value ? (
                   <div className="space-y-1.5 text-[13px]">
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-secondary-warm tabular-nums">
-                      <span className="font-semibold text-base-content">
+                      <span className="font-semibold text-foreground">
                         {INJECTOR_STATE_LABELS[injector.value.state]}
                       </span>
                       <span>·</span>
@@ -649,7 +662,7 @@ export function SettingsPage(): React.JSX.Element {
                     ) : null}
 
                     {injector.value.error ? (
-                      <p role="alert" className="text-error">
+                      <p role="alert" className="text-destructive">
                         {injector.value.error.message}
                       </p>
                     ) : null}
@@ -659,7 +672,8 @@ export function SettingsPage(): React.JSX.Element {
                 ) : null}
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
+                  <Button
+                    size="sm"
                     type="button"
                     disabled={action.pending}
                     onClick={() =>
@@ -669,11 +683,13 @@ export function SettingsPage(): React.JSX.Element {
                         injector.reload
                       )
                     }
-                    className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium"
+                    className="h-9 rounded-full px-4 text-[13px] font-medium"
                   >
                     下载或修复组件
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     disabled={action.pending}
                     onClick={() =>
@@ -683,19 +699,21 @@ export function SettingsPage(): React.JSX.Element {
                         injector.reload
                       )
                     }
-                    className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium"
+                    className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium"
                   >
                     检查元数据
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     disabled={action.pending}
                     onClick={() => injector.reload()}
-                    className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+                    className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
                   >
                     <StaticLucideIcon icon={RefreshCw} size={14} />
                     <span>刷新</span>
-                  </button>
+                  </Button>
                 </div>
               </section>
             </>
@@ -712,7 +730,7 @@ export function SettingsPage(): React.JSX.Element {
 
                 {updateResult ? (
                   <div className="space-y-1 text-[13px]">
-                    <div className="font-semibold text-base-content tabular-nums">
+                    <div className="font-semibold text-foreground tabular-nums">
                       {UPDATE_STATUS_LABELS[updateResult.status]} · v{updateResult.currentVersion}
                     </div>
                     {updateResult.reason ? (
@@ -729,39 +747,44 @@ export function SettingsPage(): React.JSX.Element {
                 ) : null}
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
+                  <Button
+                    size="sm"
                     type="button"
                     disabled={action.pending}
                     onClick={() => void handleCheckUpdate()}
-                    className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
+                    className="h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                   >
                     <StaticLucideIcon icon={RefreshCw} size={14} />
                     <span>检查更新</span>
-                  </button>
+                  </Button>
                   {updateResult?.status === 'available' ? (
                     <>
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={action.pending}
                         onClick={() =>
                           void execute('更新安装包已下载', () => window.api.updates.download())
                         }
-                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
+                        className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                       >
                         <StaticLucideIcon icon={Download} size={14} />
                         <span>下载更新</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         disabled={action.pending}
                         onClick={() =>
                           void execute('已打开更新文件', () => window.api.updates.openDownload())
                         }
-                        className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
+                        className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5"
                       >
                         <StaticLucideIcon icon={FolderOpen} size={14} />
                         <span>打开更新文件</span>
-                      </button>
+                      </Button>
                     </>
                   ) : null}
                 </div>
@@ -769,27 +792,31 @@ export function SettingsPage(): React.JSX.Element {
 
               <section className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-[16px] font-semibold">脱敏诊断包</h2>
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   type="button"
                   disabled={action.pending}
                   onClick={() => void handleExportDiagnostics()}
-                  className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5 shrink-0"
+                  className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5 shrink-0"
                 >
                   <StaticLucideIcon icon={Download} size={14} />
                   <span>导出诊断信息</span>
-                </button>
+                </Button>
               </section>
 
               <section className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-[16px] font-semibold">新手引导</h2>
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   type="button"
                   onClick={startTour}
-                  className="btn btn-sm btn-ghost surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5 shrink-0"
+                  className="surface-tint h-9 rounded-full px-4 text-[13px] font-medium gap-1.5 shrink-0"
                 >
                   <StaticLucideIcon icon={Compass} size={14} />
                   <span>重新打开引导</span>
-                </button>
+                </Button>
               </section>
             </>
           ) : null}
@@ -819,7 +846,7 @@ export function SettingsPage(): React.JSX.Element {
 
               {appInfo.value ? (
                 <section className="space-y-1 text-[13px] text-secondary-warm">
-                  <div className="font-semibold text-base-content">数据目录</div>
+                  <div className="font-semibold text-foreground">数据目录</div>
                   <div className="break-all select-text">{appInfo.value.dataRoot}</div>
                 </section>
               ) : null}
@@ -842,7 +869,9 @@ export function SettingsPage(): React.JSX.Element {
                             </span>
                           ) : null}
                         </div>
-                        <button
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           type="button"
                           disabled={(isUrl && action.pending) || !configured}
                           onClick={() => {
@@ -855,7 +884,7 @@ export function SettingsPage(): React.JSX.Element {
                             }
                             void handleCopyLink(link.id, link.label, value)
                           }}
-                          className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] font-medium gap-1.5 shrink-0"
+                          className="surface-tint h-8 rounded-full px-3.5 text-[13px] font-medium gap-1.5 shrink-0"
                         >
                           <span>
                             {!configured ? '暂未配置' : isUrl ? '打开' : copied ? '已复制' : '复制'}
@@ -866,7 +895,7 @@ export function SettingsPage(): React.JSX.Element {
                               size={13}
                             />
                           ) : null}
-                        </button>
+                        </Button>
                       </li>
                     )
                   })}

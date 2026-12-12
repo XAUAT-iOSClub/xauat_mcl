@@ -153,10 +153,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
     <footer className="relative z-30 shrink-0 px-6 pb-[18px] pt-1 flex items-center justify-center">
       <div className="glass-dock flex items-center gap-3 rounded-full px-2.5 py-2">
         {/* 1. User Account IconButton */}
-        <div
-          className="dock-item tooltip tooltip-top flex flex-col items-center"
-          data-tip={userShortTooltip}
-        >
+        <div className="dock-item tip flex flex-col items-center" data-tip={userShortTooltip}>
           <button
             type="button"
             aria-label={userTooltip}
@@ -204,7 +201,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
             return (
               <div
                 key={item.id}
-                className="dock-item tooltip tooltip-top flex flex-col items-center"
+                className="dock-item tip flex flex-col items-center"
                 data-tip={item.label}
               >
                 <button
@@ -223,7 +220,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
                   className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 cursor-pointer ${
                     selected
                       ? 'bg-[var(--xauat-pill-bg)] text-primary'
-                      : 'text-secondary-warm hover:bg-[var(--xauat-surface-hover)] hover:text-base-content'
+                      : 'text-secondary-warm hover:bg-[var(--xauat-surface-hover)] hover:text-foreground'
                   }`}
                 >
                   <StaticLucideIcon icon={item.icon} size={20} />
@@ -234,10 +231,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
         </nav>
 
         {/* 3. Game Launch IconButton + Quick Switch Trigger */}
-        <div
-          className="dock-item tooltip tooltip-top flex flex-col items-center"
-          data-tip={launchTooltip}
-        >
+        <div className="dock-item tip flex flex-col items-center" data-tip={launchTooltip}>
           <div className="relative">
             <button
               type="button"
@@ -266,7 +260,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
               aria-expanded={activeOverlay === 'quick-switch'}
               data-tip={activeInstance ? `切换实例（当前：${activeInstance.name}）` : '切换实例'}
               onClick={() => toggleOverlay('quick-switch')}
-              className="tooltip tooltip-right absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--xauat-border-subtle)] bg-[var(--xauat-popover-bg)] text-secondary-warm hover:text-base-content transition-[transform,color] duration-150 hover:-translate-y-0.5 cursor-pointer"
+              className="tip tip-right absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--xauat-border-subtle)] bg-[var(--xauat-popover-bg)] text-secondary-warm hover:text-foreground transition-[transform,color] duration-150 hover:-translate-y-0.5 cursor-pointer"
             >
               <StaticLucideIcon icon={ChevronUp} size={11} />
             </button>

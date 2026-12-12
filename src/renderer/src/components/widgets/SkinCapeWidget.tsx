@@ -8,6 +8,7 @@ import { useUiPreferences } from '../../contexts/UiPreferencesContext'
 import { StaticLucideIcon } from '../ui/AppIcon'
 import { GlassSheet } from '../ui/GlassSheet'
 import { SegmentedControl } from '../ui/SegmentedControl'
+import { Button } from '../ui/button'
 
 type PoseMode = 'idle' | 'walk' | 'wave'
 
@@ -157,7 +158,7 @@ export function SkinCapeWidget({
           type="button"
           data-tip="皮肤站"
           onClick={() => void execute('已打开皮肤站', () => window.api.app.openLink('skinSite'))}
-          className="tooltip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-secondary-warm hover:text-base-content surface-tint surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
+          className="tip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-secondary-warm hover:text-foreground surface-tint surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
         >
           <span>皮肤站</span>
           <StaticLucideIcon icon={ExternalLink} size={13} />
@@ -198,11 +199,11 @@ export function SkinCapeWidget({
             disabled={!capeDataUrl}
             data-tip={capeDataUrl ? '切换披风显示' : '未佩戴披风'}
             onClick={() => setShowCape((value) => !value)}
-            className={`tooltip inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-[background-color,color] duration-150 ${
+            className={`tip inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-[background-color,color] duration-150 ${
               capeDataUrl
                 ? showCape
                   ? 'bg-[var(--xauat-pill-bg)] text-primary cursor-pointer'
-                  : 'surface-tint text-secondary-warm hover:text-base-content cursor-pointer'
+                  : 'surface-tint text-secondary-warm hover:text-foreground cursor-pointer'
                 : 'surface-tint text-secondary-warm opacity-50 cursor-not-allowed'
             }`}
           >
@@ -212,14 +213,14 @@ export function SkinCapeWidget({
         </div>
 
         {!isLoggedIn ? (
-          <button
+          <Button
             type="button"
             onClick={() => openOverlay('account')}
-            className="btn btn-primary w-full h-9 min-h-0 rounded-full text-[14px] font-medium gap-2"
+            className="w-full h-9 rounded-full text-[14px] font-medium gap-2"
           >
             <StaticLucideIcon icon={LogIn} size={16} />
             <span>登录账号</span>
-          </button>
+          </Button>
         ) : null}
       </div>
     </GlassSheet>

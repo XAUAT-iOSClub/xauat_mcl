@@ -1,6 +1,7 @@
 import { CloudDownload, Download, LoaderCircle } from 'lucide'
 import { formatTaskBytes } from './layout/taskLabels'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
 
 export interface CloudModpackEntry {
   id: string
@@ -43,7 +44,7 @@ export function CloudModpacksSection({
             <li key={pack.id} className="flex items-center justify-between gap-2.5 px-1 py-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="truncate text-[14px] font-semibold text-base-content">
+                  <span className="truncate text-[14px] font-semibold text-foreground">
                     {pack.name}
                   </span>
                   {pack.installed ? (
@@ -55,7 +56,9 @@ export function CloudModpacksSection({
                 </div>
               </div>
 
-              <button
+              <Button
+                variant={pack.ready && !pack.downloading ? 'default' : 'ghost'}
+                size="xs"
                 type="button"
                 disabled={disabled || pack.downloading || !pack.ready}
                 aria-label={
@@ -66,8 +69,8 @@ export function CloudModpacksSection({
                       : `${pack.name} 暂未发布`
                 }
                 onClick={() => onDownload(pack)}
-                className={`btn btn-xs h-8 min-h-0 shrink-0 rounded-full px-3 text-[13px] font-medium gap-1 ${
-                  pack.ready && !pack.downloading ? 'btn-primary' : 'btn-ghost surface-tint'
+                className={`h-8 shrink-0 rounded-full px-3 text-[13px] font-medium gap-1 ${
+                  pack.ready && !pack.downloading ? '' : 'surface-tint'
                 }`}
               >
                 {pack.downloading ? (
@@ -83,7 +86,7 @@ export function CloudModpacksSection({
                 ) : (
                   <span>暂未发布</span>
                 )}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -93,7 +96,7 @@ export function CloudModpacksSection({
 
   return (
     <section aria-label="云整合包" className="space-y-3">
-      <h2 className="text-[16px] font-semibold text-base-content tabular-nums">
+      <h2 className="text-[16px] font-semibold text-foreground tabular-nums">
         云整合包（{packs.length}）
       </h2>
 
@@ -102,7 +105,7 @@ export function CloudModpacksSection({
           <li key={pack.id} className="flex flex-wrap items-center justify-between gap-4 py-2">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <span className="truncate text-[16px] font-semibold text-base-content">
+                <span className="truncate text-[16px] font-semibold text-foreground">
                   {pack.name}
                 </span>
                 {pack.installed ? (
@@ -118,7 +121,9 @@ export function CloudModpacksSection({
               </div>
             </div>
 
-            <button
+            <Button
+              variant={pack.ready && !pack.downloading ? 'default' : 'ghost'}
+              size="sm"
               type="button"
               disabled={disabled || pack.downloading || !pack.ready}
               aria-label={
@@ -129,8 +134,8 @@ export function CloudModpacksSection({
                     : `${pack.name} 暂未发布`
               }
               onClick={() => onDownload(pack)}
-              className={`btn btn-sm h-9 min-h-0 shrink-0 rounded-full px-4 text-[13px] font-medium gap-1.5 ${
-                pack.ready && !pack.downloading ? 'btn-primary' : 'btn-ghost surface-tint'
+              className={`h-9 shrink-0 rounded-full px-4 text-[13px] font-medium gap-1.5 ${
+                pack.ready && !pack.downloading ? '' : 'surface-tint'
               }`}
             >
               {pack.downloading ? (
@@ -146,7 +151,7 @@ export function CloudModpacksSection({
               ) : (
                 <span>暂未发布</span>
               )}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

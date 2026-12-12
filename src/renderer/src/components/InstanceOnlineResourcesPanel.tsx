@@ -16,9 +16,10 @@ import { useLauncherData } from '../contexts/LauncherDataContext'
 import { formatBytes, formatDateTime } from '../features/format'
 import { useIpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
 
-const INPUT_CLASS =
-  'input input-bordered h-9 rounded-[11px] bg-base-100/75 text-[13px] border-[var(--xauat-border-subtle)] focus:border-primary focus:outline-none'
+const INPUT_CLASS = 'h-9 rounded-[11px] bg-background/75 text-[13px]'
 
 const KIND_OPTIONS: Array<{ value: ResourceKind; label: string }> = [
   { value: 'mod', label: '模组' },
@@ -220,7 +221,9 @@ export function InstanceOnlineResourcesPanel({
     }
   }
 
-  const handleUpdateEntry = async (entry: ResourceUpdateCheck['entries'][number]): Promise<void> => {
+  const handleUpdateEntry = async (
+    entry: ResourceUpdateCheck['entries'][number]
+  ): Promise<void> => {
     try {
       const next = await action.run(() =>
         window.api.resources.planInstall({
@@ -257,7 +260,7 @@ export function InstanceOnlineResourcesPanel({
             setPreparation(null)
           }}
           disabled={busy}
-          className={`${INPUT_CLASS} w-36`}
+          className={`${INPUT_CLASS} w-36 px-3 cursor-pointer`}
         >
           {providers.map((entry) => (
             <option key={entry.provider} value={entry.provider} disabled={!entry.available}>
@@ -279,7 +282,7 @@ export function InstanceOnlineResourcesPanel({
           }}
           aria-label="资源类型"
           disabled={busy}
-          className={`${INPUT_CLASS} w-28`}
+          className={`${INPUT_CLASS} w-28 px-3 cursor-pointer`}
         >
           {KIND_OPTIONS.map((option) => (
             <option
@@ -297,7 +300,7 @@ export function InstanceOnlineResourcesPanel({
           onChange={(event) => setSort(event.target.value as ResourceSort)}
           aria-label="排序方式"
           disabled={busy}
-          className={`${INPUT_CLASS} w-28`}
+          className={`${INPUT_CLASS} w-28 px-3 cursor-pointer`}
         >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -323,7 +326,7 @@ export function InstanceOnlineResourcesPanel({
             size={15}
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-secondary-warm"
           />
-          <input
+          <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={`搜索${KIND_OPTIONS.find((option) => option.value === kind)?.label ?? '资源'}…`}
@@ -332,13 +335,14 @@ export function InstanceOnlineResourcesPanel({
             className={`${INPUT_CLASS} w-full pl-9`}
           />
         </div>
-        <button
+        <Button
+          size="sm"
           type="submit"
           disabled={busy || searching || !available}
-          className="btn btn-primary btn-sm h-9 rounded-full px-4 text-[13px] font-medium"
+          className="h-9 rounded-full px-4 text-[13px] font-medium"
         >
           {searching ? '搜索中…' : '搜索'}
-        </button>
+        </Button>
         <span className="text-[12px] text-secondary-warm tabular-nums">
           {kind === 'modpack'
             ? '整合包将安装为新实例'
@@ -404,14 +408,16 @@ export function InstanceOnlineResourcesPanel({
           )}
           {results.items.length < results.total ? (
             <div className="flex justify-center">
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 disabled={busy || searching}
                 onClick={() => void runSearch(results.offset + results.limit)}
-                className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-4 text-[13px]"
+                className="surface-tint h-8 rounded-full px-4 text-[13px]"
               >
                 加载更多
-              </button>
+              </Button>
             </div>
           ) : null}
         </section>
@@ -421,7 +427,7 @@ export function InstanceOnlineResourcesPanel({
       {loadingDetail ? (
         <p className="text-[13px] text-secondary-warm">读取项目详情…</p>
       ) : detail ? (
-        <section className="space-y-2.5 rounded-[13px] bg-base-100/45 px-4 py-3">
+        <section className="space-y-2.5 rounded-[13px] bg-background/45 px-4 py-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-[15px] font-semibold">{detail.name}</h3>
@@ -430,17 +436,19 @@ export function InstanceOnlineResourcesPanel({
                 <p className="text-[12px] text-secondary-warm">许可：{detail.license}</p>
               ) : null}
             </div>
-            <button
+            <Button
+              variant="ghost"
+              size="xs"
               type="button"
               onClick={() => {
                 setDetail(null)
                 setPlan(null)
                 setPreparation(null)
               }}
-              className="btn btn-xs btn-ghost surface-tint h-7 rounded-full px-3 text-[13px]"
+              className="surface-tint h-7 rounded-full px-3 text-[13px]"
             >
               关闭
-            </button>
+            </Button>
           </div>
 
           {detail.versions.length === 0 ? (
@@ -450,7 +458,7 @@ export function InstanceOnlineResourcesPanel({
               {detail.versions.slice(0, 12).map((version) => (
                 <li
                   key={version.versionId}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] bg-base-100/60 px-3 py-1.5 text-[13px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] bg-background/60 px-3 py-1.5 text-[13px]"
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
@@ -464,12 +472,12 @@ export function InstanceOnlineResourcesPanel({
                     <span className="block text-[12px] text-secondary-warm tabular-nums">
                       {version.gameVersions.slice(0, 3).join(' / ') || '版本未标注'}
                       {version.loaders.length > 0 ? ` · ${version.loaders.join(' / ')}` : ''}
-                      {version.files[0]
-                        ? ` · ${formatBytes(version.files[0].sizeBytes)}`
-                        : ''}
+                      {version.files[0] ? ` · ${formatBytes(version.files[0].sizeBytes)}` : ''}
                     </span>
                   </span>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     disabled={busy}
                     onClick={() =>
@@ -477,10 +485,10 @@ export function InstanceOnlineResourcesPanel({
                         ? void handlePrepareModpack(version)
                         : void handlePlan(version)
                     }
-                    className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3 text-[13px] font-medium"
+                    className="surface-tint h-8 rounded-full px-3 text-[13px] font-medium"
                   >
                     {kind === 'modpack' ? '准备安装' : '生成安装计划'}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -490,18 +498,20 @@ export function InstanceOnlineResourcesPanel({
 
       {/* 安装计划 */}
       {plan ? (
-        <section className="space-y-2 rounded-[13px] bg-base-100/55 px-4 py-3 text-[13px]">
+        <section className="space-y-2 rounded-[13px] bg-background/55 px-4 py-3 text-[13px]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-semibold">
               安装计划：{plan.projectName} {plan.versionName}
             </h3>
-            <button
+            <Button
+              variant="ghost"
+              size="xs"
               type="button"
               onClick={() => setPlan(null)}
-              className="btn btn-xs btn-ghost surface-tint h-7 rounded-full px-3 text-[13px]"
+              className="surface-tint h-7 rounded-full px-3 text-[13px]"
             >
               取消
-            </button>
+            </Button>
           </div>
           <p className="text-secondary-warm tabular-nums">
             {plan.files.length} 个文件 · {formatBytes(plan.totalBytes)} · 实例 revision{' '}
@@ -522,22 +532,23 @@ export function InstanceOnlineResourcesPanel({
             </p>
           ) : null}
           <div className="flex justify-end">
-            <button
+            <Button
+              size="sm"
               type="button"
               disabled={busy || plan.blocked}
               onClick={handleCommit}
-              className="btn btn-primary btn-sm h-8 min-h-0 rounded-full px-4 text-[13px] font-medium gap-1.5"
+              className="h-8 rounded-full px-4 text-[13px] font-medium gap-1.5"
             >
               <StaticLucideIcon icon={Download} size={13} />
               <span>{plan.blocked ? '计划被阻断' : '开始安装'}</span>
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}
 
       {/* 整合包准备 */}
       {preparation ? (
-        <section className="space-y-2 rounded-[13px] bg-base-100/55 px-4 py-3 text-[13px]">
+        <section className="space-y-2 rounded-[13px] bg-background/55 px-4 py-3 text-[13px]">
           <h3 className="text-[14px] font-semibold">整合包准备：{preparation.name}</h3>
           <p className="text-secondary-warm tabular-nums">
             {preparation.mode === 'modrinth-mrpack' ? 'Modrinth mrpack' : 'CurseForge manifest'} ·
@@ -565,32 +576,37 @@ export function InstanceOnlineResourcesPanel({
             </div>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               onClick={() => setPreparation(null)}
-              className="btn btn-ghost btn-sm h-8 min-h-0 rounded-full px-3 text-[13px]"
+              className="h-8 rounded-full px-3 text-[13px]"
             >
               取消
-            </button>
+            </Button>
             {preparation.missing.length > 0 ? (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 disabled={busy}
                 onClick={() => void handleProvideFiles()}
-                className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] gap-1.5"
+                className="surface-tint h-8 rounded-full px-3.5 text-[13px] gap-1.5"
               >
                 <StaticLucideIcon icon={Boxes} size={13} />
                 <span>选择缺失文件</span>
-              </button>
+              </Button>
             ) : null}
-            <button
+            <Button
+              size="sm"
               type="button"
               disabled={busy || preparation.missing.length > 0}
               onClick={handleInstallModpack}
-              className="btn btn-primary btn-sm h-8 min-h-0 rounded-full px-4 text-[13px] font-medium"
+              className="h-8 rounded-full px-4 text-[13px] font-medium"
             >
               安装为新实例
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}
@@ -599,15 +615,17 @@ export function InstanceOnlineResourcesPanel({
       <section className="space-y-2 border-t divider-warm pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[14px] font-semibold">已安装资源更新</h3>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={busy}
             onClick={() => void handleCheckUpdates()}
-            className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] gap-1.5"
+            className="surface-tint h-8 rounded-full px-3.5 text-[13px] gap-1.5"
           >
             <StaticLucideIcon icon={RefreshCw} size={13} />
             <span>检查更新</span>
-          </button>
+          </Button>
         </div>
         {updates ? (
           <div className="space-y-1.5 text-[13px]">
@@ -621,7 +639,7 @@ export function InstanceOnlineResourcesPanel({
                 {updates.entries.map((entry) => (
                   <li
                     key={entry.relativePath}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] bg-base-100/55 px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] bg-background/55 px-3 py-2"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{entry.fileName}</span>
@@ -631,14 +649,16 @@ export function InstanceOnlineResourcesPanel({
                         {entry.compatible ? '' : ' · 与当前实例不兼容'}
                       </span>
                     </span>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={busy || !entry.compatible || entry.modifiedLocally}
                       onClick={() => void handleUpdateEntry(entry)}
-                      className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px]"
+                      className="surface-tint h-8 rounded-full px-3.5 text-[13px]"
                     >
                       预览更新
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

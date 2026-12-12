@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
+import { Button } from '../ui/button'
 
 interface TourStep {
   /** 对应元素上的 data-tour 属性；缺省时为居中的欢迎卡片。 */
@@ -140,7 +141,7 @@ function TourOverlay(): React.JSX.Element {
         role="dialog"
         aria-modal="true"
         aria-label="新手引导"
-        className="glass-popover absolute p-5 text-base-content"
+        className="glass-popover absolute p-5 text-foreground"
         style={tooltipStyle}
       >
         {caretLeft !== null ? (
@@ -165,31 +166,34 @@ function TourOverlay(): React.JSX.Element {
           <button
             type="button"
             onClick={finishTour}
-            className="cursor-pointer text-[13px] font-semibold text-secondary-warm hover:text-base-content"
+            className="cursor-pointer text-[13px] font-semibold text-secondary-warm hover:text-foreground"
           >
             跳过
           </button>
           <div className="flex items-center gap-2">
             {!isFirst ? (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 onClick={() => setIndex((current) => Math.max(0, current - 1))}
-                className="btn btn-sm btn-ghost surface-tint h-9 min-h-0 rounded-full px-4 text-[14px] font-medium"
+                className="surface-tint h-9 rounded-full px-4 text-[14px] font-medium"
               >
                 上一步
-              </button>
+              </Button>
             ) : null}
-            <button
+            <Button
+              size="sm"
               ref={primaryRef}
               type="button"
               onClick={() => {
                 if (isLast) finishTour()
                 else setIndex((current) => current + 1)
               }}
-              className="btn btn-primary btn-sm h-9 min-h-0 rounded-full px-5 text-[14px] font-medium"
+              className="h-9 rounded-full px-5 text-[14px] font-medium"
             >
               {isLast ? '完成' : isFirst ? '开始引导' : '下一步'}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

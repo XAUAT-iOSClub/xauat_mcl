@@ -6,6 +6,8 @@ import { useLauncherData } from '../contexts/LauncherDataContext'
 import { formatBytes, formatDateTime } from '../features/format'
 import { useIpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
+import { Button } from './ui/button'
+import { Checkbox } from './ui/checkbox'
 
 interface InstanceScreenshotsPanelProps {
   instance: InstanceSummary
@@ -73,29 +75,31 @@ export function InstanceScreenshotsPanel({
         <h3 className="text-[15px] font-semibold">截图（{list.length}）</h3>
         <div className="flex items-center gap-1.5">
           <label className="flex cursor-pointer items-center gap-1.5 text-[13px]">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={allSelected}
-              onChange={() => setSelected(allSelected ? [] : list.map((shot) => shot.fileName))}
+              onCheckedChange={() =>
+                setSelected(allSelected ? [] : list.map((shot) => shot.fileName))
+              }
               disabled={busy || list.length === 0}
-              className="checkbox checkbox-sm"
             />
             <span>全选</span>
           </label>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             disabled={busy || selected.length === 0}
             onClick={handleExport}
-            className="btn btn-sm btn-ghost surface-tint h-8 min-h-0 rounded-full px-3.5 text-[13px] gap-1"
+            className="surface-tint h-8 rounded-full px-3.5 text-[13px] gap-1"
           >
             <StaticLucideIcon icon={Download} size={13} />
             <span>导出选中（{selected.length}）</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {screenshots.error ? (
-        <p role="alert" className="text-[13px] text-error">
+        <p role="alert" className="text-[13px] text-destructive">
           {screenshots.error}
         </p>
       ) : null}
@@ -109,15 +113,14 @@ export function InstanceScreenshotsPanel({
           {list.map((shot) => (
             <li
               key={shot.fileName}
-              className="flex items-center gap-2 rounded-[11px] bg-base-100/55 px-3 py-2 text-[13px]"
+              className="flex items-center gap-2 rounded-[11px] bg-background/55 px-3 py-2 text-[13px]"
             >
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={selected.includes(shot.fileName)}
-                onChange={() => toggleSelected(shot.fileName)}
+                onCheckedChange={() => toggleSelected(shot.fileName)}
                 aria-label={`选择截图 ${shot.fileName}`}
                 disabled={busy}
-                className="checkbox checkbox-sm shrink-0"
+                className="shrink-0"
               />
               <button
                 type="button"
@@ -140,14 +143,14 @@ export function InstanceScreenshotsPanel({
 
       {preview ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-8">
-          <div className="max-h-full max-w-[min(960px,100%)] overflow-auto rounded-[13px] bg-base-100 p-3 text-base-content shadow-xl">
+          <div className="max-h-full max-w-[min(960px,100%)] overflow-auto rounded-[13px] bg-background p-3 text-foreground shadow-xl">
             <div className="flex items-center justify-between gap-3 pb-2">
               <span className="truncate text-[13px] font-semibold">{preview.fileName}</span>
               <button
                 type="button"
                 aria-label="关闭截图预览"
                 onClick={() => setPreview(null)}
-                className="surface-tint-hover flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-base-content"
+                className="surface-tint-hover flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-foreground"
               >
                 <StaticLucideIcon icon={X} size={15} />
               </button>

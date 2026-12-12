@@ -23,7 +23,7 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps): React.JSX.E
         : Info
   const accentClass =
     toast.kind === 'error'
-      ? 'text-error'
+      ? 'text-destructive'
       : toast.kind === 'warning'
         ? 'text-warning'
         : toast.kind === 'success'
@@ -34,7 +34,7 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps): React.JSX.E
     <div
       role={toast.kind === 'error' ? 'alert' : 'status'}
       aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}
-      className="pointer-events-auto glass-popover flex items-center gap-2.5 px-4 py-2.5 max-w-[460px] text-[13px] text-base-content"
+      className="pointer-events-auto glass-popover flex items-center gap-2.5 px-4 py-2.5 max-w-[460px] text-[13px] text-foreground"
     >
       <StaticLucideIcon icon={icon} size={16} className={`shrink-0 ${accentClass}`} />
       <span className="leading-snug break-words">{toast.text}</span>
@@ -42,7 +42,7 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps): React.JSX.E
         type="button"
         onClick={onDismiss}
         aria-label="关闭提示"
-        className="ml-1 shrink-0 rounded-full p-1 text-secondary-warm hover:text-base-content surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
+        className="ml-1 shrink-0 rounded-full p-1 text-secondary-warm hover:text-foreground surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
       >
         <StaticLucideIcon icon={X} size={14} />
       </button>

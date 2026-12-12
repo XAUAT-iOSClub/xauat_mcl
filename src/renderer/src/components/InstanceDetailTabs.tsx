@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { Button } from './ui/button'
 
 export type InstanceDetailTab =
   | 'overview'
@@ -58,12 +59,14 @@ export function InstanceDetailTabs({
       {TABS.map((tab, tabIndex) => {
         const selected = tab.id === value
         return (
-          <button
+          <Button
             key={tab.id}
             ref={(node) => {
               if (node) refs.current.set(tab.id, node)
               else refs.current.delete(tab.id)
             }}
+            variant="ghost"
+            size="sm"
             type="button"
             role="tab"
             id={`instance-tab-${tab.id}`}
@@ -72,10 +75,10 @@ export function InstanceDetailTabs({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => handleKeyDown(event, tabIndex)}
-            className={`btn btn-sm h-8 min-h-0 rounded-full border-0 px-4 text-[13px] font-medium ${
+            className={`h-8 rounded-full px-4 text-[13px] font-medium ${
               selected
                 ? 'bg-[var(--xauat-pill-bg)] text-primary'
-                : 'btn-ghost text-secondary-warm hover:text-base-content'
+                : 'text-secondary-warm hover:text-foreground'
             }`}
           >
             <span>{tab.label}</span>
@@ -84,7 +87,7 @@ export function InstanceDetailTabs({
                 {modsCount}
               </span>
             ) : null}
-          </button>
+          </Button>
         )
       })}
       <span className="sr-only" aria-live="polite">

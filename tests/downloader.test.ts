@@ -857,8 +857,13 @@ describe('downloadFiles', () => {
 
     const [firstOutcomes, secondOutcomes] = await Promise.all([first, second])
     expect(calls).toBe(1)
-    expect(firstOutcomes[0]?.source).toBe('official')
-    expect(secondOutcomes[0]).toEqual({ id: 'second', source: 'cache', bytes: data.length })
+    // Either caller may win the shared queue first; exactly one downloads, the other is served from cache.
+    expect([firstOutcomes[0]?.source, secondOutcomes[0]?.source].sort()).toEqual([
+      'cache',
+      'official'
+    ])
+    expect(firstOutcomes[0]).toMatchObject({ id: 'first', bytes: data.length })
+    expect(secondOutcomes[0]).toMatchObject({ id: 'second', bytes: data.length })
     expect((await readFile(destination)).equals(data)).toBe(true)
   })
 

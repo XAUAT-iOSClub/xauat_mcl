@@ -1,4 +1,5 @@
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { DEFAULT_ROOT_ID } from '../src/core/instances/roots'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -31,7 +32,9 @@ afterEach(async () => {
 
 function recordFor(id: string, installedAt = '2026-01-02T03:04:05.000Z'): InstanceRecord {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    rootId: DEFAULT_ROOT_ID,
+    revision: 1,
     id,
     name: `实例 ${id.slice(0, 4)}`,
     directory: id,
@@ -184,7 +187,7 @@ describe('InstanceStore schema 1 migration', () => {
 
     const instance = await store.get(INSTANCE_A)
     expect(instance.playable).toBe(true)
-    expect(instance.schemaVersion).toBe(2)
+    expect(instance.schemaVersion).toBe(3)
     expect(instance.loader).toEqual({
       type: 'fabric',
       version: '0.16.9',
@@ -194,7 +197,7 @@ describe('InstanceStore schema 1 migration', () => {
     expect(instance.installerJavaMajor).toBeUndefined()
 
     const migrated = JSON.parse(await readFile(recordPath, 'utf8'))
-    expect(migrated.schemaVersion).toBe(2)
+    expect(migrated.schemaVersion).toBe(3)
     expect(migrated.loader.versionId).toBe(LEGACY_VERSION_ID)
     expect(await readFile(`${recordPath}.schema1.bak`, 'utf8')).toBe(original)
   })
@@ -208,7 +211,7 @@ describe('InstanceStore schema 1 migration', () => {
     await chmod(instanceDir, 0o500)
     try {
       const instance = await store.get(INSTANCE_A)
-      expect(instance.schemaVersion).toBe(2)
+      expect(instance.schemaVersion).toBe(3)
       expect(instance.loader.versionId).toBe(LEGACY_VERSION_ID)
     } finally {
       await chmod(instanceDir, 0o700)
@@ -267,7 +270,7 @@ describe('InstanceStore cross-process record locking', () => {
     const updated = await pending
     expect(updated.modCount).toBe(9)
     const migrated = JSON.parse(await readFile(recordPath, 'utf8'))
-    expect(migrated.schemaVersion).toBe(2)
+    expect(migrated.schemaVersion).toBe(3)
     expect(migrated.modCount).toBe(9)
   })
 
@@ -279,7 +282,7 @@ describe('InstanceStore cross-process record locking', () => {
     })
     try {
       const instance = await store.get(INSTANCE_A)
-      expect(instance.schemaVersion).toBe(2)
+      expect(instance.schemaVersion).toBe(3)
       expect(await readFile(recordPath, 'utf8')).toBe(original)
     } finally {
       await external.release()
@@ -287,7 +290,7 @@ describe('InstanceStore cross-process record locking', () => {
 
     await store.get(INSTANCE_A)
     const migrated = JSON.parse(await readFile(recordPath, 'utf8'))
-    expect(migrated.schemaVersion).toBe(2)
+    expect(migrated.schemaVersion).toBe(3)
     expect(await readFile(`${recordPath}.schema1.bak`, 'utf8')).toBe(original)
   })
 
@@ -296,10 +299,10 @@ describe('InstanceStore cross-process record locking', () => {
     const original = await readFile(recordPath, 'utf8')
 
     const updated = await store.updateModCount(INSTANCE_A, 7)
-    expect(updated.schemaVersion).toBe(2)
+    expect(updated.schemaVersion).toBe(3)
     expect(updated.modCount).toBe(7)
     const persisted = JSON.parse(await readFile(recordPath, 'utf8'))
-    expect(persisted).toMatchObject({ schemaVersion: 2, modCount: 7 })
+    expect(persisted).toMatchObject({ schemaVersion: 3, modCount: 7 })
     expect(persisted.loader.versionId).toBe(LEGACY_VERSION_ID)
     expect(await readFile(`${recordPath}.schema1.bak`, 'utf8')).toBe(original)
   })

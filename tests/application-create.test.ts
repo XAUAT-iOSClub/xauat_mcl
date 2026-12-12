@@ -1,4 +1,5 @@
 import { mkdtemp, rm } from 'node:fs/promises'
+import { DEFAULT_ROOT_ID } from '../src/core/instances/roots'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -95,7 +96,9 @@ async function createService(): Promise<ApplicationService> {
 
 function recordFor(loader: InstanceRecord['loader'], modCount = 0): InstanceRecord {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    rootId: DEFAULT_ROOT_ID,
+    revision: 1,
     id: INSTANCE_ID,
     name: 'Service Test',
     directory: INSTANCE_ID,

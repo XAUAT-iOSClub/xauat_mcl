@@ -4,6 +4,7 @@ import type { InstanceContentKind } from '../../shared/dto'
 export interface DataPaths {
   root: string
   settingsFile: string
+  rootsFile: string
   instancesDir: string
   stagingDir: string
   tasksDir: string
@@ -15,6 +16,9 @@ export interface DataPaths {
   agentsDir: string
   skinsDir: string
   locksDir: string
+  backupsDir: string
+  worldBackupsDir: string
+  trashDir: string
 }
 
 export function createDataPaths(root: string): DataPaths {
@@ -22,6 +26,7 @@ export function createDataPaths(root: string): DataPaths {
   return {
     root,
     settingsFile: join(root, 'settings.json'),
+    rootsFile: join(root, 'roots.json'),
     instancesDir: join(root, 'instances'),
     stagingDir: join(root, 'staging'),
     tasksDir: join(root, 'tasks'),
@@ -32,8 +37,36 @@ export function createDataPaths(root: string): DataPaths {
     runtimesDir: join(cacheDir, 'runtimes'),
     agentsDir: join(cacheDir, 'agents'),
     skinsDir: join(cacheDir, 'skins'),
-    locksDir: join(root, 'locks')
+    locksDir: join(root, 'locks'),
+    backupsDir: join(root, 'backups'),
+    worldBackupsDir: join(root, 'backups', 'worlds'),
+    trashDir: join(root, 'trash')
   }
+}
+
+/** Instances directory for a registered game root (the default root is the data root). */
+export function rootInstancesDir(rootPath: string): string {
+  return join(rootPath, 'instances')
+}
+
+export function instancePathForRoot(rootPath: string, instanceId: string): string {
+  return join(rootInstancesDir(rootPath), instanceId)
+}
+
+export function instanceMinecraftPathForRoot(rootPath: string, instanceId: string): string {
+  return join(instancePathForRoot(rootPath, instanceId), '.minecraft')
+}
+
+export function instanceContentPathForRoot(
+  rootPath: string,
+  instanceId: string,
+  kind: InstanceContentKind
+): string {
+  return join(instanceMinecraftPathForRoot(rootPath, instanceId), kind)
+}
+
+export function instanceResourceLockPathForRoot(rootPath: string, instanceId: string): string {
+  return join(instancePathForRoot(rootPath, instanceId), 'resource-lock.json')
 }
 
 export function instancePath(paths: DataPaths, instanceId: string): string {

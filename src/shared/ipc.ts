@@ -1,5 +1,50 @@
 import type { BusinessError } from './errors'
 import type {
+  AccountSummary,
+  AuthProviderStatus,
+  CleanupPlan,
+  CleanupResult,
+  DeviceCodeChallenge,
+  DiagnosticReport,
+  EnvironmentInfo,
+  InstallPlan,
+  InstallPlanRequest,
+  InstallCommitRequest,
+  InstanceBackupInput,
+  InstanceBackupSummary,
+  InstanceCopyInput,
+  InstanceCopyPreview,
+  InstancePreferencesPatch,
+  IssuerSummary,
+  LoginPollResult,
+  ModpackInstallInput,
+  ProviderCapabilities,
+  RepairPlan,
+  ResourceKind,
+  ResourceProjectDetail,
+  ResourceProviderId,
+  ResourceSearchQuery,
+  ResourceSearchResult,
+  ResourceUpdateCheck,
+  ModpackPreparation,
+  ResourceVersionSummary,
+  RestorePreview,
+  RootImportPlan,
+  RootMigrationPlan,
+  RootScanResult,
+  ScreenshotExportResult,
+  ScreenshotInfo,
+  ScreenshotPreview,
+  ServerEntry,
+  ServerInput,
+  ServerPingResult,
+  StorageUsage,
+  WorldBackupEntry,
+  WorldBackupResult,
+  WorldDeleteResult,
+  WorldInfo
+} from './dto-capabilities'
+import type {
   AppInfo,
   AuthlibInjectorStatus,
   ContentImportResult,
@@ -17,6 +62,7 @@ import type {
   OnboardingStatus,
   ProfileTextures,
   ResourcePackInfo,
+  RootSummary,
   SessionSummary,
   Settings,
   SettingsPatch,
@@ -80,7 +126,63 @@ export const IPC = {
   diagnosticsExport: 'diagnostics:export',
   updatesCheck: 'updates:check',
   updatesDownload: 'updates:download',
-  updatesOpenDownload: 'updates:open-download'
+  updatesOpenDownload: 'updates:open-download',
+  rootsList: 'roots:list',
+  rootsChooseAndRegister: 'roots:choose-and-register',
+  rootsScanImport: 'roots:scan-import',
+  rootsPlanImport: 'roots:plan-import',
+  rootsCommitImport: 'roots:commit-import',
+  rootsPlanMigration: 'roots:plan-migration',
+  rootsMigrate: 'roots:migrate',
+  instancesRename: 'instances:rename',
+  instancesUpdatePreferences: 'instances:update-preferences',
+  instancesCopyPreview: 'instances:copy-preview',
+  instancesCopy: 'instances:copy',
+  instancesBackup: 'instances:backup',
+  instancesListBackups: 'instances:list-backups',
+  instancesRestorePreview: 'instances:restore-preview',
+  instancesRestore: 'instances:restore',
+  contentListWorlds: 'instance-content:list-worlds',
+  contentBackupWorld: 'instance-content:backup-world',
+  contentListWorldBackups: 'instance-content:list-world-backups',
+  contentRestoreWorld: 'instance-content:restore-world',
+  contentDeleteWorld: 'instance-content:delete-world',
+  contentListScreenshots: 'instance-content:list-screenshots',
+  contentReadScreenshot: 'instance-content:read-screenshot',
+  contentExportScreenshots: 'instance-content:export-screenshots',
+  contentListServers: 'instance-content:list-servers',
+  contentAddServer: 'instance-content:add-server',
+  contentUpdateServer: 'instance-content:update-server',
+  contentRemoveServer: 'instance-content:remove-server',
+  contentPingServer: 'instance-content:ping-server',
+  resourcesCapabilities: 'resources:capabilities',
+  resourcesSearch: 'resources:search',
+  resourcesGetProject: 'resources:get-project',
+  resourcesListVersions: 'resources:list-versions',
+  resourcesPlanInstall: 'resources:plan-install',
+  resourcesCommitInstall: 'resources:commit-install',
+  resourcesCheckUpdates: 'resources:check-updates',
+  resourcesInstallModpack: 'resources:install-modpack',
+  resourcesPrepareModpack: 'resources:prepare-modpack',
+  resourcesProvideModpackFiles: 'resources:provide-modpack-files',
+  accountsListProviders: 'accounts:list-providers',
+  accountsListIssuers: 'accounts:list-issuers',
+  accountsAddIssuer: 'accounts:add-issuer',
+  accountsRemoveIssuer: 'accounts:remove-issuer',
+  accountsList: 'accounts:list',
+  accountsSelect: 'accounts:select',
+  accountsRemove: 'accounts:remove',
+  accountsBeginDeviceLogin: 'accounts:begin-device-login',
+  accountsPollDeviceLogin: 'accounts:poll-device-login',
+  accountsCancelLogin: 'accounts:cancel-login',
+  diagnosticsAnalyze: 'diagnostics:analyze',
+  diagnosticsPlanRepair: 'diagnostics:plan-repair',
+  diagnosticsApplyRepair: 'diagnostics:apply-repair',
+  storageUsage: 'storage:usage',
+  storagePlanCleanup: 'storage:plan-cleanup',
+  storageCleanup: 'storage:cleanup',
+  networkSetProxy: 'network:set-proxy',
+  environmentGetStatus: 'environment:get-status'
 } as const
 
 export const IPC_EVENTS = {
@@ -189,14 +291,122 @@ export interface LauncherApi {
     getStatus(): Promise<IpcResult<OnboardingStatus>>
     confirmManualStep(step: ManualOnboardingStep): Promise<IpcResult<OnboardingStatus>>
   }
-  diagnostics: {
-    export(): Promise<IpcResult<DiagnosticsExportResult | null>>
-  }
   updates: {
     check(): Promise<IpcResult<UpdateCheckResult>>
     download(): Promise<IpcResult<UpdateDownloadResult>>
     openDownload(): Promise<IpcResult<void>>
   }
+  roots: {
+    list(): Promise<IpcResult<RootSummary[]>>
+    chooseAndRegister(): Promise<IpcResult<RootSummary | null>>
+    scanImport(rootId: string): Promise<IpcResult<RootScanResult>>
+    planImport(rootId: string, relativePaths: string[]): Promise<IpcResult<RootImportPlan>>
+    commitImport(planId: string): Promise<IpcResult<TaskSnapshot>>
+    planMigration(rootId: string): Promise<IpcResult<RootMigrationPlan | null>>
+    migrate(planId: string): Promise<IpcResult<TaskSnapshot>>
+  }
+  instanceOperations: {
+    rename(instanceId: string, name: string): Promise<IpcResult<InstanceSummary>>
+    updatePreferences(
+      instanceId: string,
+      patch: InstancePreferencesPatch
+    ): Promise<IpcResult<InstanceSummary>>
+    copyPreview(instanceId: string, input: InstanceCopyInput): Promise<IpcResult<InstanceCopyPreview>>
+    copy(instanceId: string, input: InstanceCopyInput): Promise<IpcResult<TaskSnapshot>>
+    backup(instanceId: string, input: InstanceBackupInput): Promise<IpcResult<TaskSnapshot>>
+    listBackups(instanceId: string): Promise<IpcResult<InstanceBackupSummary[]>>
+    restorePreview(instanceId: string, backupId: string): Promise<IpcResult<RestorePreview>>
+    restore(
+      instanceId: string,
+      backupId: string,
+      name?: string
+    ): Promise<IpcResult<TaskSnapshot>>
+  }
+  instanceContent: {
+    listWorlds(instanceId: string): Promise<IpcResult<WorldInfo[]>>
+    backupWorld(instanceId: string, worldId: string): Promise<IpcResult<WorldBackupResult>>
+    listWorldBackups(instanceId: string): Promise<IpcResult<WorldBackupEntry[]>>
+    restoreWorld(instanceId: string, backupFileName: string): Promise<IpcResult<void>>
+    deleteWorld(
+      instanceId: string,
+      worldId: string,
+      createBackup: boolean
+    ): Promise<IpcResult<WorldDeleteResult>>
+    listScreenshots(instanceId: string): Promise<IpcResult<ScreenshotInfo[]>>
+    readScreenshot(instanceId: string, fileName: string): Promise<IpcResult<ScreenshotPreview>>
+    exportScreenshots(
+      instanceId: string,
+      fileNames: string[]
+    ): Promise<IpcResult<ScreenshotExportResult | null>>
+    listServers(instanceId: string): Promise<IpcResult<ServerEntry[]>>
+    addServer(instanceId: string, input: ServerInput): Promise<IpcResult<ServerEntry[]>>
+    updateServer(
+      instanceId: string,
+      index: number,
+      input: ServerInput
+    ): Promise<IpcResult<ServerEntry[]>>
+    removeServer(instanceId: string, index: number): Promise<IpcResult<ServerEntry[]>>
+    pingServer(instanceId: string, index: number): Promise<IpcResult<ServerPingResult>>
+  }
+  resources: {
+    capabilities(): Promise<IpcResult<ProviderCapabilities[]>>
+    search(query: ResourceSearchQuery): Promise<IpcResult<ResourceSearchResult>>
+    getProject(
+      provider: ResourceProviderId,
+      projectId: string,
+      kind: ResourceKind
+    ): Promise<IpcResult<ResourceProjectDetail>>
+    listVersions(
+      provider: ResourceProviderId,
+      projectId: string,
+      kind: ResourceKind,
+      gameVersion?: string,
+      loader?: string
+    ): Promise<IpcResult<ResourceVersionSummary[]>>
+    planInstall(request: InstallPlanRequest): Promise<IpcResult<InstallPlan>>
+    commitInstall(request: InstallCommitRequest): Promise<IpcResult<TaskSnapshot>>
+    checkUpdates(instanceId: string): Promise<IpcResult<ResourceUpdateCheck>>
+    installModpack(input: ModpackInstallInput): Promise<IpcResult<TaskSnapshot>>
+    prepareModpack(input: ModpackInstallInput): Promise<IpcResult<ModpackPreparation>>
+    provideModpackFiles(preparationId: string): Promise<IpcResult<ModpackPreparation | null>>
+  }
+  accounts: {
+    listProviders(): Promise<IpcResult<AuthProviderStatus[]>>
+    listIssuers(): Promise<IpcResult<IssuerSummary[]>>
+    addIssuer(url: string): Promise<IpcResult<IssuerSummary>>
+    removeIssuer(issuerId: string): Promise<IpcResult<IssuerSummary[]>>
+    list(): Promise<IpcResult<AccountSummary[]>>
+    select(accountKey: string): Promise<IpcResult<AccountSummary[]>>
+    remove(accountKey: string): Promise<IpcResult<AccountSummary[]>>
+    beginDeviceLogin(): Promise<IpcResult<DeviceCodeChallenge>>
+    pollDeviceLogin(operationId: string): Promise<IpcResult<LoginPollResult>>
+    cancelLogin(operationId: string): Promise<IpcResult<void>>
+  }
+  diagnostics: {
+    export(): Promise<IpcResult<DiagnosticsExportResult | null>>
+    analyze(instanceId?: string): Promise<IpcResult<DiagnosticReport>>
+    planRepair(instanceId: string): Promise<IpcResult<RepairPlan>>
+    applyRepair(planId: string): Promise<IpcResult<TaskSnapshot>>
+  }
+  storage: {
+    usage(): Promise<IpcResult<StorageUsage>>
+    planCleanup(): Promise<IpcResult<CleanupPlan>>
+    cleanup(planId: string): Promise<IpcResult<CleanupResult>>
+  }
+  network: {
+    setProxy(input: SetProxyInput): Promise<IpcResult<Settings>>
+  }
+  environment: {
+    getStatus(): Promise<IpcResult<EnvironmentInfo>>
+  }
+}
+
+export interface SetProxyInput {
+  mode: 'none' | 'http'
+  host?: string
+  port?: number
+  username?: string
+  password?: string
 }
 
 export const TASK_ID_PATTERN = /^[0-9a-f-]{36}$/i

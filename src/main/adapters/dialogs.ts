@@ -23,18 +23,73 @@ export async function pickPackFile(window?: BrowserWindow): Promise<PackFileChoi
     ? await dialog.showOpenDialog(window, {
         title: '选择整合包',
         properties: ['openFile'],
-        filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack'] }]
+        filters: [
+          { name: 'Minecraft 整合包', extensions: ['mrpack', 'zip'] }
+        ]
       })
     : await dialog.showOpenDialog({
         title: '选择整合包',
         properties: ['openFile'],
-        filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack'] }]
+        filters: [
+          { name: 'Minecraft 整合包', extensions: ['mrpack', 'zip'] }
+        ]
       })
   if (result.canceled || result.filePaths.length !== 1) return null
   const chosen = result.filePaths[0]
-  if (extname(chosen).toLowerCase() !== '.mrpack') return null
+  const extension = extname(chosen).toLowerCase()
+  if (extension !== '.mrpack' && extension !== '.zip') return null
   const fileName = chosen.split(/[\\/]/).pop() ?? 'pack.mrpack'
   return { path: chosen, fileName }
+}
+
+export async function pickRootDirectory(window?: BrowserWindow): Promise<string | null> {
+  const options = {
+    title: '选择游戏目录',
+    properties: ['openDirectory' as const, 'createDirectory' as const]
+  }
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length !== 1) return null
+  return result.filePaths[0]
+}
+
+export async function pickMigrationTarget(window?: BrowserWindow): Promise<string | null> {
+  const options = {
+    title: '选择迁移目标文件夹',
+    properties: ['openDirectory' as const, 'createDirectory' as const]
+  }
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length !== 1) return null
+  return result.filePaths[0]
+}
+
+export async function pickScreenshotExportDirectory(
+  window?: BrowserWindow
+): Promise<string | null> {
+  const options = {
+    title: '选择截图导出位置',
+    properties: ['openDirectory' as const, 'createDirectory' as const]
+  }
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length !== 1) return null
+  return result.filePaths[0]
+}
+
+export async function pickBackupDirectory(window?: BrowserWindow): Promise<string | null> {
+  const options = {
+    title: '选择备份保存位置',
+    properties: ['openDirectory' as const, 'createDirectory' as const]
+  }
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length !== 1) return null
+  return result.filePaths[0]
 }
 
 export async function pickContentFiles(
@@ -55,6 +110,25 @@ export async function pickContentFiles(
   return result.filePaths
     .filter((filePath) => extensions.has(extname(filePath).toLowerCase()))
     .slice(0, MAX_CONTENT_FILES)
+    .map((filePath) => ({ path: filePath, fileName: basename(filePath) }))
+}
+
+export async function pickModpackFiles(
+  window: BrowserWindow | undefined
+): Promise<PackFileChoice[]> {
+  const options = {
+    title: '选择整合包缺件',
+    properties: ['openFile' as const, 'multiSelections' as const],
+    filters: [{ name: '整合包资源文件', extensions: ['jar', 'zip'] }]
+  }
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled) return []
+  const extensions = new Set(['.jar', '.zip'])
+  return result.filePaths
+    .filter((filePath) => extensions.has(extname(filePath).toLowerCase()))
+    .slice(0, 64)
     .map((filePath) => ({ path: filePath, fileName: basename(filePath) }))
 }
 

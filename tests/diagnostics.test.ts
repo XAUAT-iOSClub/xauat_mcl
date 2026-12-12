@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { DEFAULT_ROOT_ID } from '../src/core/instances/roots'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -46,10 +47,11 @@ function makeAppInfo(): AppInfo {
 
 function makeSettings(): Settings {
   return {
-    schemaVersion: 1,
-    download: { strategy: 'auto' },
+    schemaVersion: 2,
+    download: { strategy: 'auto', concurrency: 8, bandwidthKiB: 0, timeoutMs: 30000, retry: 2, proxy: { mode: 'none' } },
     java: { mode: 'manual', path: `/opt/java/bin/java?accessToken=${ACCESS_TOKEN}` },
     memory: { minMb: 1024, maxMb: 4096 },
+    storage: { autoCleanup: false, retentionDays: 14 },
     manualSteps: { registrationConfirmed: true }
   }
 }
@@ -245,7 +247,9 @@ describe('buildDiagnosticsReport', () => {
   it('redacts synthetic settings, errors, and output in the exported report', () => {
     const instances: InstanceSummary[] = [
       {
-        schemaVersion: 2,
+        schemaVersion: 3,
+        rootId: DEFAULT_ROOT_ID,
+        revision: 1,
         id: 'instance-1',
         name: 'Synthetic Instance',
         directory: join(root, 'instances', 'instance-1'),
@@ -262,6 +266,7 @@ describe('buildDiagnosticsReport', () => {
         installTaskId: 'task-0',
         modCount: 42,
         playable: false,
+        rootState: 'ready',
         issue: businessError('AUTH_NETWORK', { message: `clientToken=${CLIENT_TOKEN}` })
       }
     ]

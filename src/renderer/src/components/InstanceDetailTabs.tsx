@@ -1,12 +1,26 @@
 import { useRef } from 'react'
 
-export type InstanceDetailTab = 'overview' | 'mods' | 'resourcepacks' | 'shaderpacks'
+export type InstanceDetailTab =
+  | 'overview'
+  | 'mods'
+  | 'resourcepacks'
+  | 'shaderpacks'
+  | 'online'
+  | 'worlds'
+  | 'screenshots'
+  | 'servers'
+  | 'manage'
 
 const TABS: Array<{ id: InstanceDetailTab; label: string }> = [
   { id: 'overview', label: '概览' },
   { id: 'mods', label: '模组' },
   { id: 'resourcepacks', label: '材质包' },
-  { id: 'shaderpacks', label: '光影' }
+  { id: 'shaderpacks', label: '光影' },
+  { id: 'online', label: '在线资源' },
+  { id: 'worlds', label: '存档' },
+  { id: 'screenshots', label: '截图' },
+  { id: 'servers', label: '服务器' },
+  { id: 'manage', label: '管理' }
 ]
 
 export function InstanceDetailTabs({

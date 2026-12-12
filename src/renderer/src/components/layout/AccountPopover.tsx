@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Check, ExternalLink, Eye, EyeOff, LogOut, Plus, RefreshCw, UserRound, X } from 'lucide'
+import { Check, ExternalLink, Eye, EyeOff, LogOut, Plus, RefreshCw, Server, UserRound, X } from 'lucide'
 import { PUBLIC_CONFIG } from '../../../../shared/config'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
@@ -52,7 +52,7 @@ export interface AccountPopoverProps {
 }
 
 export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JSX.Element | null {
-  const { activeOverlay, closeOverlay } = useUiPreferences()
+  const { activeOverlay, closeOverlay, openOverlay } = useUiPreferences()
   const { session, action, execute, refreshAll } = useLauncherData()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -306,6 +306,15 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
               <button
                 type="button"
                 disabled={action.pending}
+                onClick={() => openOverlay('accounts-manager')}
+                className="btn btn-sm btn-ghost gap-1.5 rounded-full px-3 text-[13px] font-medium"
+              >
+                <StaticLucideIcon icon={Server} size={14} />
+                <span>账号管理</span>
+              </button>
+              <button
+                type="button"
+                disabled={action.pending}
                 onClick={() =>
                   void execute('会话已刷新', () => window.api.auth.restore(), refreshAll)
                 }
@@ -358,6 +367,15 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
             </div>
           </div>
           {loginForm}
+          <button
+            type="button"
+            disabled={action.pending}
+            onClick={() => openOverlay('accounts-manager')}
+            className="mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[11px] py-1.5 text-[13px] font-medium text-secondary-warm hover:text-base-content"
+          >
+            <StaticLucideIcon icon={Server} size={14} />
+            <span>账号与认证服务器管理</span>
+          </button>
         </div>
       )}
     </div>

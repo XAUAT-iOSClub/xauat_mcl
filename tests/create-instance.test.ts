@@ -101,7 +101,7 @@ describe('createInstance', () => {
       })
     )
     expect(created.record).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: 3,
       loader: { type: 'forge', version: '47.2.0', versionId: 'forge-47.2.0-1.20.1' },
       runtimeJavaMajor: 21,
       installerJavaMajor: 17,

@@ -1,4 +1,5 @@
 import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { DEFAULT_ROOT_ID } from '../src/core/instances/roots'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
@@ -66,7 +67,9 @@ function archive(entries: Record<string, string | Uint8Array>): Buffer {
 
 function recordFor(modCount = 0): InstanceRecord {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    rootId: DEFAULT_ROOT_ID,
+    revision: 1,
     id: INSTANCE_ID,
     name: 'Content Test',
     directory: INSTANCE_ID,

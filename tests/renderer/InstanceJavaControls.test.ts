@@ -7,10 +7,12 @@ import type { InstanceSummary } from '../../src/shared/dto'
 
 function instance(path?: string): InstanceSummary {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     id: '0f0f0f0f-1111-4222-8333-444444444444',
     name: '测试实例',
     directory: '0f0f0f0f-1111-4222-8333-444444444444',
+    rootId: '00000000-0000-4000-8000-000000000001',
+    revision: 1,
     minecraftVersion: '1.20.1',
     loader: { type: 'fabric', version: '0.16.9', versionId: 'fabric-loader-0.16.9-1.20.1' },
     java: path ? { mode: 'manual', path } : { mode: 'auto' },
@@ -19,7 +21,8 @@ function instance(path?: string): InstanceSummary {
     installedAt: '2026-01-02T03:04:05.000Z',
     installTaskId: 'task-1',
     modCount: 0,
-    playable: true
+    playable: true,
+    rootState: 'ready'
   }
 }
 

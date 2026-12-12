@@ -91,7 +91,96 @@ const api: LauncherApi = {
     confirmManualStep: (step) => invoke(IPC.onboardingConfirmManualStep, step)
   },
   diagnostics: {
-    export: () => invoke(IPC.diagnosticsExport)
+    export: () => invoke(IPC.diagnosticsExport),
+    analyze: (instanceId) => invoke(IPC.diagnosticsAnalyze, instanceId),
+    planRepair: (instanceId) => invoke(IPC.diagnosticsPlanRepair, instanceId),
+    applyRepair: (planId) => invoke(IPC.diagnosticsApplyRepair, planId)
+  },
+  roots: {
+    list: () => invoke(IPC.rootsList),
+    chooseAndRegister: () => invoke(IPC.rootsChooseAndRegister),
+    scanImport: (rootId) => invoke(IPC.rootsScanImport, rootId),
+    planImport: (rootId, relativePaths) =>
+      invoke(IPC.rootsPlanImport, rootId, relativePaths),
+    commitImport: (planId) => invoke(IPC.rootsCommitImport, planId),
+    planMigration: (rootId) => invoke(IPC.rootsPlanMigration, rootId),
+    migrate: (planId) => invoke(IPC.rootsMigrate, planId)
+  },
+  instanceOperations: {
+    rename: (instanceId, name) => invoke(IPC.instancesRename, instanceId, name),
+    updatePreferences: (instanceId, patch) =>
+      invoke(IPC.instancesUpdatePreferences, instanceId, patch),
+    copyPreview: (instanceId, input) =>
+      invoke(IPC.instancesCopyPreview, instanceId, input),
+    copy: (instanceId, input) => invoke(IPC.instancesCopy, instanceId, input),
+    backup: (instanceId, input) => invoke(IPC.instancesBackup, instanceId, input),
+    listBackups: (instanceId) => invoke(IPC.instancesListBackups, instanceId),
+    restorePreview: (instanceId, backupId) =>
+      invoke(IPC.instancesRestorePreview, instanceId, backupId),
+    restore: (instanceId, backupId, name) =>
+      invoke(IPC.instancesRestore, instanceId, backupId, name)
+  },
+  instanceContent: {
+    listWorlds: (instanceId) => invoke(IPC.contentListWorlds, instanceId),
+    backupWorld: (instanceId, worldId) =>
+      invoke(IPC.contentBackupWorld, instanceId, worldId),
+    listWorldBackups: (instanceId) => invoke(IPC.contentListWorldBackups, instanceId),
+    restoreWorld: (instanceId, backupFileName) =>
+      invoke(IPC.contentRestoreWorld, instanceId, backupFileName),
+    deleteWorld: (instanceId, worldId, createBackup) =>
+      invoke(IPC.contentDeleteWorld, instanceId, worldId, createBackup),
+    listScreenshots: (instanceId) => invoke(IPC.contentListScreenshots, instanceId),
+    readScreenshot: (instanceId, fileName) =>
+      invoke(IPC.contentReadScreenshot, instanceId, fileName),
+    exportScreenshots: (instanceId, fileNames) =>
+      invoke(IPC.contentExportScreenshots, instanceId, fileNames),
+    listServers: (instanceId) => invoke(IPC.contentListServers, instanceId),
+    addServer: (instanceId, input) => invoke(IPC.contentAddServer, instanceId, input),
+    updateServer: (instanceId, index, input) =>
+      invoke(IPC.contentUpdateServer, instanceId, index, input),
+    removeServer: (instanceId, index) =>
+      invoke(IPC.contentRemoveServer, instanceId, index),
+    pingServer: (instanceId, index) =>
+      invoke(IPC.contentPingServer, instanceId, index)
+  },
+  resources: {
+    capabilities: () => invoke(IPC.resourcesCapabilities),
+    search: (query) => invoke(IPC.resourcesSearch, query),
+    getProject: (provider, projectId, kind) =>
+      invoke(IPC.resourcesGetProject, provider, projectId, kind),
+    listVersions: (provider, projectId, kind, gameVersion, loader) =>
+      invoke(IPC.resourcesListVersions, provider, projectId, kind, gameVersion, loader),
+    planInstall: (request) => invoke(IPC.resourcesPlanInstall, request),
+    commitInstall: (request) => invoke(IPC.resourcesCommitInstall, request),
+    checkUpdates: (instanceId) => invoke(IPC.resourcesCheckUpdates, instanceId),
+    installModpack: (input) => invoke(IPC.resourcesInstallModpack, input),
+    prepareModpack: (input) => invoke(IPC.resourcesPrepareModpack, input),
+    provideModpackFiles: (preparationId) =>
+      invoke(IPC.resourcesProvideModpackFiles, preparationId)
+  },
+  accounts: {
+    listProviders: () => invoke(IPC.accountsListProviders),
+    listIssuers: () => invoke(IPC.accountsListIssuers),
+    addIssuer: (url) => invoke(IPC.accountsAddIssuer, url),
+    removeIssuer: (issuerId) => invoke(IPC.accountsRemoveIssuer, issuerId),
+    list: () => invoke(IPC.accountsList),
+    select: (accountKey) => invoke(IPC.accountsSelect, accountKey),
+    remove: (accountKey) => invoke(IPC.accountsRemove, accountKey),
+    beginDeviceLogin: () => invoke(IPC.accountsBeginDeviceLogin),
+    pollDeviceLogin: (operationId) =>
+      invoke(IPC.accountsPollDeviceLogin, operationId),
+    cancelLogin: (operationId) => invoke(IPC.accountsCancelLogin, operationId)
+  },
+  storage: {
+    usage: () => invoke(IPC.storageUsage),
+    planCleanup: () => invoke(IPC.storagePlanCleanup),
+    cleanup: (planId) => invoke(IPC.storageCleanup, planId)
+  },
+  network: {
+    setProxy: (input) => invoke(IPC.networkSetProxy, input)
+  },
+  environment: {
+    getStatus: () => invoke(IPC.environmentGetStatus)
   },
   updates: {
     check: () => invoke(IPC.updatesCheck),

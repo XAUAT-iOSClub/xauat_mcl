@@ -7,10 +7,13 @@ import { PUBLIC_CONFIG } from '../shared/config'
 import { ApplicationService } from './services/application'
 import { registerIpc, type IpcRegistration } from './ipc/register'
 import { confirmQuitWithRunningGame } from './adapters/dialogs'
+import { loadIntegrationEnvironment } from './adapters/environment'
+import { NetworkProxyAdapter } from './adapters/proxy'
 
 let mainWindow: BrowserWindow | null = null
 let application: ApplicationService | null = null
 let ipcRegistration: IpcRegistration | null = null
+let networkProxy: NetworkProxyAdapter | null = null
 let shutdownDone = false
 let quitting = false
 
@@ -76,9 +79,19 @@ function createWindow(): void {
 }
 
 async function start(): Promise<void> {
+  const dataRoot = app.getPath('userData')
+  const environment = await loadIntegrationEnvironment({
+    isPackaged: app.isPackaged,
+    dataRoot,
+    devRoot: process.cwd()
+  })
+  networkProxy = new NetworkProxyAdapter()
   application = await ApplicationService.create({
-    dataRoot: app.getPath('userData'),
-    broadcast
+    dataRoot,
+    broadcast,
+    fetchImpl: networkProxy.fetchImpl,
+    environment,
+    applyProxy: (proxy, credentials) => networkProxy!.configure(proxy, credentials)
   })
   ipcRegistration = registerIpc({ service: application, getWindow: () => mainWindow })
   createWindow()
@@ -152,5 +165,7 @@ if (!hasSingleInstanceLock) {
   app.on('will-quit', () => {
     ipcRegistration?.dispose()
     ipcRegistration = null
+    networkProxy?.dispose()
+    networkProxy = null
   })
 }

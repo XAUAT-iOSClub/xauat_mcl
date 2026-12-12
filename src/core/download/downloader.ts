@@ -6,6 +6,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { DownloadStrategy } from '../../shared/dto'
 import { businessError, errorFromUnknown, type BusinessError } from '../../shared/errors'
+import { consumeBandwidth, withDownloadSlot } from '../network/budget'
 
 export type DownloadSourceId = 'official' | 'mirror' | 'cache'
 
@@ -385,20 +386,27 @@ export async function downloadFiles(
       try {
         for (const candidate of candidates) {
           for (let attempt = 0; attempt < attemptsPerUrl && !succeeded; attempt += 1) {
-            const result = await attemptDownload(request, candidate, {
-              fetchImpl,
-              timeoutMs,
-              signal: batchAbort.signal,
-              temporary,
-              cachePath,
-              expected,
-              ensuredDirs,
-              onProgress: (bytes, chunkBytes) => {
-                speedTracker.recordNetworkBytes(chunkBytes)
-                setInFlightBytes(index, Math.min(bytes, expected.size ?? bytes))
-                emitProgress(request.id, candidate.source)
-              }
-            })
+            // The global budget is an outer gate around one URL attempt, so a
+            // slot is released between mirror/attempt fallbacks. With the
+            // default unlimited budget this is a no-op for per-call concurrency.
+            const result = await withDownloadSlot(
+              () =>
+                attemptDownload(request, candidate, {
+                  fetchImpl,
+                  timeoutMs,
+                  signal: batchAbort.signal,
+                  temporary,
+                  cachePath,
+                  expected,
+                  ensuredDirs,
+                  onProgress: (bytes, chunkBytes) => {
+                    speedTracker.recordNetworkBytes(chunkBytes)
+                    setInFlightBytes(index, Math.min(bytes, expected.size ?? bytes))
+                    emitProgress(request.id, candidate.source)
+                  }
+                }),
+              batchAbort.signal
+            )
             if (result.ok) {
               succeeded = true
               recordCompleted({
@@ -586,14 +594,23 @@ async function attemptDownload(
     }
     let written = resuming ? existing : 0
     const counter = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
+      async transform(chunk: Buffer, _encoding, callback) {
         written += chunk.length
         if (!resuming) {
           for (const key of wantedHashes) streamHashers[key]?.update(chunk)
         }
-        armTimeout()
-        context.onProgress(written, chunk.length)
-        callback(null, chunk)
+        try {
+          // Global bandwidth throttling counts bytes read from the network
+          // (resumed ranges and retries included); cache hits never reach here.
+          await consumeBandwidth(chunk.length, context.signal)
+          // Re-arm the idle timeout after any throttling delay so a low
+          // bandwidth limit is not mistaken for a stalled connection.
+          armTimeout()
+          context.onProgress(written, chunk.length)
+          callback(null, chunk)
+        } catch (error) {
+          callback(error as Error)
+        }
       }
     })
     const fileStream = createWriteStream(temporary, {

@@ -23,6 +23,8 @@ const STAGE_RANK: Record<TaskStage, number> = {
   verifying: 2,
   installing: 3,
   committing: 3,
+  'needs-action': 3,
+  recovering: 2,
   done: 4
 }
 

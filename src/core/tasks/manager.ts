@@ -69,7 +69,16 @@ const TASK_TYPES: readonly TaskType[] = [
   'install-local',
   'install-featured',
   'create-instance',
-  'java-install'
+  'java-install',
+  'instance-copy',
+  'instance-import',
+  'instance-backup',
+  'instance-restore',
+  'instance-migrate',
+  'resource-install',
+  'resource-update',
+  'modpack-import',
+  'diagnostics-repair'
 ]
 const TASK_STATUSES: readonly TaskStatus[] = [
   'queued',
@@ -85,7 +94,9 @@ const TASK_STAGES: readonly TaskStage[] = [
   'verifying',
   'installing',
   'committing',
-  'done'
+  'done',
+  'needs-action',
+  'recovering'
 ]
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TASK_FILE_PATTERN = /^[0-9a-f-]{36}\.json$/i
@@ -157,12 +168,22 @@ function normalizeTarget(value: unknown): TaskTarget | undefined {
     return undefined
   }
   const target: TaskTarget = { instanceName: value.instanceName }
+  if (typeof value.instanceId === 'string' && UUID_PATTERN.test(value.instanceId))
+    target.instanceId = value.instanceId
   if (typeof value.packSha256 === 'string' && /^[0-9a-f]{64}$/i.test(value.packSha256))
     target.packSha256 = value.packSha256
   if (typeof value.packVersion === 'string' && value.packVersion.length <= 80)
     target.packVersion = value.packVersion
   if (typeof value.runtimeId === 'string' && value.runtimeId.length <= 80)
     target.runtimeId = value.runtimeId
+  if (typeof value.resourceName === 'string' && value.resourceName.length <= 200)
+    target.resourceName = value.resourceName
+  if (typeof value.provider === 'string' && /^[a-z]{2,20}$/.test(value.provider))
+    target.provider = value.provider
+  if (typeof value.projectId === 'string' && /^[A-Za-z0-9._-]{1,80}$/.test(value.projectId))
+    target.projectId = value.projectId
+  if (typeof value.versionId === 'string' && /^[A-Za-z0-9._-]{1,80}$/.test(value.versionId))
+    target.versionId = value.versionId
   return target
 }
 
@@ -250,7 +271,8 @@ export class TaskManager {
 
   constructor(
     private readonly paths: DataPaths,
-    private readonly onError?: (error: unknown) => void
+    private readonly onError?: (error: unknown) => void,
+    private readonly instanceStore?: InstanceStore
   ) {}
 
   async init(): Promise<void> {
@@ -264,7 +286,7 @@ export class TaskManager {
       else throw error
     }
 
-    const instanceStore = new InstanceStore(this.paths)
+    const instanceStore = this.instanceStore ?? new InstanceStore(this.paths)
     let instances: Awaited<ReturnType<InstanceStore['list']>> | undefined
     for (const file of files) {
       if (!TASK_FILE_PATTERN.test(file)) continue

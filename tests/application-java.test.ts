@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { DEFAULT_ROOT_ID } from '../src/core/instances/roots'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,7 +120,9 @@ function recordFor(
   overrides: Partial<Pick<InstanceRecord, 'minecraftVersion' | 'runtimeJavaMajor' | 'java'>> = {}
 ): InstanceRecord {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    rootId: DEFAULT_ROOT_ID,
+    revision: 1,
     id: INSTANCE_ID,
     name: 'Java Test',
     directory: INSTANCE_ID,

@@ -548,7 +548,7 @@ export class LoaderRuntime implements InstallRuntime {
           // confirmation available; a failed taskkill must quarantine.
           return taskkillSucceeded && childClosed
         }
-        return !processAlive(-pid) && !processAlive(pid)
+        return childClosed && !processAlive(-pid) && !processAlive(pid)
       }
       const maybeFinishTermination = (): void => {
         if (settled || !terminationError) return

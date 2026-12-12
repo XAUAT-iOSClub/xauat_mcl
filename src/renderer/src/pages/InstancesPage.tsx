@@ -15,9 +15,14 @@ import { LOADER_LABELS, type InstanceSource, type InstanceSummary } from '../../
 import { CloudModpacksSection, type CloudModpackEntry } from '../components/CloudModpacksSection'
 import { InstanceDetailTabs, type InstanceDetailTab } from '../components/InstanceDetailTabs'
 import { InstanceJavaControls } from '../components/InstanceJavaControls'
+import { InstanceManagePanel } from '../components/InstanceManagePanel'
 import { InstanceModsPanel } from '../components/InstanceModsPanel'
+import { InstanceOnlineResourcesPanel } from '../components/InstanceOnlineResourcesPanel'
 import { InstanceResourcePacksPanel } from '../components/InstanceResourcePacksPanel'
+import { InstanceScreenshotsPanel } from '../components/InstanceScreenshotsPanel'
+import { InstanceServersPanel } from '../components/InstanceServersPanel'
 import { InstanceShaderPacksPanel } from '../components/InstanceShaderPacksPanel'
+import { InstanceWorldsPanel } from '../components/InstanceWorldsPanel'
 import { InstallingTasksHero, InstallingTasksSidebarList } from '../components/InstallingTasksView'
 import { isActiveInstanceInstallTask } from '../components/layout/taskLabels'
 import { StaticLucideIcon } from '../components/ui/AppIcon'
@@ -31,6 +36,8 @@ function describeSource(source: InstanceSource): string {
       return `社团包 ${source.packVersion}`
     case 'local':
       return `本地包 ${source.fileName}`
+    case 'resource':
+      return `在线包 ${source.provider}`
     case 'manual':
       return '手动创建'
   }
@@ -460,12 +467,48 @@ export function InstancesPage(): React.JSX.Element {
                       running={selectedRunning}
                       onChanged={instances.reload}
                     />
-                  ) : (
+                  ) : detailTab === 'shaderpacks' ? (
                     <InstanceShaderPacksPanel
                       key={`${selectedInstance.id}:shaderpacks`}
                       instance={selectedInstance}
                       running={selectedRunning}
                       onChanged={instances.reload}
+                    />
+                  ) : detailTab === 'online' ? (
+                    <InstanceOnlineResourcesPanel
+                      key={`${selectedInstance.id}:online`}
+                      instance={selectedInstance}
+                      disabled={action.pending}
+                      onChanged={instances.reload}
+                      onTasksChanged={tasks.reload}
+                    />
+                  ) : detailTab === 'worlds' ? (
+                    <InstanceWorldsPanel
+                      key={`${selectedInstance.id}:worlds`}
+                      instance={selectedInstance}
+                      running={selectedRunning}
+                      disabled={action.pending}
+                    />
+                  ) : detailTab === 'screenshots' ? (
+                    <InstanceScreenshotsPanel
+                      key={`${selectedInstance.id}:screenshots`}
+                      instance={selectedInstance}
+                      disabled={action.pending}
+                    />
+                  ) : detailTab === 'servers' ? (
+                    <InstanceServersPanel
+                      key={`${selectedInstance.id}:servers`}
+                      instance={selectedInstance}
+                      disabled={action.pending}
+                    />
+                  ) : (
+                    <InstanceManagePanel
+                      key={`${selectedInstance.id}:manage`}
+                      instance={selectedInstance}
+                      running={selectedRunning}
+                      disabled={action.pending}
+                      onChanged={instances.reload}
+                      onTasksChanged={tasks.reload}
                     />
                   )}
                 </div>

@@ -3,22 +3,30 @@ import { join } from 'node:path'
 import {
   LOADER_TYPES,
   type InstanceLoader,
+  type InstancePreferences,
   type InstanceRecord,
   type InstanceSource,
   type InstanceSummary,
-  type LoaderType
+  type LoaderType,
+  type RootState
 } from '../../shared/dto'
 import { businessError, unwrapBusinessError } from '../../shared/errors'
 import { isJavaExecutablePath, isSafePathSegment } from '../../shared/paths'
 import type { DataPaths } from '../data/paths'
-import { instanceMinecraftPath, instancePath, instanceRecordLockPath } from '../data/paths'
+import {
+  instanceMinecraftPathForRoot,
+  instanceRecordLockPath,
+  rootInstancesDir
+} from '../data/paths'
 import { writeJsonAtomic } from '../fs/atomic'
 import { javaMajorForMinecraft } from '../java/rules'
 import { withFileLock } from '../locks'
+import { DEFAULT_ROOT_ID, RootStore } from './roots'
 
 const INSTANCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const VERSION_VALUE = /^[A-Za-z0-9._+-]{1,80}$/
 const VERSION_ID = /^[A-Za-z0-9._+-]{1,120}$/
+const ACCOUNT_REF = /^[A-Za-z0-9._:-]{1,200}$/
 
 const instanceWriteQueues = new Map<string, Promise<unknown>>()
 const RECORD_LOCK_RETRY_MS = 25
@@ -76,6 +84,26 @@ function validateInstanceSource(value: unknown): InstanceSource {
       throw businessError('INSTANCE_INVALID', { message: '实例来源信息无效。' })
     }
     return { kind: 'featured', packVersion: value.packVersion, sha256 }
+  }
+  if (value.kind === 'resource') {
+    if (
+      (value.provider !== 'modrinth' && value.provider !== 'curseforge') ||
+      typeof value.projectId !== 'string' ||
+      value.projectId.length === 0 ||
+      value.projectId.length > 80 ||
+      typeof value.versionId !== 'string' ||
+      value.versionId.length === 0 ||
+      value.versionId.length > 80
+    ) {
+      throw businessError('INSTANCE_INVALID', { message: '实例来源信息无效。' })
+    }
+    return {
+      kind: 'resource',
+      provider: value.provider,
+      projectId: value.projectId,
+      versionId: value.versionId,
+      sha256
+    }
   }
   throw businessError('INSTANCE_INVALID', { message: '实例来源信息无效。' })
 }
@@ -168,10 +196,68 @@ function validateJavaSelection(value: unknown): InstanceRecord['java'] {
   throw businessError('INSTANCE_INVALID', { message: '实例 Java 设置无效。' })
 }
 
+export function validateInstancePreferences(value: unknown): InstancePreferences | undefined {
+  if (value === undefined) return undefined
+  if (!isRecord(value)) {
+    throw businessError('INSTANCE_INVALID', { message: '实例偏好设置无效。' })
+  }
+  const preferences: InstancePreferences = {}
+  if (value.memory !== undefined) {
+    if (!isRecord(value.memory)) {
+      throw businessError('INSTANCE_INVALID', { message: '实例内存设置无效。' })
+    }
+    const { minMb, maxMb } = value.memory
+    if (
+      typeof minMb !== 'number' ||
+      !Number.isInteger(minMb) ||
+      minMb < 256 ||
+      minMb > 65536 ||
+      typeof maxMb !== 'number' ||
+      !Number.isInteger(maxMb) ||
+      maxMb < 256 ||
+      maxMb > 65536 ||
+      minMb > maxMb
+    ) {
+      throw businessError('INSTANCE_INVALID', { message: '实例内存设置无效。' })
+    }
+    preferences.memory = { minMb, maxMb }
+  }
+  if (value.window !== undefined) {
+    if (!isRecord(value.window)) {
+      throw businessError('INSTANCE_INVALID', { message: '实例窗口设置无效。' })
+    }
+    const { width, height, fullscreen } = value.window
+    if (
+      typeof width !== 'number' ||
+      !Number.isInteger(width) ||
+      width < 320 ||
+      width > 7680 ||
+      typeof height !== 'number' ||
+      !Number.isInteger(height) ||
+      height < 240 ||
+      height > 4320
+    ) {
+      throw businessError('INSTANCE_INVALID', { message: '实例窗口设置无效。' })
+    }
+    if (fullscreen !== undefined && typeof fullscreen !== 'boolean') {
+      throw businessError('INSTANCE_INVALID', { message: '实例窗口设置无效。' })
+    }
+    preferences.window = { width, height, ...(fullscreen !== undefined ? { fullscreen } : {}) }
+  }
+  if (value.accountRef !== undefined) {
+    if (typeof value.accountRef !== 'string' || !ACCOUNT_REF.test(value.accountRef)) {
+      throw businessError('INSTANCE_INVALID', { message: '实例账号偏好无效。' })
+    }
+    preferences.accountRef = value.accountRef
+  }
+  return Object.keys(preferences).length > 0 ? preferences : undefined
+}
+
 export function validateInstanceRecord(value: unknown): InstanceRecord {
   if (!isRecord(value)) throw businessError('INSTANCE_INVALID', { message: '实例元数据格式无效。' })
-  const legacy = value.schemaVersion === 1
-  if (!legacy && value.schemaVersion !== 2) {
+  const legacyV1 = value.schemaVersion === 1
+  const legacyV2 = value.schemaVersion === 2
+  if (!legacyV1 && !legacyV2 && value.schemaVersion !== 3) {
     throw businessError('INSTANCE_INVALID', { message: '实例元数据版本不兼容。' })
   }
   if (typeof value.id !== 'string' || !INSTANCE_ID.test(value.id)) {
@@ -191,10 +277,10 @@ export function validateInstanceRecord(value: unknown): InstanceRecord {
     throw businessError('INSTANCE_INVALID', { message: '实例游戏版本无效。' })
   }
   const loader = validateLoader(
-    legacy && isRecord(value.loader)
+    legacyV1 && isRecord(value.loader)
       ? { ...value.loader, minecraftVersion: value.minecraftVersion }
       : value.loader,
-    legacy
+    legacyV1
   )
   const java = validateJavaSelection(value.java)
   if (typeof value.installedAt !== 'string' || Number.isNaN(Date.parse(value.installedAt))) {
@@ -210,20 +296,42 @@ export function validateInstanceRecord(value: unknown): InstanceRecord {
   ) {
     throw businessError('INSTANCE_INVALID', { message: '实例 Mod 数量无效。' })
   }
-  const runtimeJavaMajor = legacy
+  let rootId = DEFAULT_ROOT_ID
+  if (!legacyV1 && !legacyV2) {
+    if (typeof value.rootId !== 'string' || !INSTANCE_ID.test(value.rootId)) {
+      throw businessError('INSTANCE_INVALID', { message: '实例根目录标识无效。' })
+    }
+    rootId = value.rootId
+  }
+  let revision = 1
+  if (!legacyV1 && !legacyV2) {
+    if (
+      typeof value.revision !== 'number' ||
+      !Number.isInteger(value.revision) ||
+      value.revision < 1
+    ) {
+      throw businessError('INSTANCE_INVALID', { message: '实例修订号无效。' })
+    }
+    revision = value.revision
+  }
+  const runtimeJavaMajor = legacyV1
     ? javaMajorForMinecraft(value.minecraftVersion)
     : validateJavaMajor(value.runtimeJavaMajor, '运行 Java 主版本')
-  const installerJavaMajor = legacy
+  const installerJavaMajor = legacyV1
     ? undefined
     : validateJavaMajor(value.installerJavaMajor, '安装 Java 主版本')
+  const preferences = legacyV1 ? undefined : validateInstancePreferences(value.preferences)
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     id: value.id,
     name: value.name,
     directory: value.id,
+    rootId,
     minecraftVersion: value.minecraftVersion,
     loader,
     java,
+    ...(preferences ? { preferences } : {}),
+    revision,
     ...(runtimeJavaMajor !== undefined ? { runtimeJavaMajor } : {}),
     ...(installerJavaMajor !== undefined ? { installerJavaMajor } : {}),
     source: validateInstanceSource(value.source),
@@ -233,31 +341,81 @@ export function validateInstanceRecord(value: unknown): InstanceRecord {
   }
 }
 
+interface RootCandidate {
+  rootId: string
+  path: string
+  state: RootState
+}
+
+interface LocatedInstance {
+  recordPath: string
+  raw: string
+  record: InstanceRecord
+  sourceSchema: 1 | 2 | 3
+  rootPath: string
+  rootState: RootState
+}
+
 export class InstanceStore {
-  constructor(private readonly paths: DataPaths) {}
+  constructor(
+    private readonly paths: DataPaths,
+    private readonly roots?: RootStore
+  ) {}
+
+  private async rootCandidates(): Promise<RootCandidate[]> {
+    if (!this.roots) {
+      return [{ rootId: DEFAULT_ROOT_ID, path: this.paths.root, state: 'ready' }]
+    }
+    const summaries = await this.roots.list()
+    return summaries.map((root) => ({ rootId: root.id, path: root.path, state: root.state }))
+  }
+
+  private async findInstanceRoot(instanceId: string): Promise<RootCandidate | undefined> {
+    assertInstanceId(instanceId)
+    for (const candidate of await this.rootCandidates()) {
+      if (candidate.state !== 'ready') continue
+      try {
+        const info = await stat(join(rootInstancesDir(candidate.path), instanceId, 'instance.json'))
+        if (info.isFile()) return candidate
+      } catch {
+        // Not in this root; try the next registered root.
+      }
+    }
+    return undefined
+  }
+
+  async rootPathFor(rootId: string): Promise<string> {
+    if (!this.roots) {
+      if (rootId !== DEFAULT_ROOT_ID) throw businessError('ROOT_NOT_FOUND')
+      return this.paths.root
+    }
+    return this.roots.pathOf(rootId)
+  }
 
   async list(): Promise<InstanceSummary[]> {
-    let entries: DirectoryEntry[]
-    try {
-      entries = await readdir(this.paths.instancesDir, { withFileTypes: true })
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-      throw businessError('IO_ERROR', {
-        context: { reason: (error as NodeJS.ErrnoException).code ?? 'unknown' }
-      })
-    }
     const instances: InstanceSummary[] = []
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue
-      if (!INSTANCE_ID.test(entry.name)) continue
+    for (const candidate of await this.rootCandidates()) {
+      if (candidate.state !== 'ready') continue
+      let entries: DirectoryEntry[]
       try {
-        const record = await this.readRecord(entry.name)
-        instances.push({
-          ...record,
-          playable: await this.isPlayable(record)
-        })
-      } catch {
-        // Incomplete or corrupted instance directories are not listed as playable.
+        entries = await readdir(rootInstancesDir(candidate.path), { withFileTypes: true })
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+        continue
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue
+        if (!INSTANCE_ID.test(entry.name)) continue
+        try {
+          const record = await this.readRecordFromRoot(entry.name, candidate)
+          instances.push({
+            ...record,
+            playable: await this.isPlayable(record),
+            rootState: 'ready'
+          })
+        } catch {
+          // Incomplete or corrupted instance directories are not listed as playable.
+        }
       }
     }
     instances.sort((a, b) => b.installedAt.localeCompare(a.installedAt))
@@ -266,37 +424,48 @@ export class InstanceStore {
 
   async get(instanceId: string): Promise<InstanceSummary> {
     assertInstanceId(instanceId)
-    const record = await this.readRecord(instanceId)
-    const playable = await this.isPlayable(record)
+    const located = await this.locate(instanceId)
+    await this.migrateIfNeeded(located)
+    const playable = await this.isPlayableAt(located.record, located.rootPath)
     return {
-      ...record,
+      ...located.record,
       playable,
+      rootState: located.rootState,
       ...(playable ? {} : { issue: businessError('INSTANCE_INVALID') })
     }
   }
 
-  async readRecord(instanceId: string): Promise<InstanceRecord> {
-    const current = await this.readValidatedRecord(instanceId)
-    if (current.legacy && (await this.versionMetadataExists(current.record.loader.versionId))) {
-      // Migration is opportunistic: if another process is writing the record,
-      // this read still succeeds and the next read retries the migration.
-      await withFileLock(
-        instanceRecordLockPath(this.paths, instanceId),
-        () => this.migrateLegacyRecord(instanceId),
-        { purpose: 'instance-migration', staleAfterMs: 60_000 }
-      ).catch(() => undefined)
+  private async migrateIfNeeded(located: LocatedInstance): Promise<void> {
+    if (located.sourceSchema === 3) return
+    const needsVersionMetadata = located.sourceSchema === 1
+    if (needsVersionMetadata && !(await this.versionMetadataExists(located.record.loader.versionId))) {
+      return
     }
+    // Migration is opportunistic: if another process is writing the record,
+    // this read still succeeds and the next read retries the migration.
+    await withFileLock(
+      instanceRecordLockPath(this.paths, located.record.id),
+      () => this.migrateLegacyRecord(located.record.id),
+      { purpose: 'instance-migration', staleAfterMs: 60_000 }
+    ).catch(() => undefined)
+  }
+
+  private async locate(instanceId: string): Promise<LocatedInstance> {
+    assertInstanceId(instanceId)
+    const candidate = await this.findInstanceRoot(instanceId)
+    if (!candidate) throw businessError('INSTANCE_NOT_FOUND')
+    return this.readLocated(instanceId, candidate)
+  }
+
+  async readRecord(instanceId: string): Promise<InstanceRecord> {
+    const current = await this.locate(instanceId)
+    await this.migrateIfNeeded(current)
     return current.record
   }
 
-  private async readValidatedRecord(instanceId: string): Promise<{
-    recordPath: string
-    raw: string
-    record: InstanceRecord
-    legacy: boolean
-  }> {
+  private async readLocated(instanceId: string, candidate: RootCandidate): Promise<LocatedInstance> {
     assertInstanceId(instanceId)
-    const recordPath = join(instancePath(this.paths, instanceId), 'instance.json')
+    const recordPath = join(rootInstancesDir(candidate.path), instanceId, 'instance.json')
     let raw: string
     try {
       raw = await readFile(recordPath, 'utf8')
@@ -315,19 +484,40 @@ export class InstanceStore {
     }
     const record = validateInstanceRecord(parsed)
     if (record.id !== instanceId) throw businessError('INSTANCE_INVALID')
-    return { recordPath, raw, record, legacy: isRecord(parsed) && parsed.schemaVersion === 1 }
+    if (record.rootId !== candidate.rootId) throw businessError('INSTANCE_INVALID')
+    const sourceSchema =
+      isRecord(parsed) && (parsed.schemaVersion === 1 || parsed.schemaVersion === 2)
+        ? parsed.schemaVersion
+        : 3
+    return {
+      recordPath,
+      raw,
+      record,
+      sourceSchema,
+      rootPath: candidate.path,
+      rootState: candidate.state
+    }
+  }
+
+  private async readRecordFromRoot(
+    instanceId: string,
+    candidate: RootCandidate
+  ): Promise<InstanceRecord> {
+    const located = await this.readLocated(instanceId, candidate)
+    return located.record
   }
 
   private async migrateLegacyRecord(instanceId: string): Promise<void> {
-    let latest: Awaited<ReturnType<InstanceStore['readValidatedRecord']>>
+    let latest: LocatedInstance
     try {
-      latest = await this.readValidatedRecord(instanceId)
+      latest = await this.locate(instanceId)
     } catch {
       return
     }
-    if (!latest.legacy) return
-    if (!(await this.versionMetadataExists(latest.record.loader.versionId))) return
-    await this.persistLegacyMigration(latest.recordPath, latest.raw, latest.record)
+    if (latest.sourceSchema === 3) return
+    if (latest.sourceSchema === 1 && !(await this.versionMetadataExists(latest.record.loader.versionId)))
+      return
+    await this.persistLegacyMigration(latest.recordPath, latest.raw, latest.record, latest.sourceSchema)
   }
 
   private async versionMetadataExists(versionId: string): Promise<boolean> {
@@ -343,9 +533,11 @@ export class InstanceStore {
   private async persistLegacyMigration(
     recordPath: string,
     originalRaw: string,
-    record: InstanceRecord
+    record: InstanceRecord,
+    sourceSchema: 1 | 2 | 3
   ): Promise<void> {
-    const backupPath = `${recordPath}.schema1.bak`
+    if (sourceSchema === 3) return
+    const backupPath = `${recordPath}.schema${sourceSchema}.bak`
     try {
       await writeFile(backupPath, originalRaw, { encoding: 'utf8', flag: 'wx' })
     } catch (error) {
@@ -359,28 +551,74 @@ export class InstanceStore {
     }
   }
 
+  async rename(instanceId: string, name: string): Promise<InstanceRecord> {
+    const normalized = name.trim()
+    if (normalized.length === 0 || normalized.length > 120) {
+      throw businessError('INVALID_INPUT', { context: { field: 'name' } })
+    }
+    return this.updateRecord(instanceId, 'instance-rename', (current) => ({
+      ...current,
+      name: normalized
+    }))
+  }
+
   async updateJava(instanceId: string, java: InstanceRecord['java']): Promise<InstanceRecord> {
-    assertInstanceId(instanceId)
-    return enqueueInstanceWrite(instanceId, () =>
-      this.withRecordLock(instanceId, 'instance-update-java', async () => {
-        const current = await this.readValidatedRecord(instanceId)
-        const updated = validateInstanceRecord({ ...current.record, java })
-        await this.writeLegacyBackup(current.recordPath, current.raw, current.legacy)
-        await writeJsonAtomic(current.recordPath, updated)
-        return updated
-      })
-    )
+    return this.updateRecord(instanceId, 'instance-update-java', (current) => ({ ...current, java }))
   }
 
   async updateModCount(instanceId: string, modCount: number): Promise<InstanceRecord> {
+    return this.updateRecord(instanceId, 'instance-update-mod-count', (current) => ({
+      ...current,
+      modCount
+    }))
+  }
+
+  async updatePreferences(
+    instanceId: string,
+    patch: {
+      memory?: { minMb: number; maxMb: number } | null
+      window?: { width: number; height: number; fullscreen?: boolean } | null
+      accountRef?: string | null
+    }
+  ): Promise<InstanceRecord> {
+    return this.updateRecord(instanceId, 'instance-update-preferences', (current) => {
+      const preferences: InstancePreferences = { ...(current.preferences ?? {}) }
+      if (patch.memory === null) delete preferences.memory
+      else if (patch.memory) preferences.memory = patch.memory
+      if (patch.window === null) delete preferences.window
+      else if (patch.window) preferences.window = patch.window
+      if (patch.accountRef === null) delete preferences.accountRef
+      else if (typeof patch.accountRef === 'string') preferences.accountRef = patch.accountRef
+      return {
+        ...current,
+        ...(Object.keys(preferences).length > 0 ? { preferences } : { preferences: undefined })
+      }
+    })
+  }
+
+  private async updateRecord(
+    instanceId: string,
+    purpose: string,
+    update: (current: InstanceRecord) => InstanceRecord
+  ): Promise<InstanceRecord> {
     assertInstanceId(instanceId)
     return enqueueInstanceWrite(instanceId, () =>
-      this.withRecordLock(instanceId, 'instance-update-mod-count', async () => {
-        const current = await this.readValidatedRecord(instanceId)
-        const updated = validateInstanceRecord({ ...current.record, modCount })
-        await this.writeLegacyBackup(current.recordPath, current.raw, current.legacy)
-        await writeJsonAtomic(current.recordPath, updated)
-        return updated
+      this.withRecordLock(instanceId, purpose, async () => {
+        const located = await this.locate(instanceId)
+        const candidate = update(located.record)
+        const next = validateInstanceRecord({
+          ...candidate,
+          preferences: candidate.preferences,
+          revision: located.record.revision + 1
+        })
+        await this.persistLegacyMigration(
+          located.recordPath,
+          located.raw,
+          located.record,
+          located.sourceSchema
+        )
+        await writeJsonAtomic(located.recordPath, next)
+        return next
       })
     )
   }
@@ -390,8 +628,12 @@ export class InstanceStore {
     assertInstanceId(instanceId)
     await enqueueInstanceWrite(instanceId, () =>
       this.withRecordLock(instanceId, 'instance-remove', async () => {
+        const located = await this.locate(instanceId)
         try {
-          await rm(instancePath(this.paths, instanceId), { recursive: true, force: true })
+          await rm(join(rootInstancesDir(located.rootPath), instanceId), {
+            recursive: true,
+            force: true
+          })
         } catch (error) {
           throw businessError('IO_ERROR', {
             context: { reason: (error as NodeJS.ErrnoException).code ?? 'unknown' }
@@ -399,15 +641,6 @@ export class InstanceStore {
         }
       })
     )
-  }
-
-  private async writeLegacyBackup(recordPath: string, raw: string, legacy: boolean): Promise<void> {
-    if (!legacy) return
-    try {
-      await writeFile(`${recordPath}.schema1.bak`, raw, { encoding: 'utf8', flag: 'wx' })
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return
-    }
   }
 
   /**
@@ -434,14 +667,24 @@ export class InstanceStore {
   }
 
   async isPlayable(record: InstanceRecord): Promise<boolean> {
-    const instanceDir = instancePath(this.paths, record.id)
+    let rootPath: string
+    try {
+      rootPath = await this.rootPathFor(record.rootId)
+    } catch {
+      return false
+    }
+    return this.isPlayableAt(record, rootPath)
+  }
+
+  private async isPlayableAt(record: InstanceRecord, rootPath: string): Promise<boolean> {
+    const instanceDir = join(rootInstancesDir(rootPath), record.id)
     try {
       // instance.json is the commit marker: installs rename a fully staged
       // directory into place, so a marker without a content directory means
       // the instance was damaged after commit and must not be launched.
       const [marker, content] = await Promise.all([
         stat(join(instanceDir, 'instance.json')),
-        stat(instanceMinecraftPath(this.paths, record.id))
+        stat(instanceMinecraftPathForRoot(rootPath, record.id))
       ])
       return marker.isFile() && content.isDirectory()
     } catch {

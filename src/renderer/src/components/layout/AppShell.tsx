@@ -6,6 +6,7 @@ import wallpaperXauatUrl from '../../assets/wallpapers/xauat.png'
 import wallpaperLightUrl from '../../assets/wallpapers/Florwyn-light.jpg'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
+import { AccountsManagerPopover } from '../AccountsManagerPopover'
 import { StaticLucideIcon } from '../ui/AppIcon'
 import { ToastBanner } from '../ui/ToastBanner'
 import { AccountPopover } from './AccountPopover'
@@ -48,7 +49,10 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
       (game.run.state === 'exited' && game.run.exitCode !== undefined && game.run.exitCode !== 0))
 
   const hasPopoverBackdrop =
-    activeOverlay === 'account' || activeOverlay === 'quick-switch' || activeOverlay === 'tasks'
+    activeOverlay === 'account' ||
+    activeOverlay === 'accounts-manager' ||
+    activeOverlay === 'quick-switch' ||
+    activeOverlay === 'tasks'
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden text-base-content">
@@ -169,6 +173,7 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
       ) : null}
 
       <AccountPopover avatarDataUrl={avatarDataUrl} />
+      <AccountsManagerPopover />
       <InstanceQuickSwitch />
       <TaskCenterPopover />
       <GameRunDialog />

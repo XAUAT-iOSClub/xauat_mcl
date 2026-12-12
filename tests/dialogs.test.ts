@@ -38,10 +38,10 @@ describe('pickPackFile', () => {
     expect(await pickPackFile(window)).toBeNull()
   })
 
-  it('rejects non-mrpack selections and multiple files', async () => {
+  it('rejects unsupported extensions and multiple files', async () => {
     mocks.showOpenDialog.mockResolvedValueOnce({
       canceled: false,
-      filePaths: ['/tmp/pack.zip']
+      filePaths: ['/tmp/pack.jar']
     })
     expect(await pickPackFile(window)).toBeNull()
 
@@ -52,7 +52,7 @@ describe('pickPackFile', () => {
     expect(await pickPackFile(window)).toBeNull()
   })
 
-  it('returns the selected path and file name for a single mrpack', async () => {
+  it('returns the selected path and file name for a single mrpack or zip', async () => {
     mocks.showOpenDialog.mockResolvedValueOnce({
       canceled: false,
       filePaths: ['C:\\Packs\\XAUAT 8.1.0.MRPACK']
@@ -64,9 +64,18 @@ describe('pickPackFile', () => {
     expect(mocks.showOpenDialog).toHaveBeenCalledWith(
       window,
       expect.objectContaining({
-        filters: [{ name: 'Modrinth 整合包', extensions: ['mrpack'] }]
+        filters: [{ name: 'Minecraft 整合包', extensions: ['mrpack', 'zip'] }]
       })
     )
+
+    mocks.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ['/tmp/curseforge-pack.zip']
+    })
+    expect(await pickPackFile(window)).toEqual({
+      path: '/tmp/curseforge-pack.zip',
+      fileName: 'curseforge-pack.zip'
+    })
   })
 })
 

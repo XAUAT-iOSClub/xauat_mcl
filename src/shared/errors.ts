@@ -24,6 +24,7 @@ export type ErrorCode =
   | 'PACK_HASH_MISMATCH'
   | 'PACK_DUPLICATE_MOD'
   | 'PACK_LIMIT_EXCEEDED'
+  | 'MODPACK_FILES_MISSING'
   | 'LOADER_INSTALL_FAILED'
   | 'LOADER_UNSUPPORTED'
   | 'DOWNLOAD_FAILED'
@@ -49,6 +50,31 @@ export type ErrorCode =
   | 'UPDATE_DISABLED'
   | 'UPDATE_UNAVAILABLE'
   | 'UPDATE_NO_MATCH'
+  | 'ROOT_NOT_FOUND'
+  | 'ROOT_INVALID'
+  | 'ROOT_OVERLAP'
+  | 'ROOT_OFFLINE'
+  | 'ROOT_BUSY'
+  | 'RESOURCE_UNAVAILABLE'
+  | 'RESOURCE_NOT_FOUND'
+  | 'RESOURCE_RESTRICTED'
+  | 'RESOURCE_CONFLICT'
+  | 'RESOURCE_PLAN_EXPIRED'
+  | 'RESOURCE_PLAN_STALE'
+  | 'RESOURCE_NO_COMPATIBLE_VERSION'
+  | 'AUTH_ISSUER_INVALID'
+  | 'AUTH_PROVIDER_UNAVAILABLE'
+  | 'AUTH_DEVICE_FLOW'
+  | 'AUTH_ENTITLEMENT_REQUIRED'
+  | 'AUTH_OPERATION_NOT_FOUND'
+  | 'DIAGNOSTICS_UNSUPPORTED'
+  | 'REPAIR_PLAN_EXPIRED'
+  | 'REPAIR_NOT_APPLICABLE'
+  | 'STORAGE_INSUFFICIENT'
+  | 'STORAGE_PLAN_EXPIRED'
+  | 'CLEANUP_CONFLICT'
+  | 'ENV_INVALID'
+  | 'MIGRATION_FAILED'
 
 export type ErrorStage =
   | 'settings'
@@ -61,6 +87,9 @@ export type ErrorStage =
   | 'diagnostics'
   | 'onboarding'
   | 'ipc'
+  | 'resources'
+  | 'storage'
+  | 'migrate'
   | 'general'
 
 export type NextAction =
@@ -73,10 +102,13 @@ export type NextAction =
   | 'import-local'
   | 'login'
   | 'select-profile'
+  | 'select-account'
   | 'open-skin-site'
   | 'confirm-registration'
   | 'open-logs'
+  | 'open-settings'
   | 'download-manual'
+  | 'export-report'
 
 export interface BusinessError {
   code: ErrorCode
@@ -95,12 +127,15 @@ export const NEXT_ACTION_LABELS: Record<NextAction, string> = {
   'install-java': '安装 Java',
   'switch-source': '切换下载源',
   'import-local': '改为本地导入',
-  login: '登录皮肤站',
+  'login': '登录皮肤站',
   'select-profile': '选择角色',
+  'select-account': '选择账号',
   'open-skin-site': '打开皮肤站',
   'confirm-registration': '确认已完成人工步骤',
   'open-logs': '打开日志',
-  'download-manual': '手动下载'
+  'open-settings': '打开设置',
+  'download-manual': '手动下载',
+  'export-report': '导出诊断'
 }
 
 interface CatalogEntry {
@@ -261,6 +296,12 @@ const CATALOG: Record<ErrorCode, CatalogEntry> = {
     retryable: false,
     nextActions: ['open-logs']
   },
+  MODPACK_FILES_MISSING: {
+    message: '整合包包含受限或缺失的文件，请在官方页面手动下载后补充，再继续安装。',
+    stage: 'install',
+    retryable: false,
+    nextActions: ['download-manual', 'import-local']
+  },
   LOADER_INSTALL_FAILED: {
     message: '加载器安装失败，请重试或查看日志。',
     stage: 'install',
@@ -410,6 +451,156 @@ const CATALOG: Record<ErrorCode, CatalogEntry> = {
     stage: 'update',
     retryable: false,
     nextActions: ['download-manual']
+  },
+  ROOT_NOT_FOUND: {
+    message: '找不到该游戏目录，请重新登记。',
+    stage: 'general',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  ROOT_INVALID: {
+    message: '该目录不能登记为游戏根目录。',
+    stage: 'general',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  ROOT_OVERLAP: {
+    message: '该目录与已登记的游戏目录重叠或相同。',
+    stage: 'general',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  ROOT_OFFLINE: {
+    message: '该游戏目录当前不可用，请连接磁盘或检查路径。',
+    stage: 'general',
+    retryable: true,
+    nextActions: ['retry']
+  },
+  ROOT_BUSY: {
+    message: '该目录正在执行其他操作，请稍后再试。',
+    stage: 'general',
+    retryable: true,
+    nextActions: ['retry']
+  },
+  RESOURCE_UNAVAILABLE: {
+    message: '该资源提供方当前不可用，请检查网络或配置。',
+    stage: 'resources',
+    retryable: true,
+    nextActions: ['retry', 'configure']
+  },
+  RESOURCE_NOT_FOUND: {
+    message: '找不到该资源或版本，可能已下架。',
+    stage: 'resources',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  RESOURCE_RESTRICTED: {
+    message: '该资源限制了第三方下载，请在官方页面手动下载后本地补齐。',
+    stage: 'resources',
+    retryable: false,
+    nextActions: ['download-manual', 'import-local']
+  },
+  RESOURCE_CONFLICT: {
+    message: '资源与目标实例或依赖存在冲突。',
+    stage: 'resources',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  RESOURCE_PLAN_EXPIRED: {
+    message: '安装计划已过期，请重新生成。',
+    stage: 'resources',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  RESOURCE_PLAN_STALE: {
+    message: '实例或资源信息已变化，请重新确认安装计划。',
+    stage: 'resources',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  RESOURCE_NO_COMPATIBLE_VERSION: {
+    message: '该资源没有适配当前游戏版本与加载器的版本。',
+    stage: 'resources',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  AUTH_ISSUER_INVALID: {
+    message: '认证服务器地址无效，仅支持可访问的 HTTPS 根地址。',
+    stage: 'auth',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  AUTH_PROVIDER_UNAVAILABLE: {
+    message: '该登录方式当前不可用。',
+    stage: 'auth',
+    retryable: false,
+    nextActions: ['configure']
+  },
+  AUTH_DEVICE_FLOW: {
+    message: 'Microsoft 登录未完成，请重新获取设备码。',
+    stage: 'auth',
+    retryable: true,
+    nextActions: ['retry']
+  },
+  AUTH_ENTITLEMENT_REQUIRED: {
+    message: '该 Microsoft 账号没有可用的 Minecraft 游戏权益。',
+    stage: 'auth',
+    retryable: false,
+    nextActions: ['open-skin-site']
+  },
+  AUTH_OPERATION_NOT_FOUND: {
+    message: '登录操作已结束或不存在，请重新开始。',
+    stage: 'auth',
+    retryable: false,
+    nextActions: ['login']
+  },
+  DIAGNOSTICS_UNSUPPORTED: {
+    message: '当前诊断信息不足，无法给出确定结论。',
+    stage: 'diagnostics',
+    retryable: false,
+    nextActions: ['export-report']
+  },
+  REPAIR_PLAN_EXPIRED: {
+    message: '修复计划已过期，请重新分析。',
+    stage: 'diagnostics',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  REPAIR_NOT_APPLICABLE: {
+    message: '该修复不适用于当前实例状态。',
+    stage: 'diagnostics',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  STORAGE_INSUFFICIENT: {
+    message: '目标磁盘空间不足，请清理空间后重试。',
+    stage: 'storage',
+    retryable: false,
+    nextActions: ['open-settings']
+  },
+  STORAGE_PLAN_EXPIRED: {
+    message: '清理计划已过期，请重新生成。',
+    stage: 'storage',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  CLEANUP_CONFLICT: {
+    message: '有文件正在使用或已被引用，清理已停止。',
+    stage: 'storage',
+    retryable: false,
+    nextActions: ['reload']
+  },
+  ENV_INVALID: {
+    message: '配置文件解析失败，请检查格式。',
+    stage: 'settings',
+    retryable: false,
+    nextActions: ['open-settings']
+  },
+  MIGRATION_FAILED: {
+    message: '目录迁移未完成，原始数据仍保留。',
+    stage: 'migrate',
+    retryable: true,
+    nextActions: ['retry', 'open-logs']
   }
 }
 

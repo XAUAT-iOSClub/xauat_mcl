@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events'
+import { DEFAULT_ROOT_ID } from '../src/core/instances/roots'
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -214,7 +215,9 @@ function instanceRecord(
   runtimeJavaMajor: number | null = REQUIRED_JAVA_MAJOR
 ): InstanceRecord {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    rootId: DEFAULT_ROOT_ID,
+    revision: 1,
     id: INSTANCE_ID,
     name: '测试实例',
     directory: INSTANCE_ID,

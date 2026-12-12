@@ -16,7 +16,16 @@ export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   'install-local': '本地整合包安装',
   'install-featured': '社团整合包安装',
   'create-instance': '创建 MC 实例',
-  'java-install': '受管 Java 安装'
+  'java-install': '受管 Java 安装',
+  'instance-copy': '复制实例',
+  'instance-import': '导入实例',
+  'instance-backup': '备份实例',
+  'instance-restore': '恢复实例',
+  'instance-migrate': '迁移存储位置',
+  'resource-install': '安装资源',
+  'resource-update': '更新资源',
+  'modpack-import': '导入整合包',
+  'diagnostics-repair': '修复实例文件'
 }
 
 export const TASK_STAGE_LABELS: Record<TaskStage, string> = {
@@ -26,7 +35,9 @@ export const TASK_STAGE_LABELS: Record<TaskStage, string> = {
   verifying: '校验完整性',
   installing: '写入与安装',
   committing: '提交实例',
-  done: '已完成'
+  done: '已完成',
+  'needs-action': '等待用户操作',
+  recovering: '恢复中'
 }
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { readdir, rename, rm, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { copyFile, readdir, rename, rm, stat } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import type {
   DownloadStrategy,
   InstanceRecord,
@@ -10,7 +10,7 @@ import type {
 } from '../../shared/dto'
 import { businessError, errorFromUnknown, isBusinessError } from '../../shared/errors'
 import type { DataPaths } from '../data/paths'
-import { instanceMinecraftPath, instancePath } from '../data/paths'
+import { instanceMinecraftPathForRoot, instancePathForRoot } from '../data/paths'
 import type { DownloadProgressUpdate, DownloadRequest } from '../download/downloader'
 import { downloadFiles } from '../download/downloader'
 import { ensureDirectory, writeJsonAtomic } from '../fs/atomic'
@@ -31,6 +31,14 @@ import {
   selectClientFiles,
   verifyModIds
 } from './mrpack'
+import {
+  buildCurseForgeInstallPlan,
+  uniqueModsPath,
+  type CurseForgeMissingFile
+} from './curseforge'
+import type { ResourceCatalogApi } from '../resources/provider'
+import { sanitizeInstallFileName } from '../resources/resolve'
+import { DEFAULT_ROOT_ID } from '../instances/roots'
 
 export interface PackJavaSelection {
   mode: JavaSelectionMode
@@ -42,6 +50,7 @@ export interface InstallPackOptions {
   archivePath: string
   source: PackSource
   dataPaths: DataPaths
+  targetRoot?: { id: string; path: string }
   strategy: DownloadStrategy
   java: PackJavaSelection
   includeOptional?: boolean
@@ -150,7 +159,9 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
   const normalizedSource: PackSource =
     options.source.kind === 'local'
       ? { kind: 'local', fileName: options.source.fileName, sha256: expectedSha256 }
-      : { kind: 'featured', packVersion: options.source.packVersion, sha256: expectedSha256 }
+      : options.source.kind === 'featured'
+        ? { kind: 'featured', packVersion: options.source.packVersion, sha256: expectedSha256 }
+        : { ...options.source, sha256: expectedSha256 }
 
   try {
     assertNotCancelled(options.signal)
@@ -216,10 +227,12 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
     )
     const installerJavaMajor = installerJava.major ?? loader.installerJavaMajor
     const record: InstanceRecord = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       id: instanceId,
       name: index.name,
       directory: instanceId,
+      rootId: options.targetRoot?.id ?? DEFAULT_ROOT_ID,
+      revision: 1,
       minecraftVersion: index.dependencies.minecraft,
       loader: {
         type: index.loader.type,
@@ -276,8 +289,10 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
     assertNotCancelled(options.signal)
     options.onStage?.('committing')
     await writeJsonAtomic(join(stagingRoot, 'instance.json'), record)
-    await ensureDirectory(paths.instancesDir)
-    const targetDir = instancePath(paths, instanceId)
+    const targetRootPath = options.targetRoot?.path ?? paths.root
+    const targetInstancesDir = join(targetRootPath, 'instances')
+    await ensureDirectory(targetInstancesDir)
+    const targetDir = instancePathForRoot(targetRootPath, instanceId)
     if (await pathTaken(targetDir)) {
       throw businessError('INSTANCE_INVALID', { message: '实例目录已存在。' })
     }
@@ -286,7 +301,282 @@ export async function installPack(options: InstallPackOptions): Promise<Installe
     return {
       record,
       instanceDir: targetDir,
-      minecraftDir: instanceMinecraftPath(paths, instanceId)
+      minecraftDir: instanceMinecraftPathForRoot(targetRootPath, instanceId)
+    }
+  } catch (error) {
+    await rm(stagingRoot, { recursive: true, force: true }).catch(() => undefined)
+    if (isBusinessError(error)) throw error
+    const reason = (error as NodeJS.ErrnoException)?.code
+    if (typeof reason === 'string') {
+      throw businessError('IO_ERROR', { stage: 'install', context: { reason } })
+    }
+    throw errorFromUnknown(error)
+  }
+}
+
+export interface InstallCurseForgePackOptions {
+  archivePath: string
+  source: Extract<PackSource, { kind: 'resource' }>
+  catalog: ResourceCatalogApi
+  dataPaths: DataPaths
+  targetRoot?: { id: string; path: string }
+  strategy: DownloadStrategy
+  java: PackJavaSelection
+  servers?: readonly ServerEntry[]
+  taskId?: string
+  signal?: AbortSignal
+  fetchImpl?: typeof fetch
+  mirrorBase?: string | null
+  /** Maps manifest file IDs to user-provided local files, validated by SHA-1. */
+  suppliedFiles?: ReadonlyMap<string, string>
+  onMissingFiles?: (missing: CurseForgeMissingFile[]) => void
+  onStage?: (stage: TaskStage) => void
+  onDownloadProgress?: (update: DownloadProgressUpdate) => void
+}
+
+async function stageSuppliedFile(
+  sourcePath: string,
+  destination: string,
+  expected: { sha1: string; sizeBytes?: number }
+): Promise<void> {
+  await ensureDirectory(dirname(destination))
+  await copyFile(sourcePath, destination)
+  const info = await stat(destination)
+  if (expected.sizeBytes !== undefined && info.size !== expected.sizeBytes) {
+    await rm(destination, { force: true }).catch(() => undefined)
+    throw businessError('DOWNLOAD_HASH_MISMATCH', {
+      context: { file: basename(sourcePath), reason: 'size' }
+    })
+  }
+  const digest = await hashFile(destination, 'sha1')
+  if (digest.toLowerCase() !== expected.sha1.toLowerCase()) {
+    await rm(destination, { force: true }).catch(() => undefined)
+    throw businessError('DOWNLOAD_HASH_MISMATCH', {
+      context: { file: basename(sourcePath), reason: 'sha1' }
+    })
+  }
+}
+
+/**
+ * CurseForge manifest.zip install. Mirrors the mrpack transaction: staging
+ * instance, vanilla + loader provisioning through the shared global cache,
+ * verified mod downloads, overrides extraction and an atomic commit. Files
+ * the provider restricts are never guessed: the caller supplies local copies
+ * that are re-verified against the upstream API hashes.
+ */
+export async function installCurseForgePack(
+  options: InstallCurseForgePackOptions
+): Promise<InstalledPack> {
+  const { dataPaths: paths } = options
+  const expectedSha256 = options.source.sha256.toLowerCase()
+  if (!SHA256_PATTERN.test(expectedSha256)) {
+    throw businessError('PACK_INVALID', { message: '整合包校验信息无效。' })
+  }
+  assertNotCancelled(options.signal)
+  options.onStage?.('resolving')
+  let actualSha256: string
+  try {
+    actualSha256 = await hashFile(options.archivePath, 'sha256')
+  } catch (error) {
+    throw businessError('PACK_INVALID', {
+      message: '无法读取整合包文件。',
+      context: { reason: errorFromUnknown(error).code }
+    })
+  }
+  if (actualSha256.toLowerCase() !== expectedSha256) {
+    throw businessError('PACK_HASH_MISMATCH', {
+      message: '整合包文件校验失败，可能下载不完整或已被篡改。'
+    })
+  }
+
+  const plan = await buildCurseForgeInstallPlan({
+    archivePath: options.archivePath,
+    catalog: options.catalog,
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {})
+  })
+  const supplied = options.suppliedFiles ?? new Map<string, string>()
+  const unsupplied = plan.missing.filter(
+    (entry) => !supplied.has(entry.fileId) || !entry.sha1
+  )
+  if (unsupplied.length > 0) {
+    options.onMissingFiles?.(plan.missing)
+    throw businessError('MODPACK_FILES_MISSING', {
+      message: `整合包有 ${unsupplied.length} 个文件需要手动提供后继续安装。`,
+      context: {
+        missing: plan.missing.length,
+        unsupplied: unsupplied.length
+      }
+    })
+  }
+
+  const manifest = plan.manifest
+  const loaderAdapter = createLoaderAdapter(manifest.loader.type)
+  if (!loaderAdapter) {
+    throw businessError('PACK_UNSUPPORTED', {
+      message: '该整合包加载器尚未接入安装。',
+      context: { loader: manifest.loader.type }
+    })
+  }
+
+  const instanceId = randomUUID()
+  const stagingRoot = join(paths.stagingDir, instanceId)
+  const minecraftDir = join(stagingRoot, '.minecraft')
+
+  try {
+    await ensureDirectory(minecraftDir)
+
+    options.onStage?.('downloading')
+    const vanilla = await provisionVanilla({
+      gameRoot: paths.gameDir,
+      minecraftVersion: manifest.minecraftVersion,
+      strategy: options.strategy,
+      mirrorBase: options.mirrorBase ?? null,
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      ...(options.onDownloadProgress ? { onProgress: options.onDownloadProgress } : {})
+    })
+    assertNotCancelled(options.signal)
+    const runtimeJavaMajor =
+      vanilla.javaMajor ?? javaMajorForMinecraft(manifest.minecraftVersion)
+    if (runtimeJavaMajor === undefined) {
+      throw businessError('JAVA_INCOMPATIBLE', {
+        message: '无法确定该整合包所需的 Java 版本，暂不能安装。',
+        context: {
+          reason: 'java-requirement-unknown',
+          minecraftVersion: manifest.minecraftVersion
+        }
+      })
+    }
+    const installerJava = await resolveInstallerJava({
+      loader: manifest.loader.type,
+      minecraftVersion: manifest.minecraftVersion,
+      loaderVersion: manifest.loader.version,
+      runtimeJavaMajor,
+      runtimesDir: paths.runtimesDir,
+      downloadsDir: paths.downloadsDir,
+      strategy: options.strategy,
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      ...(options.onDownloadProgress ? { onProgress: options.onDownloadProgress } : {}),
+      ...(options.onStage ? { onStage: options.onStage } : {})
+    })
+    assertNotCancelled(options.signal)
+    options.onStage?.('installing')
+    const loader = await withLoaderInstallLock(
+      paths,
+      manifest.loader.type,
+      manifest.minecraftVersion,
+      manifest.loader.version,
+      () =>
+        loaderAdapter.install({
+          gameRoot: paths.gameDir,
+          minecraftVersion: manifest.minecraftVersion,
+          loaderVersion: manifest.loader.version,
+          strategy: options.strategy,
+          mirrorBase: options.mirrorBase ?? null,
+          downloadRoot: paths.downloadsDir,
+          platform: currentPlatform(),
+          ...(options.signal ? { signal: options.signal } : {}),
+          ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+          ...(installerJava.path ? { installerJavaPath: installerJava.path } : {}),
+          ...(options.onDownloadProgress ? { onProgress: options.onDownloadProgress } : {})
+        })
+    )
+    const installerJavaMajor = installerJava.major ?? loader.installerJavaMajor
+    const record: InstanceRecord = {
+      schemaVersion: 3,
+      id: instanceId,
+      name: manifest.name ?? 'CurseForge 整合包',
+      directory: instanceId,
+      rootId: options.targetRoot?.id ?? DEFAULT_ROOT_ID,
+      revision: 1,
+      minecraftVersion: manifest.minecraftVersion,
+      loader: {
+        type: manifest.loader.type,
+        version: manifest.loader.version,
+        versionId: loader.versionId
+      },
+      java: { ...options.java },
+      runtimeJavaMajor,
+      ...(installerJavaMajor !== undefined ? { installerJavaMajor } : {}),
+      source: {
+        kind: 'resource',
+        provider: 'curseforge',
+        projectId: options.source.projectId,
+        versionId: options.source.versionId,
+        sha256: expectedSha256
+      },
+      installedAt: new Date().toISOString(),
+      installTaskId: options.taskId ?? `manual-${instanceId}`,
+      modCount: 0
+    }
+
+    const requests: DownloadRequest[] = plan.files.map((file) => ({
+      id: file.relativePath,
+      destination: resolveInside(minecraftDir, file.relativePath),
+      sources: {
+        official: file.downloadUrl ? [file.downloadUrl] : [],
+        mirror: []
+      },
+      expected: {
+        size: file.sizeBytes,
+        ...(file.sha1 ? { sha1: file.sha1 } : {})
+      },
+      cache: { root: paths.downloadsDir, key: file.sha1 ? `sha1:${file.sha1}` : file.relativePath }
+    }))
+    if (requests.length > 0) {
+      await downloadFiles(requests, {
+        strategy: options.strategy,
+        ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+        ...(options.onDownloadProgress ? { onProgress: options.onDownloadProgress } : {})
+      })
+    }
+
+    assertNotCancelled(options.signal)
+    const usedPaths = new Set(plan.files.map((file) => file.relativePath.toLowerCase()))
+    for (const missing of plan.missing) {
+      const localPath = supplied.get(missing.fileId)
+      if (!localPath || !missing.sha1) continue
+      const fileName = sanitizeInstallFileName(missing.fileName ?? 'mod.jar', 'mod')
+      const relativePath = uniqueModsPath(fileName, missing.projectId, usedPaths)
+      await stageSuppliedFile(localPath, resolveInside(minecraftDir, relativePath), {
+        sha1: missing.sha1,
+        ...(missing.sizeBytes !== undefined ? { sizeBytes: missing.sizeBytes } : {})
+      })
+    }
+
+    assertNotCancelled(options.signal)
+    await extractZipEntries(options.archivePath, minecraftDir, { stripPrefix: 'overrides/' })
+
+    if (options.servers && options.servers.length > 0) {
+      await seedServersDat(minecraftDir, options.servers)
+    }
+
+    assertNotCancelled(options.signal)
+    options.onStage?.('verifying')
+    const modPaths = await listJarFiles(join(minecraftDir, 'mods'))
+    await verifyModIds(
+      modPaths.map((path) => ({ path, absolutePath: join(minecraftDir, 'mods', path) }))
+    )
+    record.modCount = modPaths.length
+
+    assertNotCancelled(options.signal)
+    options.onStage?.('committing')
+    await writeJsonAtomic(join(stagingRoot, 'instance.json'), record)
+    const targetRootPath = options.targetRoot?.path ?? paths.root
+    const targetInstancesDir = join(targetRootPath, 'instances')
+    await ensureDirectory(targetInstancesDir)
+    const targetDir = instancePathForRoot(targetRootPath, instanceId)
+    if (await pathTaken(targetDir)) {
+      throw businessError('INSTANCE_INVALID', { message: '实例目录已存在。' })
+    }
+    await rename(stagingRoot, targetDir)
+    options.onStage?.('done')
+    return {
+      record,
+      instanceDir: targetDir,
+      minecraftDir: instanceMinecraftPathForRoot(targetRootPath, instanceId)
     }
   } catch (error) {
     await rm(stagingRoot, { recursive: true, force: true }).catch(() => undefined)

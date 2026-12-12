@@ -8,7 +8,7 @@ import { businessError, errorFromUnknown, isBusinessError } from '../../shared/e
 import { hasControlChars, isAbsolutePath } from '../../shared/paths'
 import { PUBLIC_CONFIG } from '../../shared/config'
 import type { DataPaths } from '../data/paths'
-import { instanceLockPath, instanceMinecraftPath } from '../data/paths'
+import { instanceLockPath, instanceMinecraftPathForRoot } from '../data/paths'
 import { redactText } from '../diagnostics/redact'
 import { currentPlatform, toXmclPlatform } from '../game/vanilla'
 import { probeJava, normalizeArch, type SpawnLike } from '../java/detect'
@@ -21,6 +21,7 @@ export interface LaunchCredentials {
   accessToken: string
   clientToken: string
   profile: { id: string; name: string }
+  userType?: 'mojang' | 'msa'
 }
 
 export interface YggdrasilAgentOptions {
@@ -44,6 +45,7 @@ export interface LaunchGameRequest {
 
 export interface GameServiceOptions {
   paths: DataPaths
+  store?: InstanceStore
   onUpdate?: (summary: GameRunSummary) => void
   spawnImpl?: SpawnLike
   probeJavaImpl?: typeof probeJava
@@ -115,9 +117,12 @@ export class GameService {
       throw businessError('AUTH_SESSION_EXPIRED')
     }
 
-    const store = new InstanceStore(paths)
+    const store = this.options.store ?? new InstanceStore(paths)
     const committed = await store.get(instance.id)
-    const minecraftDir = instanceMinecraftPath(paths, instance.id)
+    const minecraftDir = instanceMinecraftPathForRoot(
+      await store.rootPathFor(committed.rootId),
+      instance.id
+    )
     try {
       await access(minecraftDir)
     } catch {
@@ -199,7 +204,8 @@ export class GameService {
         platform,
         gameProfile: { id: request.credentials.profile.id, name: request.credentials.profile.name },
         accessToken: request.credentials.accessToken,
-        userType: 'mojang',
+        // @xmcl/core types lag behind the launcher spec, which allows 'msa'.
+        userType: (request.credentials.userType ?? 'mojang') as 'mojang' | 'legacy',
         launcherName: PUBLIC_CONFIG.app.name,
         minMemory: request.memory.minMb,
         maxMemory: request.memory.maxMb,

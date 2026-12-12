@@ -46,9 +46,10 @@ async function captureAsyncBusinessError(promise: Promise<unknown>): Promise<Bus
 function validSettings(): Settings {
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
-    download: { strategy: 'official' },
+    download: { ...defaultSettings().download, strategy: 'official' },
     java: { mode: 'manual', path: '/opt/java/bin/java' },
     memory: { minMb: 2048, maxMb: 8192 },
+    storage: { ...defaultSettings().storage },
     lastInstanceId: 'instance-demo',
     manualSteps: { registrationConfirmed: true }
   }
@@ -101,28 +102,27 @@ describe('SettingsStore.load', () => {
     expect(JSON.parse(await readFile(settingsPath, 'utf8'))).toEqual(defaultSettings())
   })
 
-  it('quarantines schema-invalid JSON, keeps a backup, and returns defaults with SETTINGS_CORRUPTED', async () => {
+  it('keeps a future-schema file untouched and runs with defaults', async () => {
     const invalid = { ...validSettings(), schemaVersion: 99 }
     const raw = JSON.stringify(invalid, null, 2)
     await mkdir(dirname(settingsPath), { recursive: true })
     await writeFile(settingsPath, raw, 'utf8')
 
-    const result = await new SettingsStore(settingsPath).load()
+    const store = new SettingsStore(settingsPath)
+    const result = await store.load()
 
     expect(result.settings).toEqual(defaultSettings())
     expect(result.warnings).toHaveLength(1)
     const warning = result.warnings[0]
-    expect(warning.code).toBe('SETTINGS_CORRUPTED')
-    expect(warning.context?.reason).toBeUndefined()
-
-    const recoveryPath = warning.context?.recoveryPath
-    expect(typeof recoveryPath).toBe('string')
-    if (typeof recoveryPath !== 'string') throw new Error('missing recoveryPath')
-    expect(recoveryPath.startsWith(`${settingsPath}.corrupted-`)).toBe(true)
-    expect(existsSync(recoveryPath)).toBe(true)
-    expect(await readFile(recoveryPath, 'utf8')).toBe(raw)
-
-    expect(JSON.parse(await readFile(settingsPath, 'utf8'))).toEqual(defaultSettings())
+    expect(warning.code).toBe('SETTINGS_INVALID')
+    expect(warning.context?.reason).toBe('SETTINGS_FUTURE_SCHEMA')
+    expect(warning.context?.schemaVersion).toBe(99)
+    expect(await readFile(settingsPath, 'utf8')).toBe(raw)
+    const entries = await readdir(dirname(settingsPath))
+    expect(entries.some((entry) => entry.startsWith('settings.json.corrupted-'))).toBe(false)
+    await expect(store.save(defaultSettings())).rejects.toMatchObject({
+      code: 'SETTINGS_INVALID'
+    })
   })
 })
 
@@ -169,7 +169,7 @@ describe('SettingsStore validation', () => {
 
     const onDisk = JSON.parse(await readFile(settingsPath, 'utf8')) as Settings
     expect(onDisk.memory).toEqual({ minMb: 2048, maxMb: 4096 })
-    expect(onDisk.download).toEqual({ strategy: 'auto' })
+    expect(onDisk.download).toEqual(defaultSettings().download)
     expect(onDisk.manualSteps).toEqual({ registrationConfirmed: false })
   })
 
@@ -226,7 +226,7 @@ describe('mergeSettings', () => {
       manualSteps: { registrationConfirmed: true }
     })
     expect(merged.manualSteps.registrationConfirmed).toBe(true)
-    expect(merged.download).toEqual({ strategy: 'auto' })
+    expect(merged.download).toEqual(defaultSettings().download)
     expect(merged.memory).toEqual(defaultSettings().memory)
   })
 

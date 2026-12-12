@@ -25,6 +25,7 @@ import { javaMajorForMinecraft } from '../java/rules'
 import { withLoaderInstallLock } from '../loaders/install'
 import { createLoaderAdapter } from '../loaders/registry'
 import { validateInstanceRecord } from './store'
+import { DEFAULT_ROOT_ID } from './roots'
 
 const GAME_VERSION_PATTERN = /^[A-Za-z0-9._-]{1,40}$/
 const LOADER_VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,79}$/
@@ -246,10 +247,12 @@ export async function createInstance(options: CreateInstanceOptions): Promise<Cr
     options.onStage?.('committing')
     const installerJavaMajor = installerJava.major ?? loader.installerJavaMajor
     const record = validateInstanceRecord({
-      schemaVersion: 2,
+      schemaVersion: 3,
       id: instanceId,
       name,
       directory: instanceId,
+      rootId: DEFAULT_ROOT_ID,
+      revision: 1,
       minecraftVersion: normalized.minecraftVersion,
       loader: {
         type: normalized.loader,

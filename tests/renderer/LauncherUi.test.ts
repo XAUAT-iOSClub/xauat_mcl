@@ -20,10 +20,12 @@ function ok<T>(value: T): Promise<{ ok: true; value: T }> {
 }
 
 const INSTANCE: InstanceSummary = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: '11111111-2222-4333-8444-555555555555',
   name: '仙建世界 8.1.0',
   directory: '11111111-2222-4333-8444-555555555555',
+  rootId: '00000000-0000-4000-8000-000000000001',
+  revision: 1,
   minecraftVersion: '26.2',
   loader: { type: 'fabric', version: '0.19.5', versionId: 'fabric-loader-0.19.5-26.2' },
   java: { mode: 'auto' },
@@ -32,7 +34,8 @@ const INSTANCE: InstanceSummary = {
   installedAt: '2026-12-07T10:00:00.000Z',
   installTaskId: 'task-1',
   modCount: 21,
-  playable: true
+  playable: true,
+  rootState: 'ready'
 }
 
 const MODS: InstalledModInfo[] = [
@@ -58,9 +61,133 @@ const SHADER_PACKS: ShaderPackInfo[] = [
   { fileName: 'MakeUp-UltraFast-9.3.zip', name: 'MakeUp-UltraFast-9.3' }
 ]
 
+const WORLD = {
+  id: 'world-1',
+  name: '主世界',
+  sizeBytes: 12_000_000,
+  lastModifiedAt: '2026-12-07T09:00:00.000Z',
+  gameVersion: '26.2'
+}
+
+const WORLD_BACKUP = {
+  fileName: '主世界-20261207.tar.gz',
+  sizeBytes: 8_000_000,
+  createdAt: '2026-12-07T09:30:00.000Z'
+}
+
+const SCREENSHOT = {
+  fileName: '2026-12-07_10.00.00.png',
+  sizeBytes: 2048,
+  takenAt: '2026-12-07T10:00:00.000Z'
+}
+
+const SERVER = { index: 0, name: '仙建生存服', ip: 'play.xauat.example:25565' }
+
+const SERVER_PING = {
+  index: 0,
+  ip: SERVER.ip,
+  state: 'online',
+  playersOnline: 5,
+  playersMax: 20,
+  latencyMs: 42
+}
+
+const STORAGE_USAGE = {
+  categories: [
+    { id: 'instances', label: '实例', bytes: 1_000_000, reclaimableBytes: 0 },
+    { id: 'downloads', label: '下载缓存', bytes: 500_000, reclaimableBytes: 500_000 }
+  ],
+  totalBytes: 1_500_000,
+  reclaimableBytes: 500_000,
+  scannedAt: '2026-12-07T10:00:00.000Z',
+  truncated: false
+}
+
+const ROOTS = [
+  {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: '默认游戏目录',
+    path: '/tmp/xauat-instances',
+    kind: 'default',
+    state: 'ready',
+    instanceCount: 1,
+    createdAt: '2026-12-01T00:00:00.000Z'
+  }
+]
+
+const CLEANUP_PLAN = {
+  planId: '00000000-0000-4000-8000-0000000000f2',
+  candidates: [
+    {
+      id: 'candidate-1',
+      category: 'downloads',
+      relativePath: 'downloads/old.zip',
+      sizeBytes: 500_000,
+      reason: '超过保留期'
+    }
+  ],
+  totalBytes: 500_000,
+  createdAt: '2026-12-07T10:00:00.000Z',
+  expiresAt: '2026-12-07T10:10:00.000Z'
+}
+
+const PROVIDER_STATUSES = [
+  { id: 'microsoft', label: 'Microsoft 正版', available: true },
+  { id: 'yggdrasil', label: 'Yggdrasil 外置登录', available: true }
+]
+
+const ISSUERS = [
+  {
+    id: 'issuer-1',
+    name: '仙建世界皮肤站',
+    url: 'https://skin.xauat.example/api/yggdrasil',
+    builtin: true,
+    accountCount: 1
+  }
+]
+
+const ACCOUNTS = [
+  {
+    key: 'b'.repeat(32),
+    providerId: 'yggdrasil',
+    issuerId: 'issuer-1',
+    displayName: 'XianjianBuilder',
+    profiles: [{ id: '0123456789abcdef0123456789abcdef', name: 'XianjianBuilder' }],
+    selectedProfileId: '0123456789abcdef0123456789abcdef',
+    valid: true,
+    storage: 'secure',
+    active: true
+  }
+]
+
+const CAPABILITIES = [
+  {
+    provider: 'modrinth',
+    label: 'Modrinth',
+    available: true,
+    kinds: ['mod', 'resourcepack', 'shaderpack', 'modpack'],
+    search: true,
+    filters: { gameVersions: true, loaders: true, categories: true }
+  }
+]
+
+type MockApi = Record<string, Record<string, ReturnType<typeof vi.fn>>>
+
+function apiOf(): MockApi {
+  return (window as unknown as { api: MockApi }).api
+}
+
 const SETTINGS: Settings = {
-  schemaVersion: 1,
-  download: { strategy: 'auto' },
+  schemaVersion: 2,
+  download: {
+    strategy: 'auto',
+    concurrency: 4,
+    bandwidthKiB: 0,
+    timeoutMs: 30_000,
+    retry: 2,
+    proxy: { mode: 'none' }
+  },
+  storage: { autoCleanup: false, retentionDays: 30 },
   java: { mode: 'auto' },
   memory: { minMb: 1024, maxMb: 4096 },
   lastInstanceId: INSTANCE.id,
@@ -203,12 +330,124 @@ function setupMockApi(session: SessionSummary = LOGGED_IN_SESSION): {
         confirmManualStep: vi.fn(() => ok({ steps: [], completed: 4, total: 4 }))
       },
       diagnostics: {
-        export: vi.fn(() => ok({ path: '/tmp/diag.txt' }))
+        export: vi.fn(() => ok({ path: '/tmp/diag.txt' })),
+        analyze: vi.fn(() =>
+          ok({
+            instanceId: INSTANCE.id,
+            instanceRevision: 1,
+            analyzedAt: '2026-12-07T10:00:00.000Z',
+            findings: [],
+            logSource: 'launcher',
+            truncated: false,
+            unknown: false,
+            readBytes: 0,
+            readLines: 0
+          })
+        ),
+        planRepair: vi.fn(() =>
+          ok({
+            planId: '00000000-0000-4000-8000-0000000000f1',
+            instanceId: INSTANCE.id,
+            revision: 1,
+            actions: [],
+            createdAt: '2026-12-07T10:00:00.000Z',
+            expiresAt: '2026-12-07T10:10:00.000Z'
+          })
+        ),
+        applyRepair: vi.fn(() => ok({ id: 'task-repair' }))
       },
       updates: {
         check: vi.fn(() => ok({ status: 'disabled', currentVersion: '1.0.0' })),
         download: vi.fn(() => ok({ version: '1.0.0', path: '/tmp/app.dmg' })),
         openDownload: vi.fn(() => ok(undefined))
+      },
+      accounts: {
+        listProviders: vi.fn(() => ok(PROVIDER_STATUSES)),
+        listIssuers: vi.fn(() => ok(ISSUERS)),
+        addIssuer: vi.fn(() => ok(ISSUERS[0])),
+        removeIssuer: vi.fn(() => ok([])),
+        list: vi.fn(() => ok(ACCOUNTS)),
+        select: vi.fn(() => ok(ACCOUNTS)),
+        remove: vi.fn(() => ok([])),
+        beginDeviceLogin: vi.fn(() =>
+          ok({
+            operationId: '00000000-0000-4000-8000-0000000000aa',
+            userCode: 'ABCD-EFGH',
+            verificationUri: 'https://microsoft.com/link',
+            expiresAt: '2026-12-07T10:10:00.000Z',
+            intervalMs: 1000
+          })
+        ),
+        pollDeviceLogin: vi.fn(() => ok({ status: 'pending' })),
+        cancelLogin: vi.fn(() => ok(undefined))
+      },
+      instanceOperations: {
+        rename: vi.fn(() => ok(INSTANCE)),
+        updatePreferences: vi.fn(() => ok(INSTANCE)),
+        copyPreview: vi.fn(),
+        copy: vi.fn(),
+        backup: vi.fn(),
+        listBackups: vi.fn(() => ok([])),
+        restorePreview: vi.fn(),
+        restore: vi.fn()
+      },
+      instanceContent: {
+        listWorlds: vi.fn(() => ok([WORLD])),
+        backupWorld: vi.fn(() =>
+          ok({ fileName: WORLD_BACKUP.fileName, sizeBytes: WORLD_BACKUP.sizeBytes, sha256: 'a'.repeat(64) })
+        ),
+        listWorldBackups: vi.fn(() => ok([WORLD_BACKUP])),
+        restoreWorld: vi.fn(() => ok(undefined)),
+        deleteWorld: vi.fn((_instanceId: string, worldId: string) => ok({ worldId })),
+        listScreenshots: vi.fn(() => ok([SCREENSHOT])),
+        readScreenshot: vi.fn(() =>
+          ok({
+            fileName: SCREENSHOT.fileName,
+            dataUrl:
+              'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            sizeBytes: SCREENSHOT.sizeBytes,
+            width: 1,
+            height: 1
+          })
+        ),
+        exportScreenshots: vi.fn(() => ok(null)),
+        listServers: vi.fn(() => ok([SERVER])),
+        addServer: vi.fn(() => ok([SERVER])),
+        updateServer: vi.fn(() => ok([SERVER])),
+        removeServer: vi.fn(() => ok([])),
+        pingServer: vi.fn(() => ok(SERVER_PING))
+      },
+      resources: {
+        capabilities: vi.fn(() => ok(CAPABILITIES)),
+        search: vi.fn(),
+        getProject: vi.fn(),
+        listVersions: vi.fn(),
+        planInstall: vi.fn(),
+        commitInstall: vi.fn(),
+        checkUpdates: vi.fn(),
+        installModpack: vi.fn(),
+        prepareModpack: vi.fn(),
+        provideModpackFiles: vi.fn()
+      },
+      roots: {
+        list: vi.fn(() => ok(ROOTS)),
+        chooseAndRegister: vi.fn(() => ok(null)),
+        scanImport: vi.fn(() => ok({ rootId: ROOTS[0].id, entries: [], truncated: false })),
+        planImport: vi.fn(),
+        commitImport: vi.fn(),
+        planMigration: vi.fn(() => ok(null)),
+        migrate: vi.fn()
+      },
+      storage: {
+        usage: vi.fn(() => ok(STORAGE_USAGE)),
+        planCleanup: vi.fn(() => ok(CLEANUP_PLAN)),
+        cleanup: vi.fn(() => ok({ removed: 1, skipped: 0, bytes: 500_000 }))
+      },
+      network: {
+        setProxy: vi.fn(() => ok(SETTINGS))
+      },
+      environment: {
+        getStatus: vi.fn(() => ok({ integrations: {}, envSource: 'none' }))
       }
     }
   })
@@ -523,6 +762,112 @@ describe('Launcher UI Shell & Pages', () => {
 
     const feedbackRow = view.getByText('问题反馈').closest('li')
     expect(feedbackRow!.querySelector('button')!.disabled).toBe(true)
+  })
+
+  it('manages worlds, screenshots and servers from new instance detail tabs', async () => {
+    setupMockApi()
+    const api = apiOf()
+    const view = render(createElement(App))
+    fireEvent.click(view.getByRole('tab', { name: '版本与整合包' }))
+
+    fireEvent.click(await waitFor(() => view.getByRole('tab', { name: '存档' })))
+    await waitFor(() => expect(view.getByText('主世界')).toBeTruthy())
+    expect(view.getByText(WORLD_BACKUP.fileName)).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: '备份' }))
+    await waitFor(() =>
+      expect(api.instanceContent.backupWorld).toHaveBeenCalledWith(INSTANCE.id, WORLD.id)
+    )
+
+    fireEvent.click(view.getByRole('tab', { name: '截图' }))
+    await waitFor(() => expect(view.getByText(SCREENSHOT.fileName)).toBeTruthy())
+    fireEvent.click(view.getByText(SCREENSHOT.fileName).closest('button')!)
+    await waitFor(() =>
+      expect(api.instanceContent.readScreenshot).toHaveBeenCalledWith(
+        INSTANCE.id,
+        SCREENSHOT.fileName
+      )
+    )
+    await waitFor(() => expect(view.getByAltText(SCREENSHOT.fileName)).toBeTruthy())
+
+    fireEvent.click(view.getByRole('tab', { name: '服务器' }))
+    await waitFor(() => expect(view.getByText('仙建生存服')).toBeTruthy())
+    fireEvent.click(view.getByRole('button', { name: 'Ping' }))
+    await waitFor(() =>
+      expect(api.instanceContent.pingServer).toHaveBeenCalledWith(INSTANCE.id, SERVER.index)
+    )
+    await waitFor(() => expect(view.getByText(/在线 5\/20 · 42ms/)).toBeTruthy())
+
+    fireEvent.click(view.getByRole('tab', { name: '管理' }))
+    await waitFor(() => expect(view.getByText('诊断与修复')).toBeTruthy())
+    fireEvent.click(view.getByRole('button', { name: '分析日志' }))
+    await waitFor(() =>
+      expect(api.diagnostics.analyze).toHaveBeenCalledWith(INSTANCE.id)
+    )
+  })
+
+  it('configures download limits, proxy and storage cleanup from Settings', async () => {
+    const { updateSettings } = setupMockApi()
+    const api = apiOf()
+    const view = render(createElement(App))
+
+    fireEvent.click(view.getByRole('tab', { name: '设置' }))
+    fireEvent.click(await waitFor(() => view.getByRole('button', { name: '下载与认证' })))
+    await waitFor(() => expect(view.getByText('下载限额与重试')).toBeTruthy())
+
+    const concurrency = (await waitFor(() =>
+      view.getByLabelText('并发下载数')
+    )) as HTMLInputElement
+    fireEvent.change(concurrency, { target: { value: '8' } })
+    fireEvent.click(view.getByRole('button', { name: '保存下载限额' }))
+    await waitFor(() =>
+      expect(updateSettings).toHaveBeenCalledWith({
+        download: { concurrency: 8, bandwidthKiB: 0, timeoutMs: 30_000, retry: 2 }
+      })
+    )
+
+    fireEvent.click(view.getByRole('button', { name: 'HTTP 代理' }))
+    fireEvent.change(await waitFor(() => view.getByLabelText('代理地址')), {
+      target: { value: 'proxy.example.com' }
+    })
+    fireEvent.change(view.getByLabelText('代理端口'), { target: { value: '3128' } })
+    fireEvent.click(view.getByRole('button', { name: '保存代理设置' }))
+    await waitFor(() =>
+      expect(api.network.setProxy).toHaveBeenCalledWith({
+        mode: 'http',
+        host: 'proxy.example.com',
+        port: 3128
+      })
+    )
+
+    fireEvent.click(view.getByRole('button', { name: '存储与目录' }))
+    await waitFor(() => expect(view.getByText('存储占用')).toBeTruthy())
+    await waitFor(() => expect(view.getByText('下载缓存')).toBeTruthy())
+    expect(view.getByText('/tmp/xauat-instances')).toBeTruthy()
+
+    fireEvent.click(view.getByRole('button', { name: '生成清理计划' }))
+    await waitFor(() => expect(view.getByText('downloads/old.zip')).toBeTruthy())
+    fireEvent.click(view.getByRole('button', { name: '确认清理' }))
+    await waitFor(() =>
+      expect(api.storage.cleanup).toHaveBeenCalledWith(CLEANUP_PLAN.planId)
+    )
+  })
+
+  it('opens the accounts manager overlay with providers, issuers and unified accounts', async () => {
+    setupMockApi()
+    const view = render(createElement(App))
+
+    fireEvent.click(
+      await waitFor(() => view.getByRole('button', { name: /当前角色：XianjianBuilder/ }))
+    )
+    fireEvent.click(await waitFor(() => view.getByRole('button', { name: '账号管理' })))
+
+    await waitFor(() =>
+      expect(view.getByRole('dialog', { name: '账号与认证服务器管理' })).toBeTruthy()
+    )
+    await waitFor(() => expect(view.getAllByText(/Microsoft 正版/).length).toBeGreaterThan(0))
+    expect(view.getAllByText(/Yggdrasil 外置登录/).length).toBeGreaterThan(0)
+    await waitFor(() => expect(view.getByText('仙建世界皮肤站')).toBeTruthy())
+    expect(view.getByLabelText('认证服务器地址')).toBeTruthy()
   })
 })
 

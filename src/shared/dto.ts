@@ -20,10 +20,28 @@ export const LOADER_LABELS: Record<LoaderType, string> = {
   liteloader: 'LiteLoader'
 }
 
+export interface DownloadProxySettings {
+  mode: 'none' | 'http'
+  host?: string
+  port?: number
+  /** Opaque reference to credentials held by the main process; never a secret itself. */
+  proxyRef?: string
+}
+
 export interface Settings {
-  schemaVersion: 1
+  schemaVersion: 2
   download: {
     strategy: DownloadStrategy
+    concurrency: number
+    /** 0 means unlimited; unit KiB/s across all tasks. */
+    bandwidthKiB: number
+    timeoutMs: number
+    retry: number
+    proxy: DownloadProxySettings
+  }
+  storage: {
+    autoCleanup: boolean
+    retentionDays: number
   }
   java: {
     mode: JavaSelectionMode
@@ -43,6 +61,15 @@ export interface Settings {
 export interface SettingsPatch {
   download?: {
     strategy?: DownloadStrategy
+    concurrency?: number
+    bandwidthKiB?: number
+    timeoutMs?: number
+    retry?: number
+    proxy?: Partial<DownloadProxySettings>
+  }
+  storage?: {
+    autoCleanup?: boolean
+    retentionDays?: number
   }
   java?: {
     mode?: JavaSelectionMode
@@ -133,6 +160,13 @@ export interface SessionSummary {
 export type PackSource =
   | { kind: 'local'; fileName: string; sha256: string }
   | { kind: 'featured'; packVersion: string; sha256: string }
+  | {
+      kind: 'resource'
+      provider: 'modrinth' | 'curseforge'
+      projectId: string
+      versionId: string
+      sha256: string
+    }
 
 export type InstanceSource = PackSource | { kind: 'manual' }
 
@@ -143,11 +177,29 @@ export interface InstanceLoader {
   versionId: string
 }
 
+export interface InstanceWindowPreference {
+  width: number
+  height: number
+  fullscreen?: boolean
+}
+
+export interface InstancePreferences {
+  memory?: {
+    minMb: number
+    maxMb: number
+  }
+  window?: InstanceWindowPreference
+  /** Opaque account key (provider scoped); resolved before launch. */
+  accountRef?: string
+}
+
 export interface InstanceRecord {
-  schemaVersion: 2
+  schemaVersion: 3
   id: string
   name: string
   directory: string
+  /** Stable id of the registered game root that owns this instance directory. */
+  rootId: string
   minecraftVersion: string
   loader: InstanceLoader
   java: {
@@ -155,6 +207,9 @@ export interface InstanceRecord {
     path?: string
     runtimeId?: string
   }
+  preferences?: InstancePreferences
+  /** Monotonic revision for plan validation; incremented on every record write. */
+  revision: number
   /**
    * Java major resolved from game/loader metadata or the verified version rules.
    * Absent for legacy records whose metadata did not establish it; launch must
@@ -171,7 +226,21 @@ export interface InstanceRecord {
 
 export interface InstanceSummary extends InstanceRecord {
   playable: boolean
+  rootState: RootState
   issue?: BusinessError
+}
+
+export type RootKind = 'default' | 'user'
+export type RootState = 'ready' | 'offline'
+
+export interface RootSummary {
+  id: string
+  name: string
+  path: string
+  kind: RootKind
+  state: RootState
+  instanceCount: number
+  createdAt: string
 }
 
 export type InstalledModLoaderKind =
@@ -276,16 +345,43 @@ export interface AuthlibInjectorStatus {
   error?: BusinessError
 }
 
-export type TaskType = 'install-local' | 'install-featured' | 'create-instance' | 'java-install'
+export type TaskType =
+  | 'install-local'
+  | 'install-featured'
+  | 'create-instance'
+  | 'java-install'
+  | 'instance-copy'
+  | 'instance-import'
+  | 'instance-backup'
+  | 'instance-restore'
+  | 'instance-migrate'
+  | 'resource-install'
+  | 'resource-update'
+  | 'modpack-import'
+  | 'diagnostics-repair'
+
 export type TaskStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 export type TaskStage =
-  'queued' | 'resolving' | 'downloading' | 'verifying' | 'installing' | 'committing' | 'done'
+  | 'queued'
+  | 'resolving'
+  | 'downloading'
+  | 'verifying'
+  | 'installing'
+  | 'committing'
+  | 'done'
+  | 'needs-action'
+  | 'recovering'
 
 export interface TaskTarget {
   instanceName: string
+  instanceId?: string
   packSha256?: string
   packVersion?: string
   runtimeId?: string
+  resourceName?: string
+  provider?: string
+  projectId?: string
+  versionId?: string
 }
 
 export interface TaskProgress {

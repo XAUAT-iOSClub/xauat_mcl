@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FolderOpen,
   Globe,
+  HardDrive,
   Info,
   Moon,
   Palette,
@@ -32,6 +33,8 @@ import wallpaperLightUrl from '../assets/wallpapers/Florwyn-light.jpg'
 import { AppMorphIcon, StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
+import { DownloadNetworkSettings } from '../components/settings/DownloadNetworkSettings'
+import { StorageSettings } from '../components/settings/StorageSettings'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import {
   useUiPreferences,
@@ -49,6 +52,7 @@ const SECTIONS: readonly NavSectionItem[] = [
   { id: 'appearance', label: '外观与界面', icon: Palette },
   { id: 'game-java', label: '游戏与 Java', icon: Cpu },
   { id: 'download-auth', label: '下载与认证', icon: Globe },
+  { id: 'storage', label: '存储与目录', icon: HardDrive },
   { id: 'diagnostics-updates', label: '诊断与更新', icon: Wrench },
   { id: 'about', label: '关于仙建世界', icon: Info }
 ]
@@ -595,6 +599,8 @@ export function SettingsPage(): React.JSX.Element {
                 />
               </section>
 
+              <DownloadNetworkSettings />
+
               <section className="space-y-3.5">
                 <div className="flex items-center gap-2">
                   <StaticLucideIcon icon={Shield} size={16} className="text-primary" />
@@ -695,7 +701,10 @@ export function SettingsPage(): React.JSX.Element {
             </>
           ) : null}
 
-          {/* Section 4: Diagnostics & Updates */}
+          {/* Section 4: Storage & Roots */}
+          {settingsSection === 'storage' ? <StorageSettings /> : null}
+
+          {/* Section 5: Diagnostics & Updates */}
           {settingsSection === 'diagnostics-updates' ? (
             <>
               <section className="space-y-3.5">

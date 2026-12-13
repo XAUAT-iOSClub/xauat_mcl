@@ -344,64 +344,66 @@ textarea {
 }
 
 /* Lightweight warm tooltip used by data-tip elements. */
-.tip {
-  position: relative;
-}
+@layer components {
+  .tip {
+    position: relative;
+  }
 
-.tip::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  z-index: 60;
-  padding: 4px 8px;
-  border-radius: 9px;
-  border: 1px solid var(--xauat-border-subtle);
-  background: var(--xauat-popover-bg);
-  color: var(--foreground);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.35;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  box-shadow: var(--xauat-tooltip-shadow);
-  transform: translate(-50%, 3px);
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease;
-}
+  .tip::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    z-index: 60;
+    padding: 4px 8px;
+    border-radius: 9px;
+    border: 1px solid var(--xauat-border-subtle);
+    background: var(--xauat-popover-bg);
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow: var(--xauat-tooltip-shadow);
+    transform: translate(-50%, 3px);
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease;
+  }
 
-.tip:hover::after,
-.tip:focus-visible::after {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
+  .tip:hover::after,
+  .tip:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 
-.tip-left::after {
-  left: auto;
-  right: calc(100% + 8px);
-  top: 50%;
-  bottom: auto;
-  transform: translate(0, -50%);
-}
+  .tip-left::after {
+    left: auto;
+    right: calc(100% + 8px);
+    top: 50%;
+    bottom: auto;
+    transform: translate(0, -50%);
+  }
 
-.tip-left:hover::after,
-.tip-left:focus-visible::after {
-  transform: translate(3px, -50%);
-}
+  .tip-left:hover::after,
+  .tip-left:focus-visible::after {
+    transform: translate(3px, -50%);
+  }
 
-.tip-right::after {
-  left: calc(100% + 8px);
-  right: auto;
-  top: 50%;
-  bottom: auto;
-  transform: translate(0, -50%);
-}
+  .tip-right::after {
+    left: calc(100% + 8px);
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    transform: translate(0, -50%);
+  }
 
-.tip-right:hover::after,
-.tip-right:focus-visible::after {
-  transform: translate(-3px, -50%);
+  .tip-right:hover::after,
+  .tip-right:focus-visible::after {
+    transform: translate(-3px, -50%);
+  }
 }
 
 .stage-wallpaper {

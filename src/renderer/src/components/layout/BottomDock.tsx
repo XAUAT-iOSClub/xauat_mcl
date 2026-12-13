@@ -248,9 +248,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
               <AppMorphIcon
                 icon={launchIcon}
                 size={20}
-                className={
-                  isStarting ? 'animate-spin' : launchIcon === Play ? 'translate-x-0.5' : ''
-                }
+                className={isStarting ? 'animate-spin' : undefined}
               />
             </button>
 
@@ -262,7 +260,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
               onClick={() => toggleOverlay('quick-switch')}
               className="tip tip-right absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--xauat-border-subtle)] bg-[var(--xauat-popover-bg)] text-secondary-warm shadow-[var(--xauat-tooltip-shadow)] hover:text-foreground transition-[transform,color] duration-150 hover:-translate-y-0.5 cursor-pointer"
             >
-              <StaticLucideIcon icon={ChevronUp} size={11} />
+              <StaticLucideIcon icon={ChevronUp} size={12} />
             </button>
           </div>
         </div>

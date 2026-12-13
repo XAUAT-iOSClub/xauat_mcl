@@ -174,7 +174,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
     <div
       role="dialog"
       aria-label="账号与角色管理"
-      className="glass-popover warm-scroll fixed bottom-[88px] left-1/2 z-40 max-h-[calc(100vh-136px)] w-[400px] max-w-[calc(100vw-48px)] -translate-x-1/2 overflow-y-auto p-3 text-foreground"
+      className="glass-popover warm-scroll xauat-card-enter fixed top-[72px] left-[268px] z-40 max-h-[calc(100vh-96px)] w-[392px] max-w-[calc(100vw-288px)] overflow-y-auto p-3 text-foreground"
     >
       {session.error ? (
         <p role="alert" className="px-3 pb-2 pt-1 text-[13px] text-destructive">

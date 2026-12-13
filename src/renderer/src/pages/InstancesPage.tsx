@@ -289,7 +289,7 @@ export function InstancesPage(): React.JSX.Element {
 
               <ul
                 aria-label="已安装实例列表"
-                className="flex-1 min-h-0 space-y-0.5 overflow-y-auto warm-scroll pr-1"
+                className="flex-1 min-h-0 space-y-0.5 overflow-y-auto overflow-x-hidden warm-scroll pr-1"
               >
                 {filteredList.map((instance) => {
                   const isSelected = selectedInstance?.id === instance.id
@@ -310,7 +310,7 @@ export function InstancesPage(): React.JSX.Element {
                             {instance.name}
                           </span>
                           <span
-                            className={`tip h-2 w-2 shrink-0 rounded-full ${
+                            className={`tip tip-left h-2 w-2 shrink-0 rounded-full ${
                               instance.playable ? 'bg-success' : 'bg-warning'
                             }`}
                             data-tip={instance.playable ? '可启动' : '需修复'}

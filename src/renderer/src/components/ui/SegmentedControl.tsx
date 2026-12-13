@@ -66,21 +66,19 @@ export function SegmentedControl<T extends string>({
       ref={containerRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`relative inline-flex items-center rounded-full border p-1 ${className}`}
+      className={`relative inline-flex items-center rounded-full p-1 ${className}`}
       style={{
-        backgroundColor: 'var(--xauat-segmented-track)',
-        borderColor: 'var(--xauat-segmented-track-border)'
+        backgroundColor: 'var(--xauat-segmented-track)'
       }}
     >
       {indicator && indicator.width > 0 ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full border transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
             width: `${indicator.width}px`,
             transform: `translateX(${indicator.left}px)`,
             backgroundColor: 'var(--xauat-segmented-thumb)',
-            borderColor: 'var(--xauat-segmented-thumb-border)',
             boxShadow: 'var(--xauat-segmented-thumb-shadow)'
           }}
         />

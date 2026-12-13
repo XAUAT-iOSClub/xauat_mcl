@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Flag, LogIn, Sparkles } from 'lucide'
+import { ExternalLink, Flag, Sparkles } from 'lucide'
 import { IdleAnimation, SkinViewer, WalkingAnimation, WaveAnimation } from 'skinview3d'
 import defaultAlexSkinUrl from '../../assets/skins/alex.png'
 import defaultSteveSkinUrl from '../../assets/skins/steve.png'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
-import { useUiPreferences } from '../../contexts/UiPreferencesContext'
 import { StaticLucideIcon } from '../ui/AppIcon'
-import { GlassSheet } from '../ui/GlassSheet'
 import { SegmentedControl } from '../ui/SegmentedControl'
-import { Button } from '../ui/button'
 
 type PoseMode = 'idle' | 'walk' | 'wave'
 
@@ -37,7 +34,6 @@ export function SkinCapeWidget({
   loadingTextures = false
 }: SkinCapeWidgetProps): React.JSX.Element {
   const { session, execute } = useLauncherData()
-  const { openOverlay } = useUiPreferences()
 
   const stageRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -48,7 +44,6 @@ export function SkinCapeWidget({
   const [webglFailed, setWebglFailed] = useState(false)
 
   const currentSession = session.value
-  const isLoggedIn = Boolean(currentSession?.valid && currentSession.accountName)
   const selectedProfile = currentSession?.profiles.find(
     (profile) => profile.id === currentSession.selectedProfileId
   )
@@ -63,19 +58,19 @@ export function SkinCapeWidget({
 
     let viewer: SkinViewer | null = null
     try {
-      const width = Math.max(200, Math.floor(stage.clientWidth))
-      const height = Math.max(240, Math.floor(stage.clientHeight))
+      const width = Math.max(160, Math.floor(stage.clientWidth))
+      const height = Math.max(200, Math.floor(stage.clientHeight))
       viewer = new SkinViewer({
         canvas,
         width,
         height
       })
-      viewer.fov = 42
-      viewer.zoom = 0.88
+      viewer.fov = 40
+      viewer.zoom = 0.78
       viewer.controls.enableRotate = true
       viewer.controls.enableZoom = false
       viewer.controls.enablePan = false
-      viewer.playerObject.rotation.y = 0.32
+      viewer.playerObject.rotation.y = -0.24
       viewerRef.current = viewer
     } catch {
       queueMicrotask(() => setWebglFailed(true))
@@ -84,8 +79,8 @@ export function SkinCapeWidget({
 
     const resize = (): void => {
       if (!viewer || !stage) return
-      const width = Math.max(200, Math.floor(stage.clientWidth))
-      const height = Math.max(240, Math.floor(stage.clientHeight))
+      const width = Math.max(160, Math.floor(stage.clientWidth))
+      const height = Math.max(200, Math.floor(stage.clientHeight))
       viewer.setSize(width, height)
     }
 
@@ -138,91 +133,75 @@ export function SkinCapeWidget({
   }, [pose])
 
   return (
-    <GlassSheet
-      variant="widget"
-      className="flex h-full min-h-0 flex-col justify-between overflow-hidden p-5"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-[16px] font-semibold tracking-tight truncate">
-            {selectedProfile ? selectedProfile.name : isLoggedIn ? '请选择角色' : '访客预览'}
-          </h2>
-          {selectedProfile && loadingTextures ? (
-            <p className="text-[13px] text-secondary-warm truncate">同步皮肤中…</p>
-          ) : !selectedProfile && isLoggedIn && currentSession?.accountName ? (
-            <p className="text-[13px] text-secondary-warm truncate">{currentSession.accountName}</p>
-          ) : null}
-        </div>
-
-        <button
-          type="button"
-          data-tip="皮肤站"
-          onClick={() => void execute('已打开皮肤站', () => window.api.app.openLink('skinSite'))}
-          className="tip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-secondary-warm hover:text-foreground surface-tint surface-tint-hover transition-[background-color,color] duration-150 cursor-pointer"
-        >
-          <span>皮肤站</span>
-          <StaticLucideIcon icon={ExternalLink} size={13} />
-        </button>
-      </div>
-
-      {/* 3D Character Stage */}
+    <div className="relative flex h-full min-h-0 flex-col items-center justify-end">
+      {/* 开放式 3D 角色立绘，直接融入壁纸场景 */}
       <div
         ref={stageRef}
-        className="relative my-2 flex flex-1 min-h-[220px] items-center justify-center overflow-hidden"
+        className="relative flex h-[clamp(220px,46vh,340px)] w-full items-center justify-center overflow-visible"
       >
         {webglFailed ? (
-          <div className="flex flex-col items-center gap-2 text-center px-4">
-            <StaticLucideIcon icon={Sparkles} size={24} className="text-secondary-warm" />
+          <div className="glass-widget flex flex-col items-center gap-2 px-5 py-4 text-center">
+            <StaticLucideIcon icon={Sparkles} size={22} className="text-secondary-warm" />
             <p className="text-[13px] text-secondary-warm">暂不支持 3D 预览</p>
           </div>
         ) : (
-          <canvas
-            ref={canvasRef}
-            aria-label="3D 玩家皮肤与披风预览"
-            className="h-full w-full cursor-grab active:cursor-grabbing"
-          />
+          <>
+            <div
+              aria-hidden="true"
+              className="character-ground-shadow pointer-events-none absolute bottom-3 left-1/2 h-6 w-24 -translate-x-1/2 rounded-full blur-[2px]"
+            />
+            <canvas
+              ref={canvasRef}
+              aria-label="3D 玩家皮肤与披风预览"
+              className="relative z-10 h-full w-full cursor-grab active:cursor-grabbing"
+            />
+          </>
         )}
-      </div>
 
-      {/* Micro Controls & Login CTA */}
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center justify-between gap-2">
-          <SegmentedControl
-            size="sm"
-            ariaLabel="角色预览动作"
-            options={POSE_OPTIONS}
-            value={pose}
-            onChange={setPose}
-          />
-          <button
-            type="button"
-            disabled={!capeDataUrl}
-            data-tip={capeDataUrl ? '切换披风显示' : '未佩戴披风'}
-            onClick={() => setShowCape((value) => !value)}
-            className={`tip inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-[background-color,color] duration-150 ${
-              capeDataUrl
-                ? showCape
-                  ? 'bg-[var(--xauat-pill-bg)] text-primary cursor-pointer'
-                  : 'surface-tint text-secondary-warm hover:text-foreground cursor-pointer'
-                : 'surface-tint text-secondary-warm opacity-50 cursor-not-allowed'
-            }`}
-          >
-            <StaticLucideIcon icon={Flag} size={14} />
-            <span>披风</span>
-          </button>
-        </div>
-
-        {!isLoggedIn ? (
-          <Button
-            type="button"
-            onClick={() => openOverlay('account')}
-            className="w-full h-9 rounded-full text-[14px] font-medium gap-2"
-          >
-            <StaticLucideIcon icon={LogIn} size={16} />
-            <span>登录账号</span>
-          </Button>
+        {selectedProfile && loadingTextures ? (
+          <span className="glass-dock pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full px-3 py-1 text-[12px] text-secondary-warm whitespace-nowrap">
+            同步皮肤中…
+          </span>
         ) : null}
       </div>
-    </GlassSheet>
+
+      {/* 底部轻盈悬浮姿势与皮肤工具胶囊 */}
+      <div className="glass-dock relative z-20 mt-1 flex items-center gap-1.5 rounded-full p-1.5">
+        <SegmentedControl
+          size="sm"
+          ariaLabel="角色预览动作"
+          options={POSE_OPTIONS}
+          value={pose}
+          onChange={setPose}
+        />
+
+        <button
+          type="button"
+          disabled={!capeDataUrl}
+          aria-label={capeDataUrl ? (showCape ? '隐藏披风' : '显示披风') : '未佩戴披风'}
+          data-tip={capeDataUrl ? (showCape ? '隐藏披风' : '显示披风') : '未佩戴披风'}
+          onClick={() => setShowCape((value) => !value)}
+          className={`tip flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color] duration-150 ${
+            capeDataUrl
+              ? showCape
+                ? 'bg-[var(--xauat-pill-bg)] text-primary cursor-pointer'
+                : 'surface-tint text-secondary-warm hover:text-foreground cursor-pointer'
+              : 'surface-tint text-secondary-warm opacity-45 cursor-not-allowed'
+          }`}
+        >
+          <StaticLucideIcon icon={Flag} size={14} />
+        </button>
+
+        <button
+          type="button"
+          aria-label="打开皮肤站"
+          data-tip="打开皮肤站"
+          onClick={() => void execute('已打开皮肤站', () => window.api.app.openLink('skinSite'))}
+          className="tip flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-secondary-warm surface-tint surface-tint-hover hover:text-foreground transition-[background-color,color] duration-150 cursor-pointer"
+        >
+          <StaticLucideIcon icon={ExternalLink} size={14} />
+        </button>
+      </div>
+    </div>
   )
 }

@@ -153,7 +153,7 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
     <div
       role="dialog"
       aria-label="账号与认证服务器管理"
-      className="glass-popover warm-scroll fixed bottom-[88px] left-1/2 z-40 max-h-[calc(100vh-136px)] w-[460px] max-w-[calc(100vw-48px)] -translate-x-1/2 overflow-y-auto p-3.5 text-foreground"
+      className="glass-popover warm-scroll fixed top-1/2 left-1/2 z-40 max-h-[calc(100vh-88px)] w-[460px] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto p-3.5 text-foreground"
     >
       <div className="flex items-center justify-between px-2 pb-2">
         <h2 className="text-[16px] font-semibold tracking-tight">账号与认证服务器</h2>

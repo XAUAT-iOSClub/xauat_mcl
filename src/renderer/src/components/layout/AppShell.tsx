@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Activity, Gamepad2, LoaderCircle } from 'lucide'
-import brandLogoUrl from '../../assets/brand/logo.jpeg'
 import wallpaperDarkUrl from '../../assets/wallpapers/Florwyn-dark.jpg'
 import wallpaperXauatUrl from '../../assets/wallpapers/xauat.png'
 import wallpaperLightUrl from '../../assets/wallpapers/Florwyn-light.jpg'
@@ -10,10 +9,10 @@ import { AccountsManagerPopover } from '../AccountsManagerPopover'
 import { StaticLucideIcon } from '../ui/AppIcon'
 import { ToastBanner } from '../ui/ToastBanner'
 import { AccountPopover } from './AccountPopover'
-import { BottomDock } from './BottomDock'
 import { GameRunDialog } from './GameRunDialog'
 import { GuidedTour } from './GuidedTour'
 import { InstanceQuickSwitch } from './InstanceQuickSwitch'
+import { Sidebar } from './Sidebar'
 import { TaskCenterPopover } from './TaskCenterPopover'
 import { getTaskStageLabel } from './taskLabels'
 
@@ -74,24 +73,13 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
         <div className="stage-wallpaper-scrim" />
       </div>
 
-      {/* Top Lightweight Status Strip */}
+      {/* Top Lightweight Window Drag Strip */}
       <header
         className={`app-drag relative z-20 flex h-9 shrink-0 items-center justify-between pr-5 ${
           isMac ? 'pl-[84px]' : 'pl-5'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <div className="glass-dock flex h-7 items-center gap-2 rounded-full pl-1.5 pr-3">
-            <img
-              src={brandLogoUrl}
-              alt="仙建世界"
-              className="h-4.5 w-4.5 rounded-[5px] object-cover"
-              draggable={false}
-            />
-            <span className="text-[13px] font-semibold tracking-tight text-foreground">
-              仙建世界
-            </span>
-          </div>
           {isPreviewMock ? (
             <span className="glass-dock rounded-full px-2.5 py-0.5 text-[12px] font-medium text-warning">
               预览模拟数据
@@ -157,14 +145,18 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
         </div>
       </header>
 
-      {/* Upper Page Stage */}
-      <main className="relative z-10 flex flex-1 min-h-0 flex-col px-6 pt-2 pb-3 overflow-hidden">
-        {children}
-      </main>
+      {/* Main Split Workspace: Floating Left Sidebar + Open Right Stage */}
+      <div className="relative z-10 flex flex-1 min-h-0 gap-5 px-5 pb-5 pt-1 overflow-hidden">
+        <Sidebar avatarDataUrl={avatarDataUrl} />
 
-      {/* Floating Toast above Dock */}
-      <div className="pointer-events-none fixed bottom-[86px] left-1/2 z-40 -translate-x-1/2">
-        <ToastBanner toast={toast} onDismiss={dismissToast} />
+        <div className="relative flex flex-1 min-w-0 min-h-0 flex-col overflow-hidden">
+          <main className="relative flex flex-1 min-h-0 flex-col overflow-hidden">{children}</main>
+
+          {/* Floating Toast centered in Right Stage */}
+          <div className="pointer-events-none absolute bottom-3 left-1/2 z-40 -translate-x-1/2">
+            <ToastBanner toast={toast} onDismiss={dismissToast} />
+          </div>
+        </div>
       </div>
 
       {/* Click-outside dismissal backdrop for popovers */}
@@ -178,9 +170,6 @@ export function AppShell({ children, avatarDataUrl }: AppShellProps): React.JSX.
       <TaskCenterPopover />
       <GameRunDialog />
       <GuidedTour />
-
-      {/* Bottom Floating Dock */}
-      <BottomDock avatarDataUrl={avatarDataUrl} />
     </div>
   )
 }

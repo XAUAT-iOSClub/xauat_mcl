@@ -27,7 +27,7 @@ const TOUR_STEPS: readonly TourStep[] = [
   {
     target: 'launch',
     title: '一键启动游戏',
-    body: '点击启动；右键或点击上方箭头快速切换实例。'
+    body: '点击启动；右键或点击上方实例栏快速切换实例。'
   },
   {
     target: 'tab-settings',
@@ -93,23 +93,42 @@ function TourOverlay(): React.JSX.Element {
   const viewportHeight = typeof window === 'undefined' ? 768 : window.innerHeight
 
   const tooltipStyle: React.CSSProperties = { width: TOOLTIP_WIDTH }
-  let caretLeft: number | null = null
-  let caretOnTop = false
+  let caretPlacement: 'none' | 'top' | 'bottom' | 'left' = 'none'
+  let caretOffset = 0
 
   if (rect) {
-    const centerX = rect.left + rect.width / 2
-    const left = Math.min(
-      Math.max(centerX - TOOLTIP_WIDTH / 2, VIEWPORT_MARGIN),
-      Math.max(VIEWPORT_MARGIN, viewportWidth - TOOLTIP_WIDTH - VIEWPORT_MARGIN)
-    )
-    tooltipStyle.left = left
-    caretLeft = Math.min(Math.max(centerX - left - 7, 20), TOOLTIP_WIDTH - 34)
-    const spaceAbove = rect.top - SPOTLIGHT_PADDING
-    if (spaceAbove > 220) {
-      tooltipStyle.bottom = viewportHeight - rect.top + SPOTLIGHT_PADDING + 14
+    const rightSpace = viewportWidth - (rect.left + rect.width + SPOTLIGHT_PADDING)
+    const isSidebarTarget =
+      rect.left + rect.width < viewportWidth * 0.45 &&
+      rightSpace >= TOOLTIP_WIDTH + VIEWPORT_MARGIN + 18
+
+    if (isSidebarTarget) {
+      const estimatedHeight = 192
+      const centerY = rect.top + rect.height / 2
+      const top = Math.min(
+        Math.max(centerY - estimatedHeight / 2, VIEWPORT_MARGIN),
+        Math.max(VIEWPORT_MARGIN, viewportHeight - estimatedHeight - VIEWPORT_MARGIN)
+      )
+      tooltipStyle.left = rect.left + rect.width + SPOTLIGHT_PADDING + 14
+      tooltipStyle.top = top
+      caretPlacement = 'left'
+      caretOffset = Math.min(Math.max(centerY - top - 7, 20), estimatedHeight - 34)
     } else {
-      tooltipStyle.top = rect.top + rect.height + SPOTLIGHT_PADDING + 14
-      caretOnTop = true
+      const centerX = rect.left + rect.width / 2
+      const left = Math.min(
+        Math.max(centerX - TOOLTIP_WIDTH / 2, VIEWPORT_MARGIN),
+        Math.max(VIEWPORT_MARGIN, viewportWidth - TOOLTIP_WIDTH - VIEWPORT_MARGIN)
+      )
+      tooltipStyle.left = left
+      caretOffset = Math.min(Math.max(centerX - left - 7, 20), TOOLTIP_WIDTH - 34)
+      const spaceAbove = rect.top - SPOTLIGHT_PADDING
+      if (spaceAbove > 220) {
+        tooltipStyle.bottom = viewportHeight - rect.top + SPOTLIGHT_PADDING + 14
+        caretPlacement = 'bottom'
+      } else {
+        tooltipStyle.top = rect.top + rect.height + SPOTLIGHT_PADDING + 14
+        caretPlacement = 'top'
+      }
     }
   } else {
     tooltipStyle.left = Math.max(VIEWPORT_MARGIN, (viewportWidth - TOOLTIP_WIDTH) / 2)
@@ -144,15 +163,17 @@ function TourOverlay(): React.JSX.Element {
         className="glass-popover absolute p-5 text-foreground"
         style={tooltipStyle}
       >
-        {caretLeft !== null ? (
+        {caretPlacement !== 'none' ? (
           <span
             aria-hidden="true"
             className={`absolute h-3.5 w-3.5 rotate-45 border bg-[var(--xauat-popover-bg)] border-[var(--xauat-border-subtle)] ${
-              caretOnTop
-                ? '-top-[8px] border-b-0 border-r-0'
-                : '-bottom-[8px] border-l-0 border-t-0'
+              caretPlacement === 'left'
+                ? '-left-[8px] border-t-0 border-r-0'
+                : caretPlacement === 'top'
+                  ? '-top-[8px] border-b-0 border-r-0'
+                  : '-bottom-[8px] border-l-0 border-t-0'
             }`}
-            style={{ left: caretLeft }}
+            style={caretPlacement === 'left' ? { top: caretOffset } : { left: caretOffset }}
           />
         ) : null}
 

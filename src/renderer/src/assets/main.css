@@ -4,66 +4,68 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.75rem;
-  --background: oklch(97.2% 0.014 78);
-  --foreground: oklch(24.5% 0.032 52);
-  --card: oklch(97.2% 0.014 78);
-  --card-foreground: oklch(24.5% 0.032 52);
-  --popover: oklch(97.2% 0.014 78);
-  --popover-foreground: oklch(24.5% 0.032 52);
-  --primary: oklch(54% 0.095 66);
-  --primary-foreground: oklch(98.5% 0.008 82);
-  --secondary: oklch(93.4% 0.02 75);
-  --secondary-foreground: oklch(24.5% 0.032 52);
-  --muted: oklch(93.4% 0.02 75);
-  --muted-foreground: oklch(49% 0.04 62);
-  --accent: oklch(88.2% 0.024 72);
-  --accent-foreground: oklch(24.5% 0.032 52);
-  --destructive: oklch(54.5% 0.165 26);
+  --radius: 0.875rem;
+  /* 亮色主题：午后花房 / 柔光玻璃风 (Sunlit Conservatory) */
+  --background: oklch(97.8% 0.012 84);
+  --foreground: oklch(25.5% 0.032 52);
+  --card: oklch(98.2% 0.01 84);
+  --card-foreground: oklch(25.5% 0.032 52);
+  --popover: oklch(98.4% 0.01 84);
+  --popover-foreground: oklch(25.5% 0.032 52);
+  --primary: oklch(59% 0.132 58);
+  --primary-foreground: oklch(99% 0.008 86);
+  --secondary: oklch(94.2% 0.018 80);
+  --secondary-foreground: oklch(25.5% 0.032 52);
+  --muted: oklch(93.8% 0.018 78);
+  --muted-foreground: oklch(49.5% 0.038 58);
+  --accent: oklch(90.5% 0.024 76);
+  --accent-foreground: oklch(25.5% 0.032 52);
+  --destructive: oklch(55.5% 0.165 26);
   --destructive-foreground: oklch(98.5% 0.008 26);
-  --border: oklch(88.2% 0.024 72);
-  --input: oklch(88.2% 0.024 72);
-  --ring: oklch(54% 0.095 66);
-  --success: oklch(53% 0.11 155);
-  --success-foreground: oklch(98.5% 0.008 155);
-  --warning: oklch(68% 0.145 76);
-  --warning-foreground: oklch(25% 0.045 58);
-  --info: oklch(58% 0.105 220);
-  --info-foreground: oklch(98.5% 0.006 220);
-  --brand: oklch(52.5% 0.095 215);
-  --brand-foreground: oklch(98.5% 0.006 215);
+  --border: oklch(88.8% 0.022 74);
+  --input: oklch(88.8% 0.022 74);
+  --ring: oklch(59% 0.132 58);
+  --success: oklch(55% 0.115 152);
+  --success-foreground: oklch(98.5% 0.008 152);
+  --warning: oklch(69% 0.148 72);
+  --warning-foreground: oklch(25% 0.045 54);
+  --info: oklch(58% 0.095 205);
+  --info-foreground: oklch(98.5% 0.006 205);
+  --brand: oklch(54% 0.092 164);
+  --brand-foreground: oklch(98.5% 0.006 164);
   color-scheme: light;
 }
 
 .dark,
 [data-theme='xauat-warm-dark'] {
-  --background: oklch(23.5% 0.018 58);
-  --foreground: oklch(93.8% 0.016 78);
-  --card: oklch(23.5% 0.018 58);
-  --card-foreground: oklch(93.8% 0.016 78);
-  --popover: oklch(23.5% 0.018 58);
-  --popover-foreground: oklch(93.8% 0.016 78);
-  --primary: oklch(72.5% 0.112 72);
-  --primary-foreground: oklch(21% 0.028 52);
-  --secondary: oklch(27.5% 0.02 56);
-  --secondary-foreground: oklch(93.8% 0.016 78);
-  --muted: oklch(27.5% 0.02 56);
-  --muted-foreground: oklch(72% 0.03 70);
-  --accent: oklch(33% 0.024 54);
-  --accent-foreground: oklch(93.8% 0.016 78);
+  /* 暗色主题：炉火木屋 / 暮色灯笼风 (Cozy Cabin & Lantern) */
+  --background: oklch(21.5% 0.02 52);
+  --foreground: oklch(94.5% 0.018 82);
+  --card: oklch(23.5% 0.022 52);
+  --card-foreground: oklch(94.5% 0.018 82);
+  --popover: oklch(24.5% 0.022 52);
+  --popover-foreground: oklch(94.5% 0.018 82);
+  --primary: oklch(76.5% 0.138 68);
+  --primary-foreground: oklch(20% 0.032 48);
+  --secondary: oklch(27.8% 0.022 52);
+  --secondary-foreground: oklch(94.5% 0.018 82);
+  --muted: oklch(27.5% 0.022 52);
+  --muted-foreground: oklch(73.5% 0.028 72);
+  --accent: oklch(33.5% 0.026 52);
+  --accent-foreground: oklch(94.5% 0.018 82);
   --destructive: oklch(68.5% 0.165 26);
   --destructive-foreground: oklch(20% 0.045 24);
-  --border: oklch(33% 0.024 54);
-  --input: oklch(33% 0.024 54);
-  --ring: oklch(72.5% 0.112 72);
-  --success: oklch(72% 0.12 155);
-  --success-foreground: oklch(20% 0.035 155);
-  --warning: oklch(78.5% 0.135 78);
-  --warning-foreground: oklch(22% 0.04 58);
-  --info: oklch(74% 0.105 220);
-  --info-foreground: oklch(20% 0.03 220);
-  --brand: oklch(76% 0.105 212);
-  --brand-foreground: oklch(21.5% 0.032 215);
+  --border: oklch(34.5% 0.026 52);
+  --input: oklch(34.5% 0.026 52);
+  --ring: oklch(76.5% 0.138 68);
+  --success: oklch(72% 0.115 150);
+  --success-foreground: oklch(20% 0.035 150);
+  --warning: oklch(79.5% 0.14 74);
+  --warning-foreground: oklch(22% 0.04 54);
+  --info: oklch(74% 0.095 205);
+  --info-foreground: oklch(20% 0.03 205);
+  --brand: oklch(73% 0.095 162);
+  --brand-foreground: oklch(21% 0.032 162);
   color-scheme: dark;
 }
 
@@ -103,55 +105,147 @@
 
 :root,
 [data-theme='xauat-warm-light'] {
-  --xauat-text-secondary: #6b5644;
-  --xauat-wallpaper-scrim: rgba(42, 28, 16, 0.08);
-  --xauat-stage-bg: rgba(251, 246, 236, 0.78);
-  --xauat-widget-bg: rgba(252, 248, 240, 0.72);
-  --xauat-dock-bg: rgba(255, 251, 244, 0.76);
-  --xauat-popover-bg: rgba(253, 249, 242, 0.94);
-  --xauat-solid-fallback: #faf5eb;
-  --xauat-border-top: rgba(255, 250, 242, 0.78);
-  --xauat-border-subtle: rgba(138, 106, 74, 0.18);
-  --xauat-divider: rgba(138, 106, 74, 0.16);
-  --xauat-shadow-stage: none;
-  --xauat-shadow-widget: none;
-  --xauat-shadow-dock: none;
-  --xauat-shadow-popover: none;
-  --xauat-pill-bg: rgba(154, 107, 59, 0.14);
-  --xauat-pill-border: rgba(154, 107, 59, 0.24);
-  --xauat-surface-tint: rgba(138, 106, 74, 0.07);
-  --xauat-surface-hover: rgba(138, 106, 74, 0.12);
-  --xauat-segmented-track: rgba(138, 106, 74, 0.1);
-  --xauat-segmented-track-border: rgba(138, 106, 74, 0.15);
+  /* 午后花房 / 柔光玻璃风 */
+  --xauat-text-secondary: #6e5a49;
+  --xauat-wallpaper-scrim: linear-gradient(
+    180deg,
+    rgba(255, 248, 236, 0.22) 0%,
+    rgba(255, 246, 232, 0.06) 45%,
+    rgba(64, 42, 22, 0.14) 100%
+  );
+  --xauat-stage-bg: rgba(254, 250, 242, 0.8);
+  --xauat-widget-bg: rgba(255, 251, 244, 0.74);
+  --xauat-dock-bg: rgba(255, 252, 246, 0.82);
+  --xauat-popover-bg: rgba(255, 252, 246, 0.94);
+  --xauat-solid-fallback: #fbf6ec;
+  --xauat-border-top: rgba(255, 253, 248, 0.9);
+  --xauat-border-subtle: rgba(146, 112, 78, 0.16);
+  --xauat-divider: rgba(146, 112, 78, 0.14);
+  --xauat-shadow-stage:
+    0 18px 42px -18px rgba(96, 64, 34, 0.16),
+    0 4px 14px -4px rgba(96, 64, 34, 0.08),
+    inset 0 1px 0 var(--xauat-border-top);
+  --xauat-shadow-widget:
+    0 14px 32px -14px rgba(96, 64, 34, 0.14),
+    0 2px 8px -2px rgba(96, 64, 34, 0.06),
+    inset 0 1px 0 var(--xauat-border-top);
+  --xauat-shadow-dock:
+    0 16px 36px -14px rgba(92, 60, 30, 0.18),
+    0 3px 10px -2px rgba(92, 60, 30, 0.08),
+    inset 0 1px 0 var(--xauat-border-top);
+  --xauat-shadow-popover:
+    0 20px 44px -16px rgba(84, 54, 26, 0.2),
+    0 4px 12px -3px rgba(84, 54, 26, 0.08),
+    inset 0 1px 0 var(--xauat-border-top);
+  --xauat-tooltip-shadow: 0 8px 20px -6px rgba(84, 54, 26, 0.18);
+  --xauat-button-primary-shadow:
+    0 4px 12px -4px rgba(186, 108, 42, 0.34),
+    inset 0 1px 0 rgba(255, 248, 235, 0.32);
+  --xauat-input-shadow: inset 0 1px 2px rgba(104, 72, 42, 0.06);
+  --xauat-pill-bg: rgba(204, 132, 62, 0.15);
+  --xauat-pill-border: rgba(196, 124, 54, 0.28);
+  --xauat-surface-tint: rgba(146, 112, 78, 0.065);
+  --xauat-surface-hover: rgba(146, 112, 78, 0.115);
+  --xauat-segmented-track: rgba(142, 108, 76, 0.09);
+  --xauat-segmented-track-border: rgba(142, 108, 76, 0.14);
   --xauat-segmented-thumb: rgba(255, 253, 249, 0.96);
-  --xauat-segmented-thumb-border: rgba(138, 106, 74, 0.12);
-  --xauat-segmented-thumb-shadow: 0 1px 3px rgba(72, 48, 24, 0.08), 0 0 1px rgba(72, 48, 24, 0.06);
+  --xauat-segmented-thumb-border: rgba(146, 112, 78, 0.12);
+  --xauat-segmented-thumb-shadow:
+    0 2px 6px rgba(92, 60, 30, 0.09),
+    0 1px 2px rgba(92, 60, 30, 0.05);
+  --xauat-orb-ready-bg: linear-gradient(145deg, #df9b52 0%, #c67b36 100%);
+  --xauat-orb-ready-bg-hover: linear-gradient(145deg, #e7a55d 0%, #cf843d 100%);
+  --xauat-orb-ready-border: rgba(255, 246, 232, 0.55);
+  --xauat-orb-ready-shadow:
+    0 8px 20px -6px rgba(198, 123, 54, 0.5),
+    inset 0 1px 0 rgba(255, 248, 236, 0.45);
+  --xauat-orb-ready-shadow-hover:
+    0 10px 24px -6px rgba(198, 123, 54, 0.62),
+    inset 0 1px 0 rgba(255, 248, 236, 0.55);
+  --xauat-orb-running-bg: linear-gradient(145deg, #4f9e85 0%, #377f6a 100%);
+  --xauat-orb-running-border: rgba(220, 250, 238, 0.5);
+  --xauat-orb-running-shadow:
+    0 8px 20px -6px rgba(55, 127, 106, 0.45),
+    inset 0 1px 0 rgba(235, 255, 246, 0.4);
+  --xauat-orb-error-bg: linear-gradient(145deg, #d86452 0%, #bc4b3b 100%);
+  --xauat-orb-error-border: rgba(255, 224, 218, 0.45);
+  --xauat-orb-error-shadow:
+    0 8px 18px -6px rgba(188, 75, 59, 0.45),
+    inset 0 1px 0 rgba(255, 235, 230, 0.38);
 }
 
 [data-theme='xauat-warm-dark'] {
-  --xauat-text-secondary: #b8a694;
-  --xauat-wallpaper-scrim: rgba(18, 13, 9, 0.36);
-  --xauat-stage-bg: rgba(33, 26, 20, 0.76);
-  --xauat-widget-bg: rgba(38, 30, 24, 0.7);
-  --xauat-dock-bg: rgba(42, 34, 27, 0.78);
-  --xauat-popover-bg: rgba(40, 32, 25, 0.94);
-  --xauat-solid-fallback: #241d17;
-  --xauat-border-top: rgba(255, 238, 218, 0.16);
-  --xauat-border-subtle: rgba(255, 232, 204, 0.12);
-  --xauat-divider: rgba(255, 232, 204, 0.1);
-  --xauat-shadow-stage: none;
-  --xauat-shadow-widget: none;
-  --xauat-shadow-dock: none;
-  --xauat-shadow-popover: none;
-  --xauat-pill-bg: rgba(209, 155, 91, 0.2);
-  --xauat-pill-border: rgba(209, 155, 91, 0.32);
-  --xauat-surface-tint: rgba(255, 236, 214, 0.06);
-  --xauat-surface-hover: rgba(255, 236, 214, 0.11);
-  --xauat-segmented-track: rgba(16, 12, 9, 0.42);
-  --xauat-segmented-track-border: rgba(255, 232, 204, 0.1);
-  --xauat-segmented-thumb: rgba(66, 54, 44, 0.96);
-  --xauat-segmented-thumb-border: rgba(255, 236, 214, 0.14);
-  --xauat-segmented-thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+  /* 炉火木屋 / 暮色灯笼风 */
+  --xauat-text-secondary: #bba896;
+  --xauat-wallpaper-scrim:
+    radial-gradient(
+      ellipse at 50% 42%,
+      rgba(34, 22, 14, 0.18) 0%,
+      rgba(16, 11, 7, 0.54) 100%
+    );
+  --xauat-stage-bg: rgba(34, 26, 20, 0.84);
+  --xauat-widget-bg: rgba(39, 30, 23, 0.8);
+  --xauat-dock-bg: rgba(42, 32, 24, 0.86);
+  --xauat-popover-bg: rgba(41, 31, 24, 0.96);
+  --xauat-solid-fallback: #221a14;
+  --xauat-border-top: rgba(255, 222, 178, 0.16);
+  --xauat-border-subtle: rgba(255, 224, 186, 0.11);
+  --xauat-divider: rgba(255, 224, 186, 0.09);
+  --xauat-shadow-stage:
+    0 22px 48px -16px rgba(8, 5, 2, 0.58),
+    0 4px 16px -4px rgba(8, 5, 2, 0.36),
+    inset 0 1px 0 var(--xauat-border-top);
+  --xauat-shadow-widget:
+    0 18px 38px -14px rgba(8, 5, 2, 0.52),
+    0 4px 12px -4px rgba(8, 5, 2, 0.3),
+    inset 0 1px 0 var(--xauat-border-top);
+  --xauat-shadow-dock:
+    0 20px 44px -14px rgba(6, 4, 2, 0.64),
+    0 0 24px -12px rgba(240, 168, 86, 0.16),
+    inset 0 1px 0 var(--xauat-border-top);
+  --xauat-shadow-popover:
+    0 24px 52px -16px rgba(6, 4, 2, 0.68),
+    0 6px 16px -4px rgba(6, 4, 2, 0.36),
+    inset 0 1px 0 var(--xauat-border-top);
+  --xauat-tooltip-shadow: 0 10px 24px -6px rgba(6, 4, 2, 0.52);
+  --xauat-button-primary-shadow:
+    0 4px 16px -4px rgba(235, 162, 76, 0.38),
+    inset 0 1px 0 rgba(255, 240, 212, 0.34);
+  --xauat-input-shadow: inset 0 1px 3px rgba(8, 5, 2, 0.34);
+  --xauat-pill-bg: rgba(235, 168, 92, 0.18);
+  --xauat-pill-border: rgba(242, 178, 104, 0.32);
+  --xauat-surface-tint: rgba(255, 232, 202, 0.055);
+  --xauat-surface-hover: rgba(255, 232, 202, 0.105);
+  --xauat-segmented-track: rgba(16, 11, 8, 0.5);
+  --xauat-segmented-track-border: rgba(255, 224, 186, 0.09);
+  --xauat-segmented-thumb: rgba(68, 53, 42, 0.96);
+  --xauat-segmented-thumb-border: rgba(255, 228, 194, 0.15);
+  --xauat-segmented-thumb-shadow:
+    0 2px 6px rgba(6, 4, 2, 0.42),
+    inset 0 1px 0 rgba(255, 232, 200, 0.12);
+  --xauat-orb-ready-bg: linear-gradient(145deg, #f2b45a 0%, #d47e34 100%);
+  --xauat-orb-ready-bg-hover: linear-gradient(145deg, #f7bf6a 0%, #df8a3d 100%);
+  --xauat-orb-ready-border: rgba(255, 236, 200, 0.48);
+  --xauat-orb-ready-shadow:
+    0 0 22px -2px rgba(242, 170, 76, 0.46),
+    0 8px 20px -6px rgba(10, 6, 2, 0.55),
+    inset 0 1px 0 rgba(255, 244, 220, 0.48);
+  --xauat-orb-ready-shadow-hover:
+    0 0 28px 0px rgba(246, 182, 88, 0.62),
+    0 10px 24px -6px rgba(10, 6, 2, 0.6),
+    inset 0 1px 0 rgba(255, 248, 228, 0.58);
+  --xauat-orb-running-bg: linear-gradient(145deg, #56b292 0%, #39896e 100%);
+  --xauat-orb-running-border: rgba(182, 242, 220, 0.48);
+  --xauat-orb-running-shadow:
+    0 0 20px -2px rgba(86, 178, 146, 0.42),
+    0 8px 20px -6px rgba(10, 6, 2, 0.55),
+    inset 0 1px 0 rgba(226, 255, 242, 0.4);
+  --xauat-orb-error-bg: linear-gradient(145deg, #de6c5a 0%, #bd4b3b 100%);
+  --xauat-orb-error-border: rgba(255, 214, 206, 0.4);
+  --xauat-orb-error-shadow:
+    0 0 18px -2px rgba(222, 108, 90, 0.42),
+    0 8px 18px -6px rgba(10, 6, 2, 0.55),
+    inset 0 1px 0 rgba(255, 232, 226, 0.36);
 }
 
 @layer base {
@@ -174,8 +268,8 @@
       -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'PingFang SC',
       'Segoe UI Variable', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
     font-size: 14px;
-    line-height: 1.5;
-    letter-spacing: -0.224px;
+    line-height: 1.55;
+    letter-spacing: 0;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     color: var(--foreground);
@@ -191,24 +285,24 @@
   }
 }
 
-/* DESIGN.md: weight ladder 300/400/600 — 500 is absent; tight display tracking */
+/* 温润中文排版与轻盈按压触感 */
 .font-medium {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 h1,
 h2,
 h3,
 .tracking-tight {
-  letter-spacing: -0.374px;
+  letter-spacing: -0.01em;
 }
 
 button {
-  transition: transform 0.12s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 button:not(:disabled):active {
-  transform: scale(0.95);
+  transform: scale(0.97);
 }
 
 button:not([data-slot='button']):focus-visible {
@@ -271,7 +365,7 @@ textarea {
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--xauat-tooltip-shadow);
   transform: translate(-50%, 3px);
   transition:
     opacity 120ms ease,
@@ -325,35 +419,35 @@ textarea {
 
 .glass-stage {
   background: var(--xauat-stage-bg);
-  backdrop-filter: blur(28px) saturate(155%);
-  -webkit-backdrop-filter: blur(28px) saturate(155%);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
   border: 1px solid var(--xauat-border-subtle);
-  border-radius: 18px;
+  border-radius: 20px;
   box-shadow: var(--xauat-shadow-stage);
 }
 
 .glass-widget {
   background: var(--xauat-widget-bg);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
   border: 1px solid var(--xauat-border-subtle);
-  border-radius: 18px;
+  border-radius: 20px;
   box-shadow: var(--xauat-shadow-widget);
 }
 
 .glass-dock {
   background: var(--xauat-dock-bg);
-  backdrop-filter: blur(30px) saturate(165%);
-  -webkit-backdrop-filter: blur(30px) saturate(165%);
+  backdrop-filter: blur(28px) saturate(155%);
+  -webkit-backdrop-filter: blur(28px) saturate(155%);
   border: 1px solid var(--xauat-border-subtle);
-  border-radius: 18px;
+  border-radius: 20px;
   box-shadow: var(--xauat-shadow-dock);
 }
 
 .glass-orb {
   background: var(--xauat-dock-bg);
-  backdrop-filter: blur(30px) saturate(165%);
-  -webkit-backdrop-filter: blur(30px) saturate(165%);
+  backdrop-filter: blur(28px) saturate(155%);
+  -webkit-backdrop-filter: blur(28px) saturate(155%);
   border: 1px solid var(--xauat-border-subtle);
   border-radius: 9999px;
   box-shadow: var(--xauat-shadow-dock);
@@ -361,10 +455,10 @@ textarea {
 
 .glass-popover {
   background: var(--xauat-popover-bg);
-  backdrop-filter: blur(32px) saturate(160%);
-  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  backdrop-filter: blur(30px) saturate(150%);
+  -webkit-backdrop-filter: blur(30px) saturate(150%);
   border: 1px solid var(--xauat-border-subtle);
-  border-radius: 18px;
+  border-radius: 20px;
   box-shadow: var(--xauat-shadow-popover);
 }
 
@@ -373,25 +467,29 @@ textarea {
 }
 
 .launch-orb-ready {
-  background: #b87e42;
-  color: #fffaf2;
-  border: 1px solid rgba(255, 240, 218, 0.35);
+  background: var(--xauat-orb-ready-bg);
+  color: #fffbf4;
+  border: 1px solid var(--xauat-orb-ready-border);
+  box-shadow: var(--xauat-orb-ready-shadow);
 }
 
 .launch-orb-ready:hover {
-  background: #c28749;
+  background: var(--xauat-orb-ready-bg-hover);
+  box-shadow: var(--xauat-orb-ready-shadow-hover);
 }
 
 .launch-orb-running {
-  background: #2a839e;
-  color: #f4fcff;
-  border: 1px solid rgba(112, 200, 224, 0.58);
+  background: var(--xauat-orb-running-bg);
+  color: #f4fffb;
+  border: 1px solid var(--xauat-orb-running-border);
+  box-shadow: var(--xauat-orb-running-shadow);
 }
 
 .launch-orb-error {
-  background: #c95242;
+  background: var(--xauat-orb-error-bg);
   color: #fff6f5;
-  border: 1px solid rgba(255, 214, 208, 0.38);
+  border: 1px solid var(--xauat-orb-error-border);
+  box-shadow: var(--xauat-orb-error-shadow);
 }
 
 /* Subtle warm scrollbars */

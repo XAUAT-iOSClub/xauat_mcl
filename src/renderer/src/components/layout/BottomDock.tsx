@@ -217,10 +217,10 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActivePage(item.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 cursor-pointer ${
+                  className={`flex h-[44px] w-[44px] items-center justify-center rounded-full border transition-[transform,background-color,border-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 cursor-pointer ${
                     selected
-                      ? 'bg-[var(--xauat-pill-bg)] text-primary'
-                      : 'text-secondary-warm hover:bg-[var(--xauat-surface-hover)] hover:text-foreground'
+                      ? 'border-[var(--xauat-pill-border)] bg-[var(--xauat-pill-bg)] text-primary'
+                      : 'border-transparent text-secondary-warm hover:bg-[var(--xauat-surface-hover)] hover:text-foreground'
                   }`}
                 >
                   <StaticLucideIcon icon={item.icon} size={20} />
@@ -243,7 +243,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
                 event.preventDefault()
                 toggleOverlay('quick-switch')
               }}
-              className={`${launchOrbClass} flex h-[44px] w-[44px] items-center justify-center rounded-full transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 disabled:opacity-65 cursor-pointer`}
+              className={`${launchOrbClass} flex h-[44px] w-[44px] items-center justify-center rounded-full transition-[transform,box-shadow,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 disabled:opacity-65 cursor-pointer`}
             >
               <AppMorphIcon
                 icon={launchIcon}
@@ -260,7 +260,7 @@ export function BottomDock({ avatarDataUrl }: BottomDockProps): React.JSX.Elemen
               aria-expanded={activeOverlay === 'quick-switch'}
               data-tip={activeInstance ? `切换实例（当前：${activeInstance.name}）` : '切换实例'}
               onClick={() => toggleOverlay('quick-switch')}
-              className="tip tip-right absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--xauat-border-subtle)] bg-[var(--xauat-popover-bg)] text-secondary-warm hover:text-foreground transition-[transform,color] duration-150 hover:-translate-y-0.5 cursor-pointer"
+              className="tip tip-right absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--xauat-border-subtle)] bg-[var(--xauat-popover-bg)] text-secondary-warm shadow-[var(--xauat-tooltip-shadow)] hover:text-foreground transition-[transform,color] duration-150 hover:-translate-y-0.5 cursor-pointer"
             >
               <StaticLucideIcon icon={ChevronUp} size={11} />
             </button>

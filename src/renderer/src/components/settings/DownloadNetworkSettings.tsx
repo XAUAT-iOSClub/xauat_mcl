@@ -178,7 +178,7 @@ export function DownloadNetworkSettings(): React.JSX.Element {
             当前：
             {proxy.mode === 'http'
               ? `HTTP ${proxy.host ?? ''}:${proxy.port ?? ''}${
-                  proxy.proxyRef ? ' · 已配置认证凭据（主进程安全存储）' : ''
+                  proxy.proxyRef ? '（已配置认证）' : ''
                 }`
               : '未启用'}
           </p>

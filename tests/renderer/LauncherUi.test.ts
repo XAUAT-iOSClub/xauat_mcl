@@ -795,7 +795,7 @@ describe('Launcher UI Shell & Pages', () => {
     await waitFor(() =>
       expect(api.instanceContent.pingServer).toHaveBeenCalledWith(INSTANCE.id, SERVER.index)
     )
-    await waitFor(() => expect(view.getByText(/在线 5\/20 · 42ms/)).toBeTruthy())
+    await waitFor(() => expect(view.getByText(/在线 5\/20 42ms/)).toBeTruthy())
 
     fireEvent.click(view.getByRole('tab', { name: '管理' }))
     await waitFor(() => expect(view.getByText('诊断与修复')).toBeTruthy())

@@ -3,7 +3,6 @@ import type { TaskSnapshot, TaskStage } from '../../../shared/dto'
 import {
   formatTaskBytes,
   formatTransferSpeed,
-  SOURCE_LABELS,
   TASK_STAGE_LABELS,
   TASK_TYPE_LABELS
 } from './layout/taskLabels'
@@ -48,10 +47,7 @@ function formatMetrics(task: TaskSnapshot): string {
   ) {
     parts.push(formatTransferSpeed(task.progress.bytesPerSecond))
   }
-  if (task.source) {
-    parts.push(SOURCE_LABELS[task.source])
-  }
-  return parts.join(' · ')
+  return parts.join('  ')
 }
 
 function ProgressBar({
@@ -147,12 +143,8 @@ export function InstallingTasksHero({
                       {task.target.instanceName || TASK_TYPE_LABELS[task.type]}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-secondary-warm">
-                    <span>{TASK_TYPE_LABELS[task.type]}</span>
-                    <span>·</span>
-                    <span className="text-primary font-semibold">
-                      {TASK_STAGE_LABELS[task.stage]}
-                    </span>
+                  <div className="mt-1 text-[13px] text-primary font-semibold">
+                    {TASK_STAGE_LABELS[task.stage]}
                   </div>
                 </div>
 

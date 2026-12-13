@@ -453,7 +453,7 @@ export function SettingsPage(): React.JSX.Element {
                     <h2 className="text-[16px] font-semibold">全局 Java</h2>
                     <p className="mt-0.5 text-[13px] text-secondary-warm tabular-nums">
                       {JAVA_MODE_LABELS[settings.value?.java.mode ?? 'auto']}
-                      {settings.value?.java.path ? ` · ${settings.value.java.path}` : ''}
+                      {settings.value?.java.path ? ` ${settings.value.java.path}` : ''}
                     </p>
                   </div>
 
@@ -508,8 +508,7 @@ export function SettingsPage(): React.JSX.Element {
                 {javaScan ? (
                   <div className="space-y-2.5">
                     <p className="text-[13px] text-secondary-warm tabular-nums">
-                      需 Java {javaScan.requiredMajor}（{javaScan.systemArch}）· 已选：
-                      {javaScan.selected?.path ?? '无'}
+                      需 Java {javaScan.requiredMajor}，当前已选：{javaScan.selected?.path ?? '无'}
                     </p>
                     <ul className="space-y-2">
                       {javaScan.candidates.map((candidate) => (
@@ -519,8 +518,8 @@ export function SettingsPage(): React.JSX.Element {
                         >
                           <div className="min-w-0">
                             <div className="text-[13px] font-medium truncate">{candidate.path}</div>
-                            <div className="text-[13px] text-secondary-warm tabular-nums">
-                              Java {candidate.version} · {candidate.source} ·{' '}
+                            <div className="flex items-center gap-x-2 text-[13px] text-secondary-warm tabular-nums">
+                              <span>Java {candidate.version}</span>
                               <span
                                 className={candidate.compatible ? 'text-success' : 'text-warning'}
                               >
@@ -632,20 +631,12 @@ export function SettingsPage(): React.JSX.Element {
                       <span className="font-semibold text-foreground">
                         {INJECTOR_STATE_LABELS[injector.value.state]}
                       </span>
-                      <span>·</span>
-                      <span>v{injector.value.configuredVersion ?? '未配置'}</span>
-                      {injector.value.installedVersion ? (
-                        <>
-                          <span>·</span>
-                          <span>已安装 {injector.value.installedVersion}</span>
-                        </>
-                      ) : null}
-                      {injector.value.source ? (
-                        <>
-                          <span>·</span>
-                          <span>{injector.value.source}</span>
-                        </>
-                      ) : null}
+                      <span>
+                        v
+                        {injector.value.installedVersion ??
+                          injector.value.configuredVersion ??
+                          '未配置'}
+                      </span>
                     </div>
 
                     {injector.value.updateAvailable ? (
@@ -731,16 +722,16 @@ export function SettingsPage(): React.JSX.Element {
                 {updateResult ? (
                   <div className="space-y-1 text-[13px]">
                     <div className="font-semibold text-foreground tabular-nums">
-                      {UPDATE_STATUS_LABELS[updateResult.status]} · v{updateResult.currentVersion}
+                      {UPDATE_STATUS_LABELS[updateResult.status]}（当前 v
+                      {updateResult.currentVersion}）
                     </div>
                     {updateResult.reason ? (
                       <p className="text-secondary-warm">{updateResult.reason}</p>
                     ) : null}
                     {updateResult.artifact ? (
                       <p className="text-secondary-warm tabular-nums">
-                        v{updateResult.artifact.version} · {updateResult.artifact.platform}/
-                        {updateResult.artifact.arch}
-                        {updateResult.artifact.notes ? ` · ${updateResult.artifact.notes}` : ''}
+                        新版本 v{updateResult.artifact.version}
+                        {updateResult.artifact.notes ? `：${updateResult.artifact.notes}` : ''}
                       </p>
                     ) : null}
                   </div>
@@ -835,8 +826,7 @@ export function SettingsPage(): React.JSX.Element {
                   <h2 className="text-[18px] font-semibold tracking-tight">仙建世界客户端</h2>
                   {appInfo.value ? (
                     <p className="mt-0.5 text-[13px] text-secondary-warm tabular-nums">
-                      v{appInfo.value.version} · {appInfo.value.platform}-{appInfo.value.arch} ·
-                      Electron {appInfo.value.electron}
+                      v{appInfo.value.version}（{appInfo.value.platform}-{appInfo.value.arch}）
                     </p>
                   ) : (
                     <p className="mt-0.5 text-[13px] text-secondary-warm">读取中…</p>

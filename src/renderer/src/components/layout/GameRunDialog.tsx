@@ -57,9 +57,12 @@ export function GameRunDialog(): React.JSX.Element | null {
               <p className="text-[13px] text-secondary-warm tabular-nums">
                 {run ? (
                   <>
-                    状态：{RUN_STATE_LABELS[run.state]}
-                    {run.exitCode !== undefined ? ` · 退出码 ${run.exitCode}` : ''}
-                    {run.signal ? ` · 信号 ${run.signal}` : ''}
+                    {RUN_STATE_LABELS[run.state]}
+                    {run.exitCode !== undefined
+                      ? `（退出码 ${run.exitCode}）`
+                      : run.signal
+                        ? `（信号 ${run.signal}）`
+                        : ''}
                   </>
                 ) : (
                   '当前没有活跃的游戏进程'

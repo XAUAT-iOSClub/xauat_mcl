@@ -5,6 +5,7 @@ import { useLauncherData } from '../contexts/LauncherDataContext'
 import { describeContentImport, useInstanceResourcePacks } from '../features/useInstanceContent'
 import { StaticLucideIcon } from './ui/AppIcon'
 import { Button } from './ui/button'
+import { ConfirmDialog } from './ui/confirm-dialog'
 
 const ACTION_BUTTON = 'surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5'
 
@@ -19,7 +20,7 @@ export function InstanceResourcePacksPanel({
 }): React.JSX.Element {
   const { action, execute, showToast } = useLauncherData()
   const packs = useInstanceResourcePacks(instance.id)
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ResourcePackInfo | null>(null)
 
   const items = packs.value ?? []
   const mutationsDisabled = running || action.pending
@@ -36,7 +37,7 @@ export function InstanceResourcePacksPanel({
   }
 
   const handleDelete = (pack: ResourcePackInfo): void => {
-    setConfirmDelete(null)
+    setDeleteTarget(null)
     void execute(
       `已删除 ${pack.name}`,
       () => window.api.instances.deleteResourcePack(instance.id, pack.fileName),
@@ -141,69 +142,62 @@ export function InstanceResourcePacksPanel({
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
-                {confirmDelete === pack.fileName ? (
-                  <>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      type="button"
-                      disabled={action.pending}
-                      onClick={() => handleDelete(pack)}
-                      className="h-8 rounded-full px-3 text-[12px] font-medium"
-                    >
-                      确认删除
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      onClick={() => setConfirmDelete(null)}
-                      className="surface-tint h-8 rounded-full px-3 text-[12px] font-medium"
-                    >
-                      取消
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      type="button"
-                      disabled={action.pending}
-                      onClick={() =>
-                        void execute('', () =>
-                          window.api.instances.revealContentFile(
-                            instance.id,
-                            'resourcepacks',
-                            pack.fileName
-                          )
-                        )
-                      }
-                      aria-label={`显示 ${pack.fileName}`}
-                      title="在文件夹中显示"
-                      className="h-8 w-8 rounded-full"
-                    >
-                      <StaticLucideIcon icon={FolderOpen} size={14} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      type="button"
-                      disabled={mutationsDisabled}
-                      onClick={() => setConfirmDelete(pack.fileName)}
-                      aria-label={`删除 ${pack.name}`}
-                      title="删除材质包"
-                      className="h-8 w-8 rounded-full text-secondary-warm hover:text-destructive"
-                    >
-                      <StaticLucideIcon icon={Trash2} size={14} />
-                    </Button>
-                  </>
-                )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  disabled={action.pending}
+                  onClick={() =>
+                    void execute('', () =>
+                      window.api.instances.revealContentFile(
+                        instance.id,
+                        'resourcepacks',
+                        pack.fileName
+                      )
+                    )
+                  }
+                  aria-label={`显示 ${pack.fileName}`}
+                  title="在文件夹中显示"
+                  className="h-8 w-8 rounded-full"
+                >
+                  <StaticLucideIcon icon={FolderOpen} size={14} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  disabled={mutationsDisabled}
+                  onClick={() => setDeleteTarget(pack)}
+                  aria-label={`删除 ${pack.name}`}
+                  title="删除材质包"
+                  className="h-8 w-8 rounded-full text-secondary-warm hover:text-destructive"
+                >
+                  <StaticLucideIcon icon={Trash2} size={14} />
+                </Button>
               </span>
             </li>
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        tone="destructive"
+        title={deleteTarget ? `删除材质包「${deleteTarget.name}」` : '删除材质包'}
+        description={
+          deleteTarget
+            ? `将从实例中永久删除 ${deleteTarget.fileName}，此操作不可恢复。`
+            : '将从实例中永久删除该材质包文件。'
+        }
+        confirmLabel="确认删除"
+        busy={action.pending}
+        onConfirm={() => {
+          if (deleteTarget) handleDelete(deleteTarget)
+        }}
+      />
     </section>
   )
 }

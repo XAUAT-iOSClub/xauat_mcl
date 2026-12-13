@@ -74,8 +74,8 @@ export function InstanceJavaControls({
           </h2>
           <p className="mt-1 text-[13px] text-secondary-warm break-all tabular-nums">
             {MODE_LABELS[instance.java.mode]}
-            {selection ? ` · ${selection}` : ''}
-            {instance.runtimeJavaMajor ? ` · 需 Java ${instance.runtimeJavaMajor}` : ''}
+            {instance.runtimeJavaMajor ? `（需 Java ${instance.runtimeJavaMajor}）` : ''}
+            {selection ? ` ${selection}` : ''}
           </p>
         </div>
 
@@ -147,7 +147,7 @@ export function InstanceJavaControls({
       {scan ? (
         <div className="space-y-2.5">
           <p className="text-[13px] text-secondary-warm tabular-nums">
-            需 Java {scan.requiredMajor}（{scan.systemArch}）· 匹配：{scan.selected?.path ?? '无'}
+            需 Java {scan.requiredMajor}，当前匹配：{scan.selected?.path ?? '无'}
           </p>
           {scan.candidates.length === 0 ? (
             <p className="text-[13px] text-secondary-warm">未发现可用 Java</p>
@@ -159,8 +159,8 @@ export function InstanceJavaControls({
                     <div className="text-[13px] font-semibold text-foreground truncate">
                       {candidate.path}
                     </div>
-                    <div className="text-[13px] text-secondary-warm tabular-nums">
-                      Java {candidate.version} · {candidate.arch} · {candidate.source} ·{' '}
+                    <div className="flex items-center gap-x-2 text-[13px] text-secondary-warm tabular-nums">
+                      <span>Java {candidate.version}</span>
                       <span className={candidate.compatible ? 'text-success' : 'text-warning'}>
                         {candidate.compatible ? '兼容' : '不兼容'}
                       </span>

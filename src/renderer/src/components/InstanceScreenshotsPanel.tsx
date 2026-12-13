@@ -132,8 +132,9 @@ export function InstanceScreenshotsPanel({
                   <StaticLucideIcon icon={ImageIcon} size={13} className="text-primary" />
                   <span className="truncate font-medium">{shot.fileName}</span>
                 </span>
-                <span className="block text-[12px] text-secondary-warm tabular-nums">
-                  {formatDateTime(shot.takenAt)} · {formatBytes(shot.sizeBytes)}
+                <span className="flex items-center gap-x-2 text-[12px] text-secondary-warm tabular-nums">
+                  <span>{formatDateTime(shot.takenAt)}</span>
+                  <span>{formatBytes(shot.sizeBytes)}</span>
                 </span>
               </button>
             </li>
@@ -162,7 +163,7 @@ export function InstanceScreenshotsPanel({
               style={{ imageRendering: 'auto' }}
             />
             <p className="pt-1.5 text-[12px] text-secondary-warm tabular-nums">
-              {preview.width && preview.height ? `${preview.width}×${preview.height} · ` : ''}
+              {preview.width && preview.height ? `${preview.width}×${preview.height} ` : ''}
               {formatBytes(preview.sizeBytes)}
             </p>
           </div>

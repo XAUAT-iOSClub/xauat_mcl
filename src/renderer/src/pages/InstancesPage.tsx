@@ -11,7 +11,7 @@ import {
   Trash2
 } from 'lucide'
 import { PUBLIC_CONFIG } from '../../../shared/config'
-import { LOADER_LABELS, type InstanceSource, type InstanceSummary } from '../../../shared/dto'
+import { LOADER_LABELS, type InstanceSummary } from '../../../shared/dto'
 import { CloudModpacksSection, type CloudModpackEntry } from '../components/CloudModpacksSection'
 import { InstanceDetailTabs, type InstanceDetailTab } from '../components/InstanceDetailTabs'
 import { InstanceJavaControls } from '../components/InstanceJavaControls'
@@ -26,24 +26,12 @@ import { InstanceWorldsPanel } from '../components/InstanceWorldsPanel'
 import { InstallingTasksHero, InstallingTasksSidebarList } from '../components/InstallingTasksView'
 import { isActiveInstanceInstallTask } from '../components/layout/taskLabels'
 import { StaticLucideIcon } from '../components/ui/AppIcon'
+import { ConfirmDialog } from '../components/ui/confirm-dialog'
 import { GlassSheet } from '../components/ui/GlassSheet'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import { useUiPreferences } from '../contexts/UiPreferencesContext'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-
-function describeSource(source: InstanceSource): string {
-  switch (source.kind) {
-    case 'featured':
-      return `社团包 ${source.packVersion}`
-    case 'local':
-      return `本地包 ${source.fileName}`
-    case 'resource':
-      return `在线包 ${source.provider}`
-    case 'manual':
-      return '手动创建'
-  }
-}
 
 export function InstancesPage(): React.JSX.Element {
   const { setInstancesView, openOverlay } = useUiPreferences()
@@ -61,7 +49,7 @@ export function InstancesPage(): React.JSX.Element {
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<InstanceSummary | null>(null)
   const [detailTab, setDetailTab] = useState<InstanceDetailTab>('overview')
   const [tabInstanceId, setTabInstanceId] = useState<string | null>(null)
 
@@ -101,7 +89,7 @@ export function InstancesPage(): React.JSX.Element {
   if (selectedInstance && selectedInstance.id !== tabInstanceId) {
     setTabInstanceId(selectedInstance.id)
     setDetailTab('overview')
-    setConfirmDeleteId(null)
+    setDeleteTarget(null)
   }
 
   const cloudPacks = useMemo<CloudModpackEntry[]>(() => {
@@ -147,7 +135,7 @@ export function InstancesPage(): React.JSX.Element {
   }
 
   const handleDeleteInstance = (instance: InstanceSummary): void => {
-    setConfirmDeleteId(null)
+    setDeleteTarget(null)
     void execute(
       `已删除 ${instance.name}`,
       () => window.api.instances.delete(instance.id),
@@ -318,7 +306,7 @@ export function InstancesPage(): React.JSX.Element {
                         </div>
                         <div className="mt-0.5 flex items-center justify-between gap-2 text-[13px] text-secondary-warm tabular-nums">
                           <span className="truncate">
-                            MC {instance.minecraftVersion} · {LOADER_LABELS[instance.loader.type]}
+                            MC {instance.minecraftVersion} {LOADER_LABELS[instance.loader.type]}
                           </span>
                           {isDefault ? (
                             <span className="shrink-0 text-primary font-semibold">默认</span>
@@ -351,52 +339,24 @@ export function InstancesPage(): React.JSX.Element {
                       {selectedInstance.name}
                     </h2>
                     <p className="mt-1 text-[13px] text-secondary-warm tabular-nums">
-                      MC {selectedInstance.minecraftVersion} ·{' '}
+                      MC {selectedInstance.minecraftVersion}{' '}
                       {LOADER_LABELS[selectedInstance.loader.type]}{' '}
-                      {selectedInstance.loader.version} · {selectedInstance.modCount} 个模组 ·{' '}
-                      {describeSource(selectedInstance.source)}
+                      {selectedInstance.loader.version}，{selectedInstance.modCount} 个模组
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {confirmDeleteId === selectedInstance.id ? (
-                      <>
-                        <span className="text-[13px] text-destructive">
-                          将永久删除存档与模组，确认？
-                        </span>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          type="button"
-                          disabled={action.pending}
-                          onClick={() => handleDeleteInstance(selectedInstance)}
-                          className="h-9 rounded-full px-3.5 text-[13px] font-medium"
-                        >
-                          确认删除
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium"
-                        >
-                          取消
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        disabled={action.pending || isRunning}
-                        onClick={() => setConfirmDeleteId(selectedInstance.id)}
-                        className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
-                      >
-                        <StaticLucideIcon icon={Trash2} size={14} />
-                        <span>删除</span>
-                      </Button>
-                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      disabled={action.pending || isRunning}
+                      onClick={() => setDeleteTarget(selectedInstance)}
+                      className="surface-tint h-9 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+                    >
+                      <StaticLucideIcon icon={Trash2} size={14} />
+                      <span>删除</span>
+                    </Button>
                     {activeInstance?.id !== selectedInstance.id ? (
                       <Button
                         variant="ghost"
@@ -535,6 +495,21 @@ export function InstancesPage(): React.JSX.Element {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        tone="destructive"
+        title={deleteTarget ? `删除实例「${deleteTarget.name}」` : '删除实例'}
+        description="将永久删除该实例的存档、模组与配置文件，此操作不可恢复。"
+        confirmLabel="确认删除"
+        busy={action.pending}
+        onConfirm={() => {
+          if (deleteTarget) handleDeleteInstance(deleteTarget)
+        }}
+      />
     </GlassSheet>
   )
 }

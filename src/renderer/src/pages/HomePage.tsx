@@ -97,7 +97,7 @@ export function HomePage({
               >
                 <span>
                   {game.run?.state === 'starting' ? '正在启动' : '正在游玩'}
-                  {activeInstance ? ` · ${activeInstance.name}` : ''}
+                  {activeInstance ? ` ${activeInstance.name}` : ''}
                 </span>
               </button>
             ) : null}

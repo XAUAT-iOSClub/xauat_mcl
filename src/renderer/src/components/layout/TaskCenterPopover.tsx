@@ -5,7 +5,6 @@ import { useUiPreferences } from '../../contexts/UiPreferencesContext'
 import { AppMorphIcon, StaticLucideIcon } from '../ui/AppIcon'
 import {
   formatTransferSpeed,
-  SOURCE_LABELS,
   TASK_STAGE_LABELS,
   TASK_STATUS_LABELS,
   TASK_TYPE_LABELS
@@ -98,9 +97,7 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                     <div className="text-[14px] font-medium truncate">
                       {task.target.instanceName || TASK_TYPE_LABELS[task.type]}
                     </div>
-                    <div className="text-[13px] text-secondary-warm flex flex-wrap items-center gap-x-1.5">
-                      <span>{TASK_TYPE_LABELS[task.type]}</span>
-                      <span>·</span>
+                    <div className="text-[13px] text-secondary-warm flex flex-wrap items-center gap-x-2">
                       <span>
                         {isActive ? TASK_STAGE_LABELS[task.stage] : TASK_STATUS_LABELS[task.status]}
                       </span>
@@ -108,18 +105,9 @@ export function TaskCenterPopover(): React.JSX.Element | null {
                       task.stage === 'downloading' &&
                       typeof task.progress.bytesPerSecond === 'number' &&
                       task.progress.bytesPerSecond > 0 ? (
-                        <>
-                          <span>·</span>
-                          <span className="tabular-nums">
-                            {formatTransferSpeed(task.progress.bytesPerSecond)}
-                          </span>
-                        </>
-                      ) : null}
-                      {task.source ? (
-                        <>
-                          <span>·</span>
-                          <span>{SOURCE_LABELS[task.source]}</span>
-                        </>
+                        <span className="tabular-nums">
+                          {formatTransferSpeed(task.progress.bytesPerSecond)}
+                        </span>
                       ) : null}
                     </div>
                   </div>

@@ -8,7 +8,7 @@ import type {
   StorageUsage
 } from '../../../../shared/dto-capabilities'
 import type { RootSummary } from '../../../../shared/dto'
-import { formatBytes, formatDateTime } from '../../features/format'
+import { formatBytes } from '../../features/format'
 import { useIpcQuery } from '../../features/useIpcQuery'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { StaticLucideIcon } from '../ui/AppIcon'
@@ -297,17 +297,16 @@ export function StorageSettings(): React.JSX.Element {
                   <span className="text-secondary-warm tabular-nums">
                     {formatBytes(category.bytes)}
                     {category.reclaimableBytes > 0
-                      ? ` · 可清理 ${formatBytes(category.reclaimableBytes)}`
+                      ? `（可清理 ${formatBytes(category.reclaimableBytes)}）`
                       : ''}
                   </span>
                 </li>
               ))}
             </ul>
             <p className="text-[12px] text-secondary-warm tabular-nums">
-              总计 {formatBytes(usage.value.totalBytes)} · 可清理{' '}
-              {formatBytes(usage.value.reclaimableBytes)} · 扫描于{' '}
-              {formatDateTime(usage.value.scannedAt)}
-              {usage.value.truncated ? ' · 结果已截断' : ''}
+              总计 {formatBytes(usage.value.totalBytes)}，可清理{' '}
+              {formatBytes(usage.value.reclaimableBytes)}
+              {usage.value.truncated ? '（部分未统计）' : ''}
             </p>
           </div>
         ) : (
@@ -476,9 +475,9 @@ export function StorageSettings(): React.JSX.Element {
                           migrationPlan.sufficient ? 'text-secondary-warm' : 'text-warning'
                         }`}
                       >
-                        需要 {formatBytes(migrationPlan.requiredBytes)} · 可用{' '}
+                        需要 {formatBytes(migrationPlan.requiredBytes)}，可用{' '}
                         {formatBytes(migrationPlan.availableBytes)}
-                        {migrationPlan.sufficient ? '' : ' · 空间不足'}
+                        {migrationPlan.sufficient ? '' : '（空间不足）'}
                       </div>
                       <div className="flex justify-end gap-1.5">
                         <Button
@@ -531,13 +530,10 @@ export function StorageSettings(): React.JSX.Element {
                                 <div className="min-w-0 flex-1">
                                   <div className="truncate font-medium">{entry.name}</div>
                                   <div className="text-[12px] text-secondary-warm tabular-nums">
-                                    {entry.minecraftVersion} · {entry.loaderType}{' '}
-                                    {entry.loaderVersion} · {entry.modCount} 个模组
-                                    {entry.sizeBytes !== undefined
-                                      ? ` · ${formatBytes(entry.sizeBytes)}`
-                                      : ''}
+                                    MC {entry.minecraftVersion} {entry.loaderType}，{entry.modCount}{' '}
+                                    个模组
                                     {!entry.supported && entry.reason
-                                      ? ` · 不支持：${entry.reason}`
+                                      ? `（不支持：${entry.reason}）`
                                       : ''}
                                   </div>
                                 </div>
@@ -576,7 +572,7 @@ export function StorageSettings(): React.JSX.Element {
                                 : ''}
                             </span>
                             <span className="shrink-0 text-secondary-warm tabular-nums">
-                              {entry.fileCount} 个文件 · {formatBytes(entry.sizeBytes)}
+                              {entry.fileCount} 个文件，{formatBytes(entry.sizeBytes)}
                             </span>
                           </li>
                         ))}

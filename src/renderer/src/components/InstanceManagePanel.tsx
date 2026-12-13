@@ -24,6 +24,7 @@ import { useIpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
+import { ConfirmDialog } from './ui/confirm-dialog'
 import { Input } from './ui/input'
 
 const INPUT_CLASS = 'h-9 rounded-[11px] bg-background/75 text-[13px]'
@@ -474,8 +475,8 @@ export function InstanceManagePanel({
         {copyPreview ? (
           <div className="space-y-1.5 rounded-[11px] bg-background/60 px-3.5 py-2.5 text-[13px]">
             <p className="tabular-nums">
-              副本「{copyPreview.name}」· {copyPreview.fileCount} 个文件 ·{' '}
-              {formatBytes(copyPreview.totalBytes)}
+              副本「{copyPreview.name}」（{copyPreview.fileCount} 个文件，
+              {formatBytes(copyPreview.totalBytes)}）
             </p>
             {copyPreview.excluded.length > 0 ? (
               <p className="text-secondary-warm">将排除：{copyPreview.excluded.join('、')}</p>
@@ -560,10 +561,11 @@ export function InstanceManagePanel({
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{backup.fileName}</span>
-                  <span className="block text-secondary-warm tabular-nums">
-                    {formatDateTime(backup.createdAt)} · {formatBytes(backup.sizeBytes)}
-                    {backup.includeSaves ? ' · 含存档' : ''}
-                    {backup.includeScreenshots ? ' · 含截图' : ''}
+                  <span className="flex flex-wrap items-center gap-x-2 text-secondary-warm tabular-nums">
+                    <span>{formatDateTime(backup.createdAt)}</span>
+                    <span>{formatBytes(backup.sizeBytes)}</span>
+                    {backup.includeSaves ? <span>含存档</span> : null}
+                    {backup.includeScreenshots ? <span>含截图</span> : null}
                   </span>
                 </span>
                 <span className="flex items-center gap-1.5">
@@ -618,9 +620,8 @@ export function InstanceManagePanel({
         )}
         {restoreTarget && restorePreview ? (
           <p className="text-[13px] text-secondary-warm tabular-nums">
-            将恢复：MC {restorePreview.minecraftVersion} · {restorePreview.loaderType}{' '}
-            {restorePreview.loaderVersion} · {restorePreview.fileCount} 个文件 ·{' '}
-            {formatBytes(restorePreview.totalBytes)}
+            将恢复 MC {restorePreview.minecraftVersion} {restorePreview.loaderType}（
+            {formatBytes(restorePreview.totalBytes)}）
           </p>
         ) : null}
       </section>
@@ -659,9 +660,7 @@ export function InstanceManagePanel({
         {report ? (
           <div className="space-y-2 rounded-[11px] bg-background/55 px-3.5 py-3 text-[13px]">
             <p className="text-secondary-warm tabular-nums">
-              来源 {report.logSource} · 读取 {report.readLines} 行（
-              {formatBytes(report.readBytes)}）· {formatDateTime(report.analyzedAt)}
-              {report.truncated ? ' · 日志已截断' : ''}
+              已分析 {report.logSource}（{report.readLines} 行{report.truncated ? '，已截断' : ''}）
             </p>
             {report.findings.length === 0 ? (
               <p className="text-secondary-warm">
@@ -733,43 +732,16 @@ export function InstanceManagePanel({
               </ul>
             )}
             <div className="flex items-center justify-end gap-2">
-              {confirmRepair ? (
-                <>
-                  <span className="text-[13px] text-secondary-warm">
-                    修复会改写实例文件，确认执行？
-                  </span>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    type="button"
-                    disabled={disabled || action.pending}
-                    onClick={handleApplyRepair}
-                    className="h-8 rounded-full px-3.5 text-[13px] font-medium"
-                  >
-                    确认修复
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    onClick={() => setConfirmRepair(false)}
-                    className="h-8 rounded-full px-3 text-[13px]"
-                  >
-                    取消
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  size="sm"
-                  type="button"
-                  disabled={disabled || action.pending || repairPlan.actions.length === 0}
-                  onClick={() => setConfirmRepair(true)}
-                  className="h-8 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
-                >
-                  <StaticLucideIcon icon={Check} size={13} />
-                  <span>执行修复</span>
-                </Button>
-              )}
+              <Button
+                size="sm"
+                type="button"
+                disabled={disabled || action.pending || repairPlan.actions.length === 0}
+                onClick={() => setConfirmRepair(true)}
+                className="h-8 rounded-full px-3.5 text-[13px] font-medium gap-1.5"
+              >
+                <StaticLucideIcon icon={Check} size={13} />
+                <span>执行修复</span>
+              </Button>
             </div>
           </div>
         ) : null}
@@ -779,6 +751,21 @@ export function InstanceManagePanel({
         <StaticLucideIcon icon={Trash2} size={12} />
         <span>删除实例请在页头操作；删除不可恢复，请先创建备份。</span>
       </p>
+
+      <ConfirmDialog
+        open={confirmRepair}
+        onOpenChange={setConfirmRepair}
+        tone="warning"
+        title="确认执行实例修复"
+        description={
+          repairPlan
+            ? `将对「${instance.name}」执行 ${repairPlan.actions.length} 项修复动作并改写相关实例文件，确认继续？`
+            : '修复会改写实例文件，确认继续？'
+        }
+        confirmLabel="确认修复"
+        busy={disabled || action.pending}
+        onConfirm={handleApplyRepair}
+      />
     </div>
   )
 }

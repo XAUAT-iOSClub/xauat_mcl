@@ -297,7 +297,7 @@ export function Sidebar({ avatarDataUrl }: SidebarProps): React.JSX.Element {
             </div>
             <div className="mt-0.5 text-[11px] text-secondary-warm truncate tabular-nums">
               {activeInstance
-                ? `MC ${activeInstance.minecraftVersion} · ${LOADER_LABELS[activeInstance.loader.type]}`
+                ? `MC ${activeInstance.minecraftVersion} ${LOADER_LABELS[activeInstance.loader.type]}`
                 : '点击前往导入或创建'}
             </div>
           </div>

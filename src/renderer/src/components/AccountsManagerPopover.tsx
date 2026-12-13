@@ -11,6 +11,7 @@ import { useUiPreferences } from '../contexts/UiPreferencesContext'
 import { useIpcQuery, type IpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
 import { Button } from './ui/button'
+import { ConfirmDialog } from './ui/confirm-dialog'
 import { Input } from './ui/input'
 
 const INPUT_CLASS = 'w-full h-10 px-4 text-[13px] bg-background/80'
@@ -44,6 +45,15 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
   const [pollError, setPollError] = useState<string | null>(null)
   const [issuerUrl, setIssuerUrl] = useState('')
   const [copiedCode, setCopiedCode] = useState(false)
+  const [removeAccountTarget, setRemoveAccountTarget] = useState<{
+    key: string
+    displayName: string
+  } | null>(null)
+  const [removeIssuerTarget, setRemoveIssuerTarget] = useState<{
+    id: string
+    name: string
+    url: string
+  } | null>(null)
   const pollBusy = useRef(false)
 
   const active = activeOverlay === 'accounts-manager'
@@ -180,7 +190,7 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
               }`}
             >
               {provider.label || PROVIDER_LABELS[provider.id] || provider.id}
-              {provider.available ? ' · 可用' : ' · 不可用'}
+              {provider.available ? '' : '（不可用）'}
             </span>
           ))}
         </div>
@@ -309,10 +319,9 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
                       ) : null}
                     </span>
                     <span className="block text-[13px] text-secondary-warm tabular-nums">
-                      {PROVIDER_LABELS[account.providerId] ?? account.providerId} ·{' '}
-                      {account.profiles.length} 个角色 ·{' '}
-                      {account.storage === 'secure' ? '安全存储' : '仅本次会话'}
-                      {account.valid ? '' : ' · 已失效'}
+                      {PROVIDER_LABELS[account.providerId] ?? account.providerId}{' '}
+                      {account.profiles.length} 个角色
+                      {account.valid ? '' : '（已失效）'}
                     </span>
                   </span>
                   {account.active ? (
@@ -325,14 +334,10 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
                   data-tip="移除账号记录"
                   disabled={action.pending}
                   onClick={() =>
-                    void execute(
-                      `已移除账号：${account.displayName}`,
-                      () => window.api.accounts.remove(account.key),
-                      (next) => {
-                        accounts.setValue(next)
-                        refreshAll()
-                      }
-                    )
+                    setRemoveAccountTarget({
+                      key: account.key,
+                      displayName: account.displayName
+                    })
                   }
                   className="tip tip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-destructive"
                 >
@@ -363,7 +368,7 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
                   ) : null}
                 </div>
                 <div className="truncate text-[13px] text-secondary-warm tabular-nums">
-                  {issuer.url} · {issuer.accountCount} 个账号
+                  {issuer.url}（{issuer.accountCount} 个账号）
                 </div>
               </div>
               {issuer.builtin ? null : (
@@ -373,14 +378,11 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
                   data-tip="移除认证服务器（账号记录保留在本地）"
                   disabled={action.pending}
                   onClick={() =>
-                    void execute(
-                      `已移除认证服务器：${issuer.name}`,
-                      () => window.api.accounts.removeIssuer(issuer.id),
-                      () => {
-                        issuers.reload()
-                        accounts.reload()
-                      }
-                    )
+                    setRemoveIssuerTarget({
+                      id: issuer.id,
+                      name: issuer.name,
+                      url: issuer.url
+                    })
                   }
                   className="tip tip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-destructive"
                 >
@@ -415,6 +417,62 @@ export function AccountsManagerPopover(): React.JSX.Element | null {
           仅支持 HTTPS 认证服务器；添加后会校验其元数据与签名地址。
         </p>
       </section>
+
+      <ConfirmDialog
+        open={removeAccountTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveAccountTarget(null)
+        }}
+        tone="destructive"
+        title={removeAccountTarget ? `移除账号「${removeAccountTarget.displayName}」` : '移除账号'}
+        description="将从本机移除该账号的登录记录与凭据，不影响游戏存档，之后可随时重新登录。"
+        confirmLabel="确认移除"
+        busy={action.pending}
+        onConfirm={() => {
+          if (!removeAccountTarget) return
+          const target = removeAccountTarget
+          setRemoveAccountTarget(null)
+          void execute(
+            `已移除账号：${target.displayName}`,
+            () => window.api.accounts.remove(target.key),
+            (next) => {
+              accounts.setValue(next)
+              refreshAll()
+            }
+          )
+        }}
+      />
+
+      <ConfirmDialog
+        open={removeIssuerTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveIssuerTarget(null)
+        }}
+        tone="destructive"
+        title={
+          removeIssuerTarget ? `移除认证服务器「${removeIssuerTarget.name}」` : '移除认证服务器'
+        }
+        description={
+          removeIssuerTarget
+            ? `将移除外置认证服务器 ${removeIssuerTarget.url}，已有本地账号记录会保留。`
+            : '将移除该外置认证服务器，已有本地账号记录会保留。'
+        }
+        confirmLabel="确认移除"
+        busy={action.pending}
+        onConfirm={() => {
+          if (!removeIssuerTarget) return
+          const target = removeIssuerTarget
+          setRemoveIssuerTarget(null)
+          void execute(
+            `已移除认证服务器：${target.name}`,
+            () => window.api.accounts.removeIssuer(target.id),
+            () => {
+              issuers.reload()
+              accounts.reload()
+            }
+          )
+        }}
+      />
     </div>
   )
 }

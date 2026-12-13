@@ -7,6 +7,7 @@ import { useIpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
+import { ConfirmDialog } from './ui/confirm-dialog'
 
 interface InstanceWorldsPanelProps {
   instance: InstanceSummary
@@ -30,7 +31,7 @@ export function InstanceWorldsPanel({
   )
   const worlds = useIpcQuery(loadWorlds)
   const backups = useIpcQuery(loadBackups)
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
   const [backupBeforeDelete, setBackupBeforeDelete] = useState(true)
   const [restoreFile, setRestoreFile] = useState('')
   const busy = disabled || action.pending || running
@@ -117,10 +118,10 @@ export function InstanceWorldsPanel({
                         </span>
                       ) : null}
                     </div>
-                    <div className="text-[13px] text-secondary-warm tabular-nums">
-                      {world.id} · {formatBytes(world.sizeBytes)} ·{' '}
-                      {formatDateTime(world.lastModifiedAt)}
-                      {world.gameVersion ? ` · ${world.gameVersion}` : ''}
+                    <div className="flex flex-wrap items-center gap-x-2.5 text-[13px] text-secondary-warm tabular-nums">
+                      <span>{formatBytes(world.sizeBytes)}</span>
+                      <span>{formatDateTime(world.lastModifiedAt)}</span>
+                      {world.gameVersion ? <span>{world.gameVersion}</span> : null}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
@@ -135,51 +136,20 @@ export function InstanceWorldsPanel({
                       <StaticLucideIcon icon={Archive} size={13} />
                       <span>备份</span>
                     </Button>
-                    {deleteTarget === world.id ? (
-                      <>
-                        <label className="flex items-center gap-1 text-[13px]">
-                          <Checkbox
-                            checked={backupBeforeDelete}
-                            onCheckedChange={(checked) => setBackupBeforeDelete(checked === true)}
-                          />
-                          <span>先备份</span>
-                        </label>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleDelete(world.id)}
-                          className="h-8 rounded-full px-3 text-[13px]"
-                        >
-                          确认删除「{world.name}」
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setDeleteTarget(null)}
-                          className="h-8 rounded-full px-2 text-[13px]"
-                        >
-                          取消
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setDeleteTarget(world.id)
-                          setBackupBeforeDelete(true)
-                        }}
-                        className="surface-tint h-8 rounded-full px-3 text-[13px] gap-1 text-destructive"
-                      >
-                        <StaticLucideIcon icon={Trash2} size={13} />
-                        <span>删除</span>
-                      </Button>
-                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setDeleteTarget({ id: world.id, name: world.name })
+                        setBackupBeforeDelete(true)
+                      }}
+                      className="surface-tint h-8 rounded-full px-3 text-[13px] gap-1 text-destructive"
+                    >
+                      <StaticLucideIcon icon={Trash2} size={13} />
+                      <span>删除</span>
+                    </Button>
                   </div>
                 </div>
               </li>
@@ -214,8 +184,9 @@ export function InstanceWorldsPanel({
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{backup.fileName}</span>
-                    <span className="block text-secondary-warm tabular-nums">
-                      {formatDateTime(backup.createdAt)} · {formatBytes(backup.sizeBytes)}
+                    <span className="flex items-center gap-x-2.5 text-secondary-warm tabular-nums">
+                      <span>{formatDateTime(backup.createdAt)}</span>
+                      <span>{formatBytes(backup.sizeBytes)}</span>
                     </span>
                   </span>
                   <Button
@@ -254,6 +225,29 @@ export function InstanceWorldsPanel({
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        tone="destructive"
+        title={deleteTarget ? `删除存档「${deleteTarget.name}」` : '删除存档'}
+        description="将从实例 saves 目录移除该世界存档。建议保留删除前自动备份以便日后恢复。"
+        confirmLabel="确认删除"
+        busy={busy}
+        onConfirm={() => {
+          if (deleteTarget) handleDelete(deleteTarget.id)
+        }}
+      >
+        <label className="flex items-center gap-2 rounded-[11px] bg-background/60 px-3 py-2.5 text-[13px] cursor-pointer">
+          <Checkbox
+            checked={backupBeforeDelete}
+            onCheckedChange={(checked) => setBackupBeforeDelete(checked === true)}
+          />
+          <span>删除前自动创建备份</span>
+        </label>
+      </ConfirmDialog>
     </div>
   )
 }

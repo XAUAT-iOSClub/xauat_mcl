@@ -16,6 +16,7 @@ import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'
 import { AppMorphIcon, StaticLucideIcon } from '../ui/AppIcon'
 import { Button } from '../ui/button'
+import { ConfirmDialog } from '../ui/confirm-dialog'
 import { Input } from '../ui/input'
 
 const PERSISTENCE_LABELS: Record<'secure' | 'memory' | 'none', string> = {
@@ -70,6 +71,10 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [removeAccountTarget, setRemoveAccountTarget] = useState<{
+    key: string
+    name: string
+  } | null>(null)
 
   if (activeOverlay !== 'account') return null
 
@@ -281,13 +286,7 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
                     aria-label={`移除账号 ${account.name}`}
                     data-tip="移除该账号"
                     disabled={action.pending}
-                    onClick={() =>
-                      void execute(
-                        `已移除账号：${account.name}`,
-                        () => window.api.auth.removeAccount(account.key),
-                        refreshAll
-                      )
-                    }
+                    onClick={() => setRemoveAccountTarget({ key: account.key, name: account.name })}
                     className="tip tip-left surface-tint-hover flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-warm hover:text-destructive"
                   >
                     <StaticLucideIcon icon={X} size={14} />
@@ -398,6 +397,28 @@ export function AccountPopover({ avatarDataUrl }: AccountPopoverProps): React.JS
           </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={removeAccountTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveAccountTarget(null)
+        }}
+        tone="destructive"
+        title={removeAccountTarget ? `移除账号「${removeAccountTarget.name}」` : '移除账号'}
+        description="将从本机移除该账号的本地登录记录与凭据，不影响游戏存档，之后可随时重新登录。"
+        confirmLabel="确认移除"
+        busy={action.pending}
+        onConfirm={() => {
+          if (!removeAccountTarget) return
+          const target = removeAccountTarget
+          setRemoveAccountTarget(null)
+          void execute(
+            `已移除账号：${target.name}`,
+            () => window.api.auth.removeAccount(target.key),
+            refreshAll
+          )
+        }}
+      />
     </div>
   )
 }

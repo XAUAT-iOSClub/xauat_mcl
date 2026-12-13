@@ -68,8 +68,7 @@ export function InstanceQuickSwitch(): React.JSX.Element | null {
                     <div className="min-w-0">
                       <div className="text-[14px] font-semibold truncate">{instance.name}</div>
                       <div className="text-[13px] text-secondary-warm truncate tabular-nums">
-                        MC {instance.minecraftVersion} · {LOADER_LABELS[instance.loader.type]}{' '}
-                        {instance.loader.version}
+                        MC {instance.minecraftVersion} {LOADER_LABELS[instance.loader.type]}
                       </div>
                     </div>
                   </div>

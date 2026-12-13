@@ -52,7 +52,7 @@ export function CloudModpacksSection({
                   ) : null}
                 </div>
                 <div className="mt-0.5 truncate text-[13px] text-secondary-warm tabular-nums">
-                  MC {pack.minecraftVersion} · {pack.loaderLabel}
+                  MC {pack.minecraftVersion} {pack.loaderLabel}
                 </div>
               </div>
 
@@ -113,11 +113,14 @@ export function CloudModpacksSection({
                 ) : null}
               </div>
 
-              <div className="mt-1 text-[13px] text-secondary-warm tabular-nums">
-                v{pack.version} · MC {pack.minecraftVersion} · {pack.loaderLabel}
-                {typeof pack.sizeBytes === 'number' && pack.sizeBytes > 0
-                  ? ` · ${formatTaskBytes(pack.sizeBytes)}`
-                  : ''}
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-[13px] text-secondary-warm tabular-nums">
+                <span>
+                  MC {pack.minecraftVersion} {pack.loaderLabel}
+                </span>
+                <span>v{pack.version}</span>
+                {typeof pack.sizeBytes === 'number' && pack.sizeBytes > 0 ? (
+                  <span>{formatTaskBytes(pack.sizeBytes)}</span>
+                ) : null}
               </div>
             </div>
 

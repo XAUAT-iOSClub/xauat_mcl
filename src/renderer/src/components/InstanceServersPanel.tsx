@@ -6,6 +6,7 @@ import { useLauncherData } from '../contexts/LauncherDataContext'
 import { useIpcQuery } from '../features/useIpcQuery'
 import { StaticLucideIcon } from './ui/AppIcon'
 import { Button } from './ui/button'
+import { ConfirmDialog } from './ui/confirm-dialog'
 import { Input } from './ui/input'
 
 const INPUT_CLASS = 'h-8 rounded-lg bg-background/75 text-[13px]'
@@ -28,7 +29,11 @@ export function InstanceServersPanel({
   const [newName, setNewName] = useState('')
   const [newIp, setNewIp] = useState('')
   const [editing, setEditing] = useState<{ index: number; name: string; ip: string } | null>(null)
-  const [removeTarget, setRemoveTarget] = useState<number | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<{
+    index: number
+    name: string
+    ip: string
+  } | null>(null)
   const [pings, setPings] = useState<Record<number, ServerPingResult>>({})
   const busy = disabled || action.pending
 
@@ -160,15 +165,17 @@ export function InstanceServersPanel({
                       )}
                       <div className="min-w-0">
                         <div className="truncate font-semibold">{server.name}</div>
-                        <div className="truncate text-secondary-warm tabular-nums">
-                          {server.ip}
-                          {ping
-                            ? ping.state === 'online'
-                              ? ` · 在线${ping.playersOnline !== undefined ? ` ${ping.playersOnline}/${ping.playersMax ?? '?'}` : ''}${ping.latencyMs !== undefined ? ` · ${ping.latencyMs}ms` : ''}`
-                              : ping.state === 'offline'
-                                ? ` · 离线${ping.error?.message ? `（${ping.error.message}）` : ''}`
-                                : ' · 状态未知'
-                            : ''}
+                        <div className="flex flex-wrap items-center gap-x-2 text-secondary-warm tabular-nums">
+                          <span className="truncate">{server.ip}</span>
+                          {ping ? (
+                            <span>
+                              {ping.state === 'online'
+                                ? `在线${ping.playersOnline !== undefined ? ` ${ping.playersOnline}/${ping.playersMax ?? '?'}` : ''}${ping.latencyMs !== undefined ? ` ${ping.latencyMs}ms` : ''}`
+                                : ping.state === 'offline'
+                                  ? `离线${ping.error?.message ? `（${ping.error.message}）` : ''}`
+                                  : '状态未知'}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -197,41 +204,23 @@ export function InstanceServersPanel({
                       >
                         <StaticLucideIcon icon={Edit3} size={13} />
                       </Button>
-                      {removeTarget === server.index ? (
-                        <>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleRemove(server.index)}
-                            className="h-8 rounded-full px-3"
-                          >
-                            确认移除
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            type="button"
-                            onClick={() => setRemoveTarget(null)}
-                            className="h-8 rounded-full px-2"
-                          >
-                            取消
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setRemoveTarget(server.index)}
-                          aria-label={`移除服务器 ${server.name}`}
-                          className="h-8 rounded-full px-2 text-destructive"
-                        >
-                          <StaticLucideIcon icon={Trash2} size={13} />
-                        </Button>
-                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setRemoveTarget({
+                            index: server.index,
+                            name: server.name,
+                            ip: server.ip
+                          })
+                        }
+                        aria-label={`移除服务器 ${server.name}`}
+                        className="h-8 rounded-full px-2 text-destructive"
+                      >
+                        <StaticLucideIcon icon={Trash2} size={13} />
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -272,6 +261,25 @@ export function InstanceServersPanel({
       <p className="text-[12px] text-secondary-warm">
         服务器条目写入 servers.dat，Ping 仅在本机发起受控状态查询，不会自动加入白名单。
       </p>
+
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTarget(null)
+        }}
+        tone="destructive"
+        title={removeTarget ? `移除服务器「${removeTarget.name}」` : '移除服务器'}
+        description={
+          removeTarget
+            ? `将从 servers.dat 中移除 ${removeTarget.ip}，之后可以随时重新添加。`
+            : '将从 servers.dat 中移除该服务器条目。'
+        }
+        confirmLabel="确认移除"
+        busy={busy}
+        onConfirm={() => {
+          if (removeTarget) handleRemove(removeTarget.index)
+        }}
+      />
     </div>
   )
 }

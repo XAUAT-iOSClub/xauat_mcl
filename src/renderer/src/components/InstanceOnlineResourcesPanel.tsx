@@ -346,7 +346,7 @@ export function InstanceOnlineResourcesPanel({
         <span className="text-[12px] text-secondary-warm tabular-nums">
           {kind === 'modpack'
             ? '整合包将安装为新实例'
-            : `筛选 MC ${gameVersion}${loader ? ` · ${LOADER_LABELS[loader] ?? loader}` : ''}`}
+            : `筛选 MC ${gameVersion}${loader ? ` ${LOADER_LABELS[loader] ?? loader}` : ''}`}
         </span>
       </form>
 
@@ -355,9 +355,8 @@ export function InstanceOnlineResourcesPanel({
         <section className="space-y-2">
           <div className="flex items-center justify-between text-[13px] text-secondary-warm tabular-nums">
             <span>
-              {providerLabel} · 共 {results.total} 个结果
-              {results.offline ? ' · 离线缓存' : ''}
-              {results.fromCache ? ' · 缓存' : ''}
+              {providerLabel} 共 {results.total} 个结果
+              {results.offline ? '（离线缓存）' : results.fromCache ? '（缓存）' : ''}
             </span>
             <span>{formatDateTime(results.fetchedAt)}</span>
           </div>
@@ -393,12 +392,11 @@ export function InstanceOnlineResourcesPanel({
                       <span className="block truncate text-secondary-warm">
                         {project.description}
                       </span>
-                      <span className="block text-[12px] text-secondary-warm tabular-nums">
-                        {project.author ? `${project.author} · ` : ''}
-                        {project.downloads !== undefined
-                          ? `${project.downloads.toLocaleString('zh-CN')} 次下载 · `
-                          : ''}
-                        {project.categories.slice(0, 3).join(' / ')}
+                      <span className="flex flex-wrap items-center gap-x-2 text-[12px] text-secondary-warm tabular-nums">
+                        {project.author ? <span>{project.author}</span> : null}
+                        {project.downloads !== undefined ? (
+                          <span>{project.downloads.toLocaleString('zh-CN')} 次下载</span>
+                        ) : null}
                       </span>
                     </span>
                   </button>
@@ -469,10 +467,14 @@ export function InstanceOnlineResourcesPanel({
                         </span>
                       ) : null}
                     </span>
-                    <span className="block text-[12px] text-secondary-warm tabular-nums">
-                      {version.gameVersions.slice(0, 3).join(' / ') || '版本未标注'}
-                      {version.loaders.length > 0 ? ` · ${version.loaders.join(' / ')}` : ''}
-                      {version.files[0] ? ` · ${formatBytes(version.files[0].sizeBytes)}` : ''}
+                    <span className="flex flex-wrap items-center gap-x-2 text-[12px] text-secondary-warm tabular-nums">
+                      <span>{version.gameVersions.slice(0, 3).join(' / ') || '版本未标注'}</span>
+                      {version.loaders.length > 0 ? (
+                        <span>{version.loaders.join(' / ')}</span>
+                      ) : null}
+                      {version.files[0] ? (
+                        <span>{formatBytes(version.files[0].sizeBytes)}</span>
+                      ) : null}
                     </span>
                   </span>
                   <Button
@@ -514,8 +516,7 @@ export function InstanceOnlineResourcesPanel({
             </Button>
           </div>
           <p className="text-secondary-warm tabular-nums">
-            {plan.files.length} 个文件 · {formatBytes(plan.totalBytes)} · 实例 revision{' '}
-            {plan.instanceRevision} · {formatDateTime(plan.createdAt)}
+            共 {plan.files.length} 个文件，{formatBytes(plan.totalBytes)}
           </p>
           {plan.warnings.length > 0 ? (
             <ul className="space-y-1">
@@ -551,11 +552,9 @@ export function InstanceOnlineResourcesPanel({
         <section className="space-y-2 rounded-[13px] bg-background/55 px-4 py-3 text-[13px]">
           <h3 className="text-[14px] font-semibold">整合包准备：{preparation.name}</h3>
           <p className="text-secondary-warm tabular-nums">
-            {preparation.mode === 'modrinth-mrpack' ? 'Modrinth mrpack' : 'CurseForge manifest'} ·
-            MC {preparation.minecraftVersion} ·{' '}
-            {LOADER_LABELS[preparation.loader.type] ?? preparation.loader.type}{' '}
-            {preparation.loader.version} · {preparation.files} 个文件 ·{' '}
-            {formatBytes(preparation.totalBytes)}
+            MC {preparation.minecraftVersion}{' '}
+            {LOADER_LABELS[preparation.loader.type] ?? preparation.loader.type}，共{' '}
+            {preparation.files} 个文件（{formatBytes(preparation.totalBytes)}）
           </p>
           {preparation.missing.length > 0 ? (
             <div className="space-y-1.5 rounded-[11px] bg-warning/12 px-3 py-2">
@@ -566,7 +565,7 @@ export function InstanceOnlineResourcesPanel({
                 {preparation.missing.map((file) => (
                   <li key={file.fileId} className="truncate">
                     {file.fileName ?? file.fileId}
-                    {file.sizeBytes ? ` · ${formatBytes(file.sizeBytes)}` : ''}
+                    {file.sizeBytes ? `（${formatBytes(file.sizeBytes)}）` : ''}
                   </li>
                 ))}
               </ul>
@@ -630,7 +629,8 @@ export function InstanceOnlineResourcesPanel({
         {updates ? (
           <div className="space-y-1.5 text-[13px]">
             <p className="text-secondary-warm tabular-nums">
-              {formatDateTime(updates.checkedAt)} · 跳过未知来源 {updates.skipped} 个
+              检查于 {formatDateTime(updates.checkedAt)}
+              {updates.skipped > 0 ? `，已跳过 ${updates.skipped} 个未知来源` : ''}
             </p>
             {updates.entries.length === 0 ? (
               <p className="text-secondary-warm">已安装资源均为最新版本。</p>
@@ -644,9 +644,9 @@ export function InstanceOnlineResourcesPanel({
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{entry.fileName}</span>
                       <span className="block text-[12px] text-secondary-warm tabular-nums">
-                        {entry.provider} · 新版本 {entry.latestVersionNumber}
-                        {entry.modifiedLocally ? ' · 本地已修改' : ''}
-                        {entry.compatible ? '' : ' · 与当前实例不兼容'}
+                        可更新至 {entry.latestVersionNumber}
+                        {entry.modifiedLocally ? '（本地已修改）' : ''}
+                        {entry.compatible ? '' : '（不兼容）'}
                       </span>
                     </span>
                     <Button

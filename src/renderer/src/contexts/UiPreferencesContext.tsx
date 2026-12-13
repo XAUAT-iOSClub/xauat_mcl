@@ -170,6 +170,9 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }): Re
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        if (event.defaultPrevented || document.querySelector('[data-slot="modal-content"]')) {
+          return
+        }
         setActiveOverlay('none')
         return
       }

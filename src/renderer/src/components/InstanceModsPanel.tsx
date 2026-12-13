@@ -5,6 +5,7 @@ import { useLauncherData } from '../contexts/LauncherDataContext'
 import { describeContentImport, useInstanceMods } from '../features/useInstanceContent'
 import { StaticLucideIcon } from './ui/AppIcon'
 import { Button } from './ui/button'
+import { ConfirmDialog } from './ui/confirm-dialog'
 import { Input } from './ui/input'
 import { Switch } from './ui/switch'
 
@@ -31,7 +32,7 @@ export function InstanceModsPanel({
   const { action, execute, showToast } = useLauncherData()
   const mods = useInstanceMods(instance.id)
   const [query, setQuery] = useState('')
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<InstalledModInfo | null>(null)
 
   const items = useMemo(() => mods.value ?? [], [mods.value])
   const filtered = useMemo(() => {
@@ -70,7 +71,7 @@ export function InstanceModsPanel({
   }
 
   const handleDelete = (mod: InstalledModInfo): void => {
-    setConfirmDelete(null)
+    setDeleteTarget(null)
     void execute(
       `已删除 ${mod.name}`,
       () => window.api.instances.deleteMod(instance.id, mod.fileName),
@@ -209,67 +210,60 @@ export function InstanceModsPanel({
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
-                {confirmDelete === mod.fileName ? (
-                  <>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      type="button"
-                      disabled={action.pending}
-                      onClick={() => handleDelete(mod)}
-                      className="h-8 rounded-full px-3 text-[12px] font-medium"
-                    >
-                      确认删除
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      onClick={() => setConfirmDelete(null)}
-                      className="surface-tint h-8 rounded-full px-3 text-[12px] font-medium"
-                    >
-                      取消
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Switch
-                      checked={mod.enabled}
-                      disabled={mutationsDisabled}
-                      onCheckedChange={(next) => handleToggle(mod, next === true)}
-                      aria-label={`${mod.enabled ? '禁用' : '启用'} ${mod.name}`}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      type="button"
-                      disabled={action.pending}
-                      onClick={() => handleReveal(mod)}
-                      aria-label={`显示 ${mod.fileName}`}
-                      title="在文件夹中显示"
-                      className="h-8 w-8 rounded-full"
-                    >
-                      <StaticLucideIcon icon={FolderOpen} size={14} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      type="button"
-                      disabled={mutationsDisabled}
-                      onClick={() => setConfirmDelete(mod.fileName)}
-                      aria-label={`删除 ${mod.name}`}
-                      title="删除模组"
-                      className="h-8 w-8 rounded-full text-secondary-warm hover:text-destructive"
-                    >
-                      <StaticLucideIcon icon={Trash2} size={14} />
-                    </Button>
-                  </>
-                )}
+                <Switch
+                  checked={mod.enabled}
+                  disabled={mutationsDisabled}
+                  onCheckedChange={(next) => handleToggle(mod, next === true)}
+                  aria-label={`${mod.enabled ? '禁用' : '启用'} ${mod.name}`}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  disabled={action.pending}
+                  onClick={() => handleReveal(mod)}
+                  aria-label={`显示 ${mod.fileName}`}
+                  title="在文件夹中显示"
+                  className="h-8 w-8 rounded-full"
+                >
+                  <StaticLucideIcon icon={FolderOpen} size={14} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  disabled={mutationsDisabled}
+                  onClick={() => setDeleteTarget(mod)}
+                  aria-label={`删除 ${mod.name}`}
+                  title="删除模组"
+                  className="h-8 w-8 rounded-full text-secondary-warm hover:text-destructive"
+                >
+                  <StaticLucideIcon icon={Trash2} size={14} />
+                </Button>
               </span>
             </li>
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        tone="destructive"
+        title={deleteTarget ? `删除模组「${deleteTarget.name}」` : '删除模组'}
+        description={
+          deleteTarget
+            ? `将从实例中永久删除 ${deleteTarget.fileName}，此操作不可恢复。`
+            : '将从实例中永久删除该模组文件。'
+        }
+        confirmLabel="确认删除"
+        busy={action.pending}
+        onConfirm={() => {
+          if (deleteTarget) handleDelete(deleteTarget)
+        }}
+      />
     </section>
   )
 }

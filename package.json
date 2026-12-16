@@ -4,6 +4,11 @@
   "description": "仙建世界客户端（Xianjian Client）",
   "main": "./out/main/index.js",
   "author": "XAUATMC",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iOSClubXAUAT/xauat_mcl.git"
+  },
   "homepage": "https://xauatcraft.com",
   "packageManager": "pnpm@12.26.0",
   "engines": {

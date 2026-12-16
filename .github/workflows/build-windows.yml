@@ -1,0 +1,46 @@
+name: Build Windows test package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Windows x64 unsigned test package
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Preserve repository symlinks on Windows
+        run: git config --global core.symlinks true
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.14.1'
+          package-manager-cache: false
+      - name: Install project package manager
+        run: npm install --global pnpm@12.26.0
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check shared skill links, lint and types
+        run: pnpm check
+      - name: Run automated tests
+        run: pnpm test
+      - name: Compile application
+        run: pnpm build
+      - name: Package Windows x64 NSIS installer
+        run: pnpm exec electron-builder --win nsis --x64 --publish never
+      - name: Upload Windows test installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64-test-${{ github.run_number }}-${{ github.run_attempt }}
+          path: dist/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14

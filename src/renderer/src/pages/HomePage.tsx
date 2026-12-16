@@ -1,5 +1,4 @@
-import { Bell, Check, Compass, Copy, ExternalLink, Sparkles } from 'lucide'
-import { PUBLIC_CONFIG } from '../../../shared/config'
+import { Bell, Check, Compass, ExternalLink, Sparkles } from 'lucide'
 import type { OnboardingStepStatus } from '../../../shared/dto'
 import { StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
@@ -30,12 +29,11 @@ export function HomePage({
 }: HomePageProps): React.JSX.Element {
   const { resolvedTheme, openOverlay, navigateToInstances, navigateToSettings, startTour } =
     useUiPreferences()
-  const { activeInstance, onboarding, game, execute, showToast } = useLauncherData()
+  const { activeInstance, onboarding, game, execute } = useLauncherData()
 
   const isDark = resolvedTheme === 'dark'
   const greeting = isDark ? '夜色渐深，主城的灯笼还亮着' : getLightGreeting()
 
-  const primaryServer = PUBLIC_CONFIG.servers[0]
   const isGameRunning = game.run?.state === 'running' || game.run?.state === 'starting'
 
   const onboardingValue = onboarding.value
@@ -43,18 +41,6 @@ export function HomePage({
     ? onboardingValue.steps.filter((step) => step.status !== 'complete')
     : []
   const needsOnboarding = Boolean(onboardingValue && pendingSteps.length > 0)
-
-  const handleCopyServer = (): void => {
-    if (!primaryServer) return
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(primaryServer.ip).then(
-        () => showToast('success', `已复制服务器地址：${primaryServer.ip}`),
-        () => showToast('info', `服务器地址：${primaryServer.ip}`)
-      )
-      return
-    }
-    showToast('info', `服务器地址：${primaryServer.ip}`)
-  }
 
   const handleOnboardingAction = (step: OnboardingStepStatus): void => {
     switch (step.action) {

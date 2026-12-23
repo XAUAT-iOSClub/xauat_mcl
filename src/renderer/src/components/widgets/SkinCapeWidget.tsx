@@ -7,6 +7,9 @@ import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { StaticLucideIcon } from '../ui/AppIcon'
 import { SegmentedControl } from '../ui/SegmentedControl'
 
+// 高刷屏隔帧渲染：60Hz→60、120Hz→60、144Hz→72 fps。
+const MIN_FRAME_MS = 12.5
+
 type PoseMode = 'idle' | 'walk' | 'wave'
 
 const POSE_OPTIONS = [
@@ -71,6 +74,8 @@ export function SkinCapeWidget({
       viewer.controls.enableZoom = false
       viewer.controls.enablePan = false
       viewer.playerObject.rotation.y = -0.24
+      // 停用内置的逐帧循环，改由下方限帧循环驱动。
+      viewer.renderPaused = true
       viewerRef.current = viewer
     } catch {
       queueMicrotask(() => setWebglFailed(true))
@@ -84,6 +89,19 @@ export function SkinCapeWidget({
       viewer.setSize(width, height)
     }
 
+    let frame = 0
+    let last = performance.now()
+    const tick = (now: number): void => {
+      frame = window.requestAnimationFrame(tick)
+      const elapsed = now - last
+      if (!viewer || elapsed < MIN_FRAME_MS) return
+      last = now
+      viewer.animation?.update(viewer.playerObject, Math.min(elapsed, 100) / 1000)
+      viewer.controls.update()
+      viewer.render()
+    }
+    frame = window.requestAnimationFrame(tick)
+
     let observer: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => resize())
@@ -91,6 +109,7 @@ export function SkinCapeWidget({
     }
 
     return () => {
+      window.cancelAnimationFrame(frame)
       observer?.disconnect()
       viewer?.dispose()
       viewerRef.current = null

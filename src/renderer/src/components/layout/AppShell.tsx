@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Activity, Gamepad2, LoaderCircle } from 'lucide'
 import wallpaperDarkUrl from '../../assets/wallpapers/Florwyn-dark.jpg'
-import wallpaperXauatUrl from '../../assets/wallpapers/xauat.png'
+import wallpaperXauatUrl from '../../assets/wallpapers/xauat.webp'
 import wallpaperLightUrl from '../../assets/wallpapers/Florwyn-light.jpg'
 import { useLauncherData } from '../../contexts/LauncherDataContext'
 import { useUiPreferences } from '../../contexts/UiPreferencesContext'

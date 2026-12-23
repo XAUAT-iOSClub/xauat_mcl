@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from 'react'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/renderer/src/App'
 import { CloudModpacksSection } from '../../src/renderer/src/components/CloudModpacksSection'
@@ -868,6 +868,27 @@ describe('Launcher UI Shell & Pages', () => {
     expect(view.getAllByText(/Yggdrasil 外置登录/).length).toBeGreaterThan(0)
     await waitFor(() => expect(view.getByText('仙建世界皮肤站')).toBeTruthy())
     expect(view.getByLabelText('认证服务器地址')).toBeTruthy()
+  })
+
+  it('requests account data once instead of looping while idle', async () => {
+    setupMockApi()
+    // 真实 IPC 每次都返回新对象；返回同一引用会掩盖重复请求。
+    const fresh = <T>(value: T): Promise<{ ok: true; value: T }> =>
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ ok: true, value: structuredClone(value) }), 0)
+      )
+    const listProviders = vi.fn(() => fresh(PROVIDER_STATUSES))
+    const listIssuers = vi.fn(() => fresh(ISSUERS))
+    const list = vi.fn(() => fresh(ACCOUNTS))
+    Object.assign(window.api.accounts, { listProviders, listIssuers, list })
+
+    const view = render(createElement(App))
+    await waitFor(() => expect(view.getByText('XianjianBuilder')).toBeTruthy())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+
+    expect(listProviders).toHaveBeenCalledTimes(1)
+    expect(listIssuers).toHaveBeenCalledTimes(1)
+    expect(list).toHaveBeenCalledTimes(1)
   })
 })
 

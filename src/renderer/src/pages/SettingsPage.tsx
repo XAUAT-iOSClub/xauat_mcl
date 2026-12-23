@@ -28,7 +28,7 @@ import type {
 } from '../../../shared/dto'
 import brandLogoUrl from '../assets/brand/logo.jpeg'
 import wallpaperDarkUrl from '../assets/wallpapers/Florwyn-dark.jpg'
-import wallpaperXauatUrl from '../assets/wallpapers/xauat.png'
+import wallpaperXauatUrl from '../assets/wallpapers/xauat.webp'
 import wallpaperLightUrl from '../assets/wallpapers/Florwyn-light.jpg'
 import { AppMorphIcon, StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'

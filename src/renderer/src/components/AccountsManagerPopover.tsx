@@ -6,6 +6,7 @@ import type {
   DeviceCodeChallenge,
   IssuerSummary
 } from '../../../shared/dto-capabilities'
+import type { IpcResult } from '../../../shared/ipc'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import { useUiPreferences } from '../contexts/UiPreferencesContext'
 import { useIpcQuery, type IpcQuery } from '../features/useIpcQuery'
@@ -16,16 +17,22 @@ import { Input } from './ui/input'
 
 const INPUT_CLASS = 'w-full h-10 px-4 text-[13px] bg-background/80'
 
+// useIpcQuery 以 loader 引用作为 effect 依赖，必须保持稳定，否则会无限重复请求。
+const loadProviders = (): Promise<IpcResult<AuthProviderStatus[]>> =>
+  window.api.accounts.listProviders()
+const loadIssuers = (): Promise<IpcResult<IssuerSummary[]>> => window.api.accounts.listIssuers()
+const loadAccounts = (): Promise<IpcResult<AccountSummary[]>> => window.api.accounts.list()
+
 function useProviders(): IpcQuery<AuthProviderStatus[]> {
-  return useIpcQuery(() => window.api.accounts.listProviders())
+  return useIpcQuery(loadProviders)
 }
 
 function useIssuers(): IpcQuery<IssuerSummary[]> {
-  return useIpcQuery(() => window.api.accounts.listIssuers())
+  return useIpcQuery(loadIssuers)
 }
 
 function useAccounts(): IpcQuery<AccountSummary[]> {
-  return useIpcQuery(() => window.api.accounts.list())
+  return useIpcQuery(loadAccounts)
 }
 
 const PROVIDER_LABELS: Record<string, string> = {

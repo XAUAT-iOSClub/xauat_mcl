@@ -1,11 +1,18 @@
+import { lazy, Suspense } from 'react'
 import { Bell, Check, Compass, ExternalLink, Sparkles } from 'lucide'
 import type { OnboardingStepStatus } from '../../../shared/dto'
 import { StaticLucideIcon } from '../components/ui/AppIcon'
 import { GlassSheet } from '../components/ui/GlassSheet'
 import { Button } from '../components/ui/button'
-import { SkinCapeWidget } from '../components/widgets/SkinCapeWidget'
 import { useLauncherData } from '../contexts/LauncherDataContext'
 import { useUiPreferences } from '../contexts/UiPreferencesContext'
+
+// three.js 体积大，单独分包，避免拖慢首屏。
+const SkinCapeWidget = lazy(() =>
+  import('../components/widgets/SkinCapeWidget').then((module) => ({
+    default: module.SkinCapeWidget
+  }))
+)
 
 export interface HomePageProps {
   skinDataUrl?: string | null
@@ -200,12 +207,14 @@ export function HomePage({
 
       {/* 右半开放式 3D 角色立绘 */}
       <div className="h-full min-h-0 w-[clamp(210px,28%,270px)] shrink-0">
-        <SkinCapeWidget
-          skinDataUrl={skinDataUrl}
-          capeDataUrl={capeDataUrl}
-          model={skinModel}
-          loadingTextures={loadingTextures}
-        />
+        <Suspense fallback={null}>
+          <SkinCapeWidget
+            skinDataUrl={skinDataUrl}
+            capeDataUrl={capeDataUrl}
+            model={skinModel}
+            loadingTextures={loadingTextures}
+          />
+        </Suspense>
       </div>
     </div>
   )

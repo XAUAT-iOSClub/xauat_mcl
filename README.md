@@ -50,7 +50,7 @@ pnpm exec electron-builder --win nsis --x64 --publish never
 
 测试包不配置代码签名，Windows 可能显示未知发布者或 SmartScreen 提示；打包成功不代表已通过实机验收。产物保留 14 天，不创建 GitHub Release，不上传 Downloader，也不需要启用 `XAUATMC_RELEASE_ENABLED`。正式发布流程仍按[发布框架](docs/release/README.md)接入。
 
-`package.json` 的仓库地址已预设为 `iOSClubXAUAT/xauat_mcl`；仓库迁移和公开设置由维护者另行完成。
+项目源码已公开在 [XAUAT-iOSClub/xauat_mcl](https://github.com/XAUAT-iOSClub/xauat_mcl)。
 
 ## 许可证
 

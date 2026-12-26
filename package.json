@@ -7,7 +7,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/iOSClubXAUAT/xauat_mcl.git"
+    "url": "git+https://github.com/XAUAT-iOSClub/xauat_mcl.git"
   },
   "homepage": "https://xauatcraft.com",
   "packageManager": "pnpm@12.26.0",
